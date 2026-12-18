@@ -64,10 +64,9 @@ modules:
       function: check-seal-fn
       actionVerb: GET
       description: >
-        Checks departed-employee access revoked incl. shadow-identity
-        correlation (confidence + evidence, never same-person by similarity),
-        session/device REVOKED/ACTIVE/UNVERIFIED, metadata-only credentials,
-        direct/indirect delegation. SEALED/OPEN/UNVERIFIED/RESURRECTED.
+        Checks access revoked incl. shadow-identity correlation,
+        session/device proof, metadata-only credentials, delegation.
+        SEALED/OPEN/UNVERIFIED/RESURRECTED + receipt.
       inputs:
         exitId:
           title: Exit ID
