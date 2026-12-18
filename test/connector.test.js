@@ -3,6 +3,14 @@ import assert from 'node:assert';
 import { inspectAccess, jiraSearchAll } from '../src/access-connector.js';
 import { evaluateExit } from '../src/core/engine.js';
 import { baseRecord, demoRecord } from '../src/core/seed.js';
+import { GRAPH_QUERY } from '../src/teamwork-graph.js';
+
+test('graph operation name follows [company]_[operation] shape', () => {
+  const m = GRAPH_QUERY.match(/query\s+([A-Za-z0-9]+)_([A-Za-z0-9]+)\s*\(/);
+  assert.ok(m, 'operation name must contain underscore separator');
+  assert.ok(m[1].length >= 3, 'company part >= 3 chars');
+  assert.ok(m[2].length >= 4, 'operation part >= 4 chars');
+});
 const T = '2026-12-18T12:00:00.000Z';
 // Fixtures shaped like real Atlassian REST responses.
 const jiraOk = async path => {

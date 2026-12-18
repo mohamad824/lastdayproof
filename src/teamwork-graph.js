@@ -2,7 +2,10 @@
 // Real response shape (proven live in FreshMandate): echo self-check,
 // AtlassianTeam nodes expose displayName (not name), goals/projects name+key,
 // Response must be .json()-parsed by caller.
-export const GRAPH_QUERY = `query LastDayProofContext($userId: ID!) {
+// Operation name must follow Teamwork Graph shape [company]_[operation]
+// (company >= 3 chars, operation >= 4 chars), same shape as FreshMandate's
+// proven-live `freshmandate_approverContext`.
+export const GRAPH_QUERY = `query lastdayproof_exitContext($userId: ID!) {
   echo(myString: "lastdayproof")
   atlassianUserInTeams(userId: $userId, first: 25) {
     edges { node { __typename ... on AtlassianTeam { id displayName } } }
