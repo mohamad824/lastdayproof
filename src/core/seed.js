@@ -21,10 +21,15 @@ export function baseRecord() {
       assignedIssues: revoked('0 assigned'), watchers: revoked('0 watching'),
       sharedPages: revoked('0 shared pages'), teams: revoked('0 teams'),
       goals: revoked('ownership transferred'), automation: revoked('0 automation rules, filters, dashboards owned'),
-      shadowIdentities: revoked('0 duplicate/alias accounts found'),
-      sessionsDevices: revoked('0 active sessions, refresh tokens revoked, 0 trusted devices'),
-      credentialExposure: revoked('0 exposed credentials in authorized secret-manager/IdP connector'),
-      delegatedAccess: revoked('0 delegations, impersonation, shared mailbox or proxy access'),
+      shadowIdentities: { ...revoked('identity correlation found no active duplicate/alias candidate'),
+        evidence: { identities: [], searched: ['rina.prameswari@example.com'] } },
+      sessionsDevices: { ...revoked('all inventoried session types REVOKED via authoritative IdP evidence'),
+        evidence: { items: ['active_session','refresh_token','trusted_device','persistent_login','personal_access_token']
+          .map(type => ({ type, status: 'REVOKED' })) } },
+      credentialExposure: { ...revoked('0 live credentials; metadata only, no secret value stored'),
+        evidence: { items: [] } },
+      delegatedAccess: { ...revoked('0 direct or indirect delegations with revocation proof'),
+        evidence: { items: [], direct: 0, indirect: 0 } },
     },
   };
 }
@@ -43,13 +48,26 @@ export const SCENARIOS = {
   'orphan-automation': r => { r.surfaces.apiTokens = revoked('0 tokens');
     r.surfaces.automation = open('2 filters + 1 dashboard + 1 automation rule still owned by leaver'); return r; },
   'shadow-identity': r => { r.surfaces.apiTokens = revoked('0 tokens');
-    r.surfaces.shadowIdentities = open('active duplicate account rina.p2@example.com (different username, same person)'); return r; },
+    r.surfaces.shadowIdentities = { ...open('1 active shadow-identity candidate, not proven same person: Rina Prameswari <rina.p2@example.com> [confidence=medium; exact display name, different email]'),
+      evidence: { identities: [{ identity: { accountId: 'user:rina-p2', displayName: 'Rina Prameswari', emailAddress: 'rina.p2@example.com', active: true },
+        relationshipEvidence: ['exact display name, different email (namesakes possible)'], confidence: 'medium',
+        source: 'demo-scenario', verificationStatus: 'active-candidate',
+        conclusion: 'candidate only — similarity does not prove same person' }], searched: ['rina.prameswari@example.com'] } }; return r; },
   'session-alive': r => { r.surfaces.apiTokens = revoked('0 tokens');
-    r.surfaces.sessionsDevices = open('1 active session + 1 trusted device still valid after last day'); return r; },
+    r.surfaces.sessionsDevices = { ...open('ACTIVE active_session, trusted_device via authoritative IdP evidence'),
+      evidence: { items: [{ type: 'active_session', status: 'ACTIVE' }, { type: 'trusted_device', status: 'ACTIVE' },
+        { type: 'refresh_token', status: 'REVOKED' }, { type: 'persistent_login', status: 'REVOKED' },
+        { type: 'personal_access_token', status: 'UNVERIFIED' }] } }; return r; },
   'credential-exposed': r => { r.surfaces.apiTokens = revoked('0 tokens');
-    r.surfaces.credentialExposure = open('2 company credentials still linked in authorized secret manager (values never stored)'); return r; },
+    r.surfaces.credentialExposure = { ...open('2 reliably attributed credentials still live (metadata only, no secret value stored)'),
+      evidence: { items: [
+        { id: 'key-1', name: 'deploy-ssh', type: 'ssh_key', owner: 'rina.prameswari', status: 'active', permission: 'read', location: 'vault/prod', attribution: 'reliable' },
+        { id: 'key-2', name: 'ci-api-key', type: 'api_key', owner: 'rina.prameswari', status: 'active', permission: 'write', location: 'secret-manager/ci', attribution: 'reliable' } ] } }; return r; },
   'delegated-access': r => { r.surfaces.apiTokens = revoked('0 tokens');
-    r.surfaces.delegatedAccess = open('shared mailbox delegation + delegated admin still active'); return r; },
+    r.surfaces.delegatedAccess = { ...open('2 live grants: shared_mailbox [indirect], delegated_admin [direct]'),
+      evidence: { direct: 1, indirect: 1, items: [
+        { type: 'shared_mailbox', grantor: 'finance@example.com', grantee: 'rina.prameswari@example.com', asset: 'mailbox:finance', permission: 'send-as', expiresAt: null, accessPath: 'indirect', status: 'active' },
+        { type: 'delegated_admin', grantor: 'it-admin@example.com', grantee: 'rina.prameswari@example.com', asset: 'admin:confluence', permission: 'admin', expiresAt: '2027-01-01T00:00:00.000Z', accessPath: 'direct', status: 'active' } ] } }; return r; },
   'reset': r => r,
 };
 export function demoRecord(key) {

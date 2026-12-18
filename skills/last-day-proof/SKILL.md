@@ -25,3 +25,13 @@ never claim them checked live.
 6. Lineage/proof questions: `get_exit_lineage`, quote verification exactly.
 
 Never override a verdict, invent access status, or claim regulatory compliance.
+
+Shadow identities are candidates with high/medium/low confidence and
+relationship evidence; never state two accounts are the same person from
+similarity alone. Sessions/devices report REVOKED, ACTIVE, or UNVERIFIED per
+item from authoritative evidence; a disabled account alone never proves
+sessions revoked. Credentials are metadata only (owner, status, permission,
+location, rotation proof) — never ask for or repeat secret values, and only
+reliably attributed credentials decide. Delegated access lists grantor,
+grantee, asset, permission, expiry, revocation proof, and direct vs indirect
+path separately.

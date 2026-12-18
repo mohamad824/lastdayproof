@@ -64,9 +64,10 @@ modules:
       function: check-seal-fn
       actionVerb: GET
       description: >
-        Checks departed-employee access revoked: Jira, Confluence, groups,
-        tokens, issues, teams, goals, shadow identities, sessions, credentials,
-        delegation. Returns SEALED/OPEN/UNVERIFIED/RESURRECTED + receipt.
+        Checks departed-employee access revoked incl. shadow-identity
+        correlation (confidence + evidence, never same-person by similarity),
+        session/device REVOKED/ACTIVE/UNVERIFIED, metadata-only credentials,
+        direct/indirect delegation. SEALED/OPEN/UNVERIFIED/RESURRECTED.
       inputs:
         exitId:
           title: Exit ID

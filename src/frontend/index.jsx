@@ -49,7 +49,7 @@ const App = () => {
       {!isPanel && (
         <Stack space="space.100">
           <Heading size="medium">Live connector check (real Atlassian account)</Heading>
-          <Text>Registers EXIT-LIVE-CHECK for the real site account and inspects it via official Atlassian APIs. Shadow Identity Detector searches real Jira users for duplicate/alias accounts. Scope excludes apiTokens/automation/sessionsDevices/credentialExposure/delegatedAccess (no official Forge API for another user, no authorized secret connector); excluded surfaces are listed, never claimed checked. Demo scenarios for those are labelled demo-scenario.</Text>
+          <Text>Registers EXIT-LIVE-CHECK for the real site account and inspects it via official Atlassian APIs. Shadow Identity Correlation Engine searches real Jira users and reports candidates with relationship evidence and high/medium/low confidence — similarity alone never proves same person. Session/device, credential, and delegated surfaces need authoritative structured evidence (REVOKED/ACTIVE/UNVERIFIED, metadata-only credentials, direct vs indirect grants); a disabled account alone never proves sessions revoked. Scope excludes apiTokens/automation/sessionsDevices/credentialExposure/delegatedAccess (no official Forge API for another user, no authorized secret connector); excluded surfaces are listed, never claimed checked. Demo scenarios for those are labelled demo-scenario.</Text>
           <Button isDisabled={busy} onClick={async () => { setBusy(true);
             try {
               await invoke('registerExit', { exitId: 'EXIT-LIVE-CHECK',
@@ -111,7 +111,15 @@ const App = () => {
             <Text key={r.key}>{r.pass ? '✓' : '✗'} {r.key}: {r.detail}</Text>
           ))}
           {result.sources?.map(s => (
-            <Text key={s.surface}>Source {s.surface}: {s.status} [{s.source}{s.checkedAt ? ' @ ' + s.checkedAt : ''}] {s.detail}</Text>
+            <Stack key={s.surface} space="space.050">
+              <Text>Source {s.surface}: {s.status} [{s.source}{s.checkedAt ? ' @ ' + s.checkedAt : ''}] {s.detail}</Text>
+              {s.evidence?.identities?.map((i, n) => (
+                <Text key={n}>Candidate {i.identity.displayName || i.identity.accountId} {i.identity.emailAddress || ''} confidence={i.confidence} status={i.verificationStatus} evidence: {i.relationshipEvidence.join('; ')}. {i.conclusion}</Text>
+              ))}
+              {s.evidence?.items?.map((i, n) => (
+                <Text key={n}>{JSON.stringify(i)}</Text>
+              ))}
+            </Stack>
           ))}
           {result.scope && <Text>Scope included: {result.scope.included.join(', ')}</Text>}
           {result.scope?.excluded?.map(e => (
