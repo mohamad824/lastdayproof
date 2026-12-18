@@ -1,0 +1,80 @@
+import React, { useEffect, useState } from 'react';
+import ForgeReconciler, { Button, Code, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
+import { invoke, view } from '@forge/bridge';
+
+const appearance = { SEALED: 'success', OPEN: 'removed', UNVERIFIED: 'moved' };
+const banner = { SEALED: 'success', OPEN: 'error', UNVERIFIED: 'warning' };
+const meaning = {
+  SEALED: 'Every access surface reports revoked. The exit is sealed.',
+  OPEN: 'Access is still alive after the last day. Revoke the failing surfaces below.',
+  UNVERIFIED: 'A required source could not be read, so LastDayProof fails closed — never SEALED on snapshot alone.',
+};
+const SCENARIOS = [
+  ['token-open', 'API token still active → OPEN'],
+  ['all-revoked', 'All revoked → SEALED'],
+  ['team-still-member', 'Still in a team → OPEN'],
+  ['unreadable-source', 'Unreadable source → UNVERIFIED'],
+  ['resurrected', 'Access resurrects → RESURRECTED alarm'],
+  ['proof-expired', 'Proof expired → re-proof'],
+  ['orphan-automation', 'Orphan automation → OPEN'],
+  ['reset', 'Reset demo'],
+];
+
+const App = () => {
+  const [moduleKey, setModuleKey] = useState('');
+  const [result, setResult] = useState(null);
+  const [chain, setChain] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { view.getContext().then(c => setModuleKey(c.moduleKey || '')); }, []);
+  const run = async (key, payload) => { setBusy(true);
+    try { setResult(await invoke(key, payload)); } finally { setBusy(false); } };
+  const isPanel = moduleKey === 'lastdayproof-panel';
+  return (
+    <Stack space="space.200">
+      <Heading size="large">LastDayProof</Heading>
+      <Text>Prove every access died on the last day.</Text>
+      <Inline space="space.100">
+        <Lozenge appearance="inprogress">Intelligence: Rovo · MCP · Teamwork Graph</Lozenge>
+        <Lozenge appearance="moved">Control: deterministic rules</Lozenge>
+        <Lozenge appearance="success">Trust: hash-chained receipt</Lozenge>
+      </Inline>
+      <Button appearance="primary" isDisabled={busy} onClick={() => run('runCheck')}>
+        Check exit seal
+      </Button>
+      {!isPanel && (
+        <Stack space="space.100">
+          <Heading size="medium">Judge Demo Mode</Heading>
+          <Text>Labelled demo-scenario in UI and receipt. Click in any order.</Text>
+          <Inline space="space.100">
+            {SCENARIOS.map(([key, label]) => (
+              <Button key={key} isDisabled={busy}
+                onClick={() => run('runDemoScenario', { scenario: key })}>{label}</Button>
+            ))}
+          </Inline>
+          <Button isDisabled={busy} onClick={async () => setChain(await invoke('verifyChain', { exitId: 'EXIT-DEMO-JUDGE' }))}>
+            Verify receipt chain
+          </Button>
+          {chain && <Text>Receipt chain {chain.ok ? 'VERIFIED' : 'BROKEN'}: {chain.count} receipt(s)</Text>}
+        </Stack>
+      )}
+      {busy && <Spinner />}
+      {result && (
+        <Stack space="space.100">
+          <SectionMessage appearance={banner[result.verdict]} title={`Verdict: ${result.verdict}`}>
+            <Text>{meaning[result.verdict]}</Text>
+            <Text>{result.passed}/{result.total} rules passed
+              {result.failedRules.length ? ` — failing: ${result.failedRules.join(', ')}` : ''}</Text>
+            {result.record?.source === 'demo-scenario' &&
+              <Lozenge appearance="moved">DEMO-SCENARIO: {result.record.scenario}</Lozenge>}
+          </SectionMessage>
+          {result.rules.map(r => (
+            <Text key={r.key}>{r.pass ? '✓' : '✗'} {r.key}: {r.detail}</Text>
+          ))}
+          <Text>{result.graphContext}</Text>
+          <Text>Receipt <Code>{result.receiptHash}</Code></Text>
+        </Stack>
+      )}
+    </Stack>
+  );
+};
+ForgeReconciler.render(<App />);

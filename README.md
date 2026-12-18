@@ -1,0 +1,43 @@
+# LastDayProof — Prove every access died on the last day
+
+Codegeist 2026, Apps for Business Teams. Bonus: Rovo, Atlassian MCP, Teamwork Graph.
+
+HR offboarding checklists say "done". LastDayProof proves it: a deterministic
+16-rule check that a departed employee's access is revoked across Jira,
+Confluence, groups, API tokens, assigned issues, watchers, shared pages,
+Teamwork Graph teams, goal ownership, and automation rules — plus identity
+binding, manager attestation, evidence freshness, and supplied check time.
+
+Verdicts: **SEALED** (every surface revoked), **OPEN** (access still alive,
+exact surfaces named), **UNVERIFIED** (fail-closed: an unreadable source can
+never justify SEALED). Every check issues a hash-chained receipt with a
+replay bundle anyone can re-verify. Judge Demo Mode scenarios are labelled
+demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
+check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
+Teamwork Graph returns remaining team/goal context as supporting evidence.
+
+Status: development and production v2.1.0 deployed; 21/21 tests passing; forge lint clean.
+
+Honest limits: external MCP tools/list not yet proven (registered + enabled);
+no regulatory compliance claim; demo data is seeded.
+
+Differentiation: the Marketplace is crowded with offboarding/IGA
+provisioning automation. LastDayProof does not provision — it proves:
+SEALED/OPEN/UNVERIFIED fail-closed verdicts, hash-chained receipts with
+replay, and Rovo/MCP tools that answer "is this exit actually sealed?"
+
+## Official specification (Zul, 18 Dec 2026)
+LastDayProof is **Verifiable Offboarding Infrastructure**. Verdicts:
+SEALED / OPEN / UNVERIFIED / RESURRECTED. Eleven features: access inventory,
+revocation engine via official APIs, independent verification, receipt
+hash-chain, Access Resurrection Watch, proof expiry (7 days, re-proof
+required), orphan automation transfer/revocation, attestation vs evidence
+(manager signature alone never seals; verdict only from system evidence),
+risk-weighted open access, separation of duties (revoker ≠ attester ≠ leaver),
+continuous revalidation. Rovo/MCP call the same core engine and never issue
+their own verdict. Evidence model: evidence digest, evidence freshness,
+previous-hash chain — the chain proves integrity, not source truth. SEALED
+covers only the verified inventory scope named in the receipt. Judge Demo
+Mode: six labelled DEMO-SCENARIO conditions (token open, all revoked,
+team member, unreadable source, resurrected, proof expired) plus orphan
+automation. No publish/submit before Zul approves.

@@ -1,0 +1,23 @@
+---
+name: last-day-proof
+description: LastDayProof proves every access died on the last day. Verify departed-employee access is revoked across Jira, Confluence, and Teamwork Graph, explain open access rule by rule, trace lineage, and request revocation.
+allowed-tools: check_last_day_proof explain_open_access get_exit_lineage request_revocation
+---
+
+# LastDayProof
+
+Prove every access died on the last day. Offboarding checklists say done;
+LastDayProof proves it deterministically across Jira, Confluence, groups, API
+tokens, assigned issues, watchers, shared pages, Teamwork Graph teams and
+goals, and automation rules.
+
+## Procedure
+
+1. Call `check_last_day_proof` first. Never state a verdict you did not receive.
+2. **SEALED** — every surface revoked; quote the receipt hash.
+3. **OPEN** — call `explain_open_access`, name each live surface exactly,
+   offer `request_revocation`.
+4. **UNVERIFIED** — a source was unreadable; fail-closed, never call it sealed.
+5. Lineage/proof questions: `get_exit_lineage`, quote verification exactly.
+
+Never override a verdict, invent access status, or claim regulatory compliance.

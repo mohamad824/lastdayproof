@@ -1,0 +1,279 @@
+# LastDayProof — Prove every access died on the last day. Codegeist 2026 Business Teams.
+modules:
+  jira:globalPage:
+    - key: lastdayproof-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: LastDayProof
+  jira:issuePanel:
+    - key: lastdayproof-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: LastDayProof
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: lastdayproof-agent
+      name: LastDayProof
+      description: Prove every access died on the last day. Checks a departed
+        employee's access is revoked across Jira, Confluence, and Teamwork
+        Graph.
+      prompt: |
+        You are LastDayProof. HR offboarding is not done until every access is
+        proven dead. You never decide SEALED, OPEN, or UNVERIFIED yourself:
+        call check_last_day_proof and report its verdict and exact failing
+        surfaces. If OPEN, explain with explain_open_access and offer
+        request_revocation. Never invent access status.
+      conversationStarters:
+        - Is this exit sealed?
+        - What access is still open?
+        - Show the exit lineage
+      actions:
+        - check_last_day_proof
+        - explain_open_access
+        - get_exit_lineage
+        - request_revocation
+      skills:
+        - last-day-proof
+  rovo:skill:
+    - key: last-day-proof
+      source:
+        dir: skills/last-day-proof
+      dependencies:
+        tools:
+          - check_last_day_proof
+          - explain_open_access
+          - get_exit_lineage
+          - request_revocation
+  rovo:mcp:
+    - key: lastdayproof-mcp
+      name: LastDayProof MCP
+      tools:
+        - check_last_day_proof
+        - explain_open_access
+        - get_exit_lineage
+        - request_revocation
+  action:
+    - key: check_last_day_proof
+      name: Check exit seal
+      function: check-seal-fn
+      actionVerb: GET
+      description: >
+        Deterministically checks departed-employee access is revoked across
+        Jira, Confluence, groups, tokens, issues, watchers, pages, teams, goals,
+        automation. Returns SEALED, OPEN, or UNVERIFIED + receipt.
+      inputs:
+        exitId:
+          title: Exit ID
+          type: string
+          required: false
+          description: Exit record identifier, for example EXIT-2026-118.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue carrying the offboarding, for example KAN-4.
+      outputs:
+        verdict:
+          description: SEALED, OPEN, or UNVERIFIED
+          type: string
+          nullable: false
+        failedRules:
+          description: Comma-separated failed rules, or none
+          type: string
+          nullable: false
+        receiptHash:
+          description: SHA-256 hash of the verifiable receipt
+          type: string
+          nullable: false
+        explanation:
+          description: Exact per-rule reasons
+          type: string
+          nullable: false
+        graphContext:
+          description: Teamwork Graph team/goal context
+          type: string
+          nullable: false
+      outputContext:
+        entityName: exitCheck
+        outputType: OBJECT
+        outputDomain: jira
+    - key: explain_open_access
+      name: Explain open access
+      function: explain-open-fn
+      actionVerb: GET
+      description: >
+        Re-runs the deterministic exit check and explains rule by rule which
+        access surfaces are still alive after the last day.
+      inputs:
+        exitId:
+          title: Exit ID
+          type: string
+          required: false
+          description: Exit record identifier, for example EXIT-2026-118.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue carrying the offboarding, for example KAN-4.
+      outputs:
+        verdict:
+          description: SEALED, OPEN, or UNVERIFIED
+          type: string
+          nullable: false
+        failedRules:
+          description: Comma-separated failed rules, or none
+          type: string
+          nullable: false
+        receiptHash:
+          description: SHA-256 hash of the verifiable receipt
+          type: string
+          nullable: false
+        explanation:
+          description: Exact per-rule reasons
+          type: string
+          nullable: false
+        graphContext:
+          description: Teamwork Graph team/goal context
+          type: string
+          nullable: false
+      outputContext:
+        entityName: exitCheck
+        outputType: OBJECT
+        outputDomain: jira
+    - key: get_exit_lineage
+      name: Get exit lineage
+      function: exit-lineage-fn
+      actionVerb: GET
+      description: >
+        Returns offboarding lineage events and hash-chained receipt verification
+        for an exit record.
+      inputs:
+        exitId:
+          title: Exit ID
+          type: string
+          required: false
+          description: Exit record identifier, for example EXIT-2026-118.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue carrying the offboarding, for example KAN-4.
+      outputs:
+        verdict:
+          description: SEALED, OPEN, or UNVERIFIED
+          type: string
+          nullable: false
+        failedRules:
+          description: Comma-separated failed rules, or none
+          type: string
+          nullable: false
+        receiptHash:
+          description: SHA-256 hash of the verifiable receipt
+          type: string
+          nullable: false
+        explanation:
+          description: Exact per-rule reasons
+          type: string
+          nullable: false
+        graphContext:
+          description: Teamwork Graph team/goal context
+          type: string
+          nullable: false
+      outputContext:
+        entityName: exitCheck
+        outputType: OBJECT
+        outputDomain: jira
+    - key: request_revocation
+      name: Request revocation
+      function: request-revoke-fn
+      actionVerb: CREATE
+      description: >
+        Posts exact OPEN reasons as a Jira comment so IT/HR revoke remaining
+        access. Refuses when SEALED or UNVERIFIED.
+      inputs:
+        exitId:
+          title: Exit ID
+          type: string
+          required: false
+          description: Exit record identifier, for example EXIT-2026-118.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue carrying the offboarding, for example KAN-4.
+      outputs:
+        verdict:
+          description: SEALED, OPEN, or UNVERIFIED
+          type: string
+          nullable: false
+        failedRules:
+          description: Comma-separated failed rules, or none
+          type: string
+          nullable: false
+        receiptHash:
+          description: SHA-256 hash of the verifiable receipt
+          type: string
+          nullable: false
+        explanation:
+          description: Exact per-rule reasons
+          type: string
+          nullable: false
+        graphContext:
+          description: Teamwork Graph team/goal context
+          type: string
+          nullable: false
+      outputContext:
+        entityName: exitCheck
+        outputType: OBJECT
+        outputDomain: jira
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: check-seal-fn
+      handler: index.checkLastDayProof
+    - key: explain-open-fn
+      handler: index.explainOpenAccess
+    - key: exit-lineage-fn
+      handler: index.getExitLineage
+    - key: request-revoke-fn
+      handler: index.requestRevocation
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:chat:rovo
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.all
+    - read:page:confluence
+    - search:confluence
+    - storage:app
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+    - read:graph:goal:atlassian
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  rovo:
+    tag: lastday
+    description: Prove every access died on the last day. Offboarding revocation proof.
+    keywords:
+      - offboarding
+      - access
+      - revocation
+      - audit
+  id: ari:cloud:ecosystem::app/f4f9b85e-e38a-4f7b-ab65-26359c5602da
