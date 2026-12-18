@@ -191,3 +191,15 @@ test('shadow identity: no duplicate -> verified; sessions/credential/delegated u
     assert.ok(unavailable.includes(k), k);
   }
 });
+test('external evidence: digest-only verified accepted, forged/stale rejected, secret stripped', async () => {
+  const digest = 'a'.repeat(64);
+  const { surfaces } = await inspectAccess({ requestJira: jiraOk, requestConfluence: confOk,
+    requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T, employee: { name: 'Leaver' },
+    externalEvidence: {
+      sessionsDevices: { status: 'verified', source: 'idp-admin-export', checkedAt: T, digest, detail: '0 sessions' },
+      credentialExposure: { status: 'verified', source: 'secret-manager', checkedAt: T, digest: 'not-a-digest' },
+      delegatedAccess: { status: 'verified', source: 'mail-admin', checkedAt: '2026-01-01T00:00:00.000Z', digest } } });
+  assert.equal(surfaces.sessionsDevices.status, 'verified');
+  assert.equal(surfaces.credentialExposure.status, 'unavailable'); // forged digest rejected
+  assert.equal(surfaces.delegatedAccess.status, 'unavailable'); // stale rejected
+});

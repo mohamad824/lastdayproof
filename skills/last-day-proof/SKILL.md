@@ -9,7 +9,10 @@ allowed-tools: check_last_day_proof explain_open_access get_exit_lineage request
 Prove every access died on the last day. Offboarding checklists say done;
 LastDayProof proves it deterministically across Jira, Confluence, groups, API
 tokens, assigned issues, watchers, shared pages, Teamwork Graph teams and
-goals, and automation rules.
+goals, automation rules, shadow identities (duplicate/alias accounts),
+sessions/devices, credential exposure, and delegated access. Surfaces with
+no official Forge API for another user report unavailable/excluded honestly;
+never claim them checked live.
 
 ## Procedure
 

@@ -18,6 +18,10 @@ const SCENARIOS = [
   ['resurrected', 'Access resurrects → RESURRECTED'],
   ['proof-expired', 'Proof expired → UNVERIFIED'],
   ['orphan-automation', 'Orphan automation → OPEN'],
+  ['shadow-identity', 'Shadow identity → OPEN'],
+  ['session-alive', 'Session/device alive → OPEN'],
+  ['credential-exposed', 'Credential exposed → OPEN'],
+  ['delegated-access', 'Delegated access → OPEN'],
   ['reset', 'Reset demo'],
 ];
 
@@ -45,17 +49,20 @@ const App = () => {
       {!isPanel && (
         <Stack space="space.100">
           <Heading size="medium">Live connector check (real Atlassian account)</Heading>
-          <Text>Registers EXIT-LIVE-CHECK for the real site account and inspects it via official Atlassian APIs. Scope excludes apiTokens/automation (no official Forge API for another user); excluded surfaces are listed, never claimed checked.</Text>
+          <Text>Registers EXIT-LIVE-CHECK for the real site account and inspects it via official Atlassian APIs. Shadow Identity Detector searches real Jira users for duplicate/alias accounts. Scope excludes apiTokens/automation/sessionsDevices/credentialExposure/delegatedAccess (no official Forge API for another user, no authorized secret connector); excluded surfaces are listed, never claimed checked. Demo scenarios for those are labelled demo-scenario.</Text>
           <Button isDisabled={busy} onClick={async () => { setBusy(true);
             try {
               await invoke('registerExit', { exitId: 'EXIT-LIVE-CHECK',
-                employee: { name: 'M Zul', accountId: '712020:bf4d3ee5-d6e7-4de7-9112-e320cfcf98a0' },
+                employee: { name: 'M Zul', accountId: '712020:bf4d3ee5-d6e7-4de7-9112-e320cfcf98a0', email: 'mzul7734@gmail.com' },
                 employmentStatus: 'ended', lastDay: '2026-12-15T17:00:00.000Z',
                 attestation: { by: 'user:hr-ops' }, revokedBy: 'user:it-admin',
-                scope: { included: ['jira','confluence','groups','assignedIssues','watchers','sharedPages','teams','goals'],
+                scope: { included: ['jira','confluence','groups','assignedIssues','watchers','sharedPages','teams','goals','shadowIdentities'],
                   excluded: [
                     { surface: 'apiTokens', reason: 'no official Forge API for another user tokens; excluded, not checked' },
-                    { surface: 'automation', reason: 'no official Forge API for automation ownership; excluded, not checked' } ] } });
+                    { surface: 'automation', reason: 'no official Forge API for automation ownership; excluded, not checked' },
+                    { surface: 'sessionsDevices', reason: 'no official Forge API for sessions/devices of another user; excluded, not checked' },
+                    { surface: 'credentialExposure', reason: 'no authorized secret-manager/IdP connector configured; excluded, not checked, secrets never stored' },
+                    { surface: 'delegatedAccess', reason: 'no official Forge API for delegation/impersonation/shared mailbox; excluded, not checked' } ] } });
               setResult(await invoke('runCheck', { exitId: 'EXIT-LIVE-CHECK' }));
             } finally { setBusy(false); } }}>
             Run live connector check

@@ -15,6 +15,17 @@ import { appendReceiptSerialized } from './receipt-store.js';
 import { principalOf, authorizeRecord, authorizeRegistration } from './core/auth.js';
 
 const nowIso = () => new Date().toISOString();
+// Digest-only evidence: secret values are never accepted or stored.
+export function sanitizeEvidence(ev) {
+  if (!ev || typeof ev !== 'object') return null;
+  const out = {};
+  for (const k of ['sessionsDevices','credentialExposure','delegatedAccess']) {
+    const e = ev[k]; if (!e) continue;
+    out[k] = { status: e.status, source: e.source, checkedAt: e.checkedAt,
+      digest: e.digest, detail: String(e.detail || '').slice(0, 300) };
+  }
+  return Object.keys(out).length ? out : null;
+}
 export const REVOCATION_DISCLAIMER = 'request_revocation only posts a Jira comment REQUESTING revocation (status: requested). It does NOT revoke any access automatically and is NOT proof access was revoked; only a later re-check verdict proves revocation.';
 const explain = r => r.rules.map(x => `${x.pass ? '✓' : '✗'} ${x.key}: ${x.detail}`).join('\n');
 
@@ -61,7 +72,7 @@ async function liveRecord(record) {
     { userId: `ari:cloud:identity::user/${accountId}` });
   const { surfaces, unavailable } = await inspectAccess({
     requestJira, requestConfluence, requestGraph,
-    accountId: record.employee?.accountId, checkedAt, scope: record.scope, employee: record.employee });
+    accountId: record.employee?.accountId, checkedAt, scope: record.scope, employee: record.employee, externalEvidence: record.externalEvidence });
   const chain = await loadChain(record.id);
   const previouslySealed = chain.some(r => r.verdict === 'SEALED');
   return { ...record, surfaces, unavailable, evidenceAt: checkedAt, previouslySealed,
@@ -120,7 +131,8 @@ resolver.define('registerExit', async ({ payload, context }) => {
     authorizedAccountIds: payload.authorizedAccountIds || existing?.authorizedAccountIds || [],
     employmentStatus: payload.employmentStatus || 'ended', lastDay: payload.lastDay,
     attestation: payload.attestation || null, revokedBy: payload.revokedBy || null,
-    issueKey: payload.issueKey || null, lineage: payload.lineage || [], scope: payload.scope || null };
+    issueKey: payload.issueKey || null, lineage: payload.lineage || [], scope: payload.scope || null,
+    externalEvidence: sanitizeEvidence(payload.externalEvidence) };
   await kvs.set(`exit:${payload.exitId}`, record);
   const index = (await kvs.get('exit-index')) || [];
   if (!index.includes(payload.exitId)) await kvs.set('exit-index', [...index, payload.exitId]);

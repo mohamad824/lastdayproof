@@ -44,7 +44,7 @@ export async function jiraSearchAll(requestJira, jql, checkedAt) {
   throw Object.assign(new Error('incomplete pagination: page cap reached'),
     { incomplete: true, pages });
 }
-export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope, employee }) {
+export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope, employee, externalEvidence }) {
   const surfaces = {}; const unavailable = [];
   const put = (key, value) => { surfaces[key] = value;
     if (value.status === 'unavailable') unavailable.push(key); };
@@ -130,7 +130,9 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
     const name = employee?.name || user?.displayName || '';
     const email = employee?.email || user?.emailAddress || '';
     if (!name && !email) throw new Error('no name/email on exit record to search shadow identities');
-    const queries = [...new Set([email, name].filter(Boolean))];
+    const local = String(email).split('@')[0] || '';
+    const variants = local ? [local, local.replace(/[._-]/g, ' '), local.replace(/[._-]/g, '')] : [];
+    const queries = [...new Set([email, name, ...variants].filter(Boolean))];
     const found = new Map();
     for (const q of queries) {
       const body = await call(requestJira,
@@ -155,12 +157,26 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
   // tokens, trusted devices, secret-manager exposure, or delegation state.
   // These surfaces are unavailable (fail-closed) unless excluded by scope;
   // demo scenarios showing them are labelled demo-scenario, never live proof.
-  put('sessionsDevices', src('unavailable',
-    'no official Forge API proves another user\'s sessions/refresh tokens/trusted devices revoked; requires IdP admin evidence', checkedAt));
-  put('credentialExposure', src('unavailable',
-    'no authorized secret-manager/IdP connector configured; credential values are never stored or inspected', checkedAt));
-  put('delegatedAccess', src('unavailable',
-    'no official Forge API lists delegation/impersonation/shared-mailbox/proxy access for another user', checkedAt));
+  // Authorized external evidence intake (IdP / secret manager / delegation
+  // admin): digest-only, never secret values. Forged/stale evidence is
+  // unavailable, never verified.
+  const evidenceSurface = (key, label) => {
+    const ev = externalEvidence?.[key];
+    if (!ev) return src('unavailable',
+      `no official Forge API for ${label} of another user and no authorized external evidence supplied`, checkedAt);
+    const digestOk = /^[0-9a-f]{64}$/i.test(ev.digest || '');
+    const fresh = Number.isFinite(Date.parse(ev.checkedAt)) &&
+      Date.parse(checkedAt) - Date.parse(ev.checkedAt) <= 7 * 864e5;
+    if (!digestOk || !fresh || !ev.source || !['verified','open'].includes(ev.status))
+      return src('unavailable',
+        `${label} external evidence rejected: needs sha256 digest, named authorized source, fresh checkedAt, status verified/open`, checkedAt);
+    return { status: ev.status, access: ev.status === 'verified' ? 'revoked' : 'active',
+      detail: `${label} via authorized ${ev.source}: ${ev.detail || ev.status} (digest-only, no secret stored)`,
+      source: ev.source, checkedAt: ev.checkedAt, evidence: { digest: ev.digest } };
+  };
+  put('sessionsDevices', evidenceSurface('sessionsDevices', 'sessions/refresh tokens/trusted devices'));
+  put('credentialExposure', evidenceSurface('credentialExposure', 'credential exposure'));
+  put('delegatedAccess', evidenceSurface('delegatedAccess', 'delegation/impersonation/shared-mailbox/proxy access'));
   // No official Forge API lists another user's API tokens or automation rules.
   put('apiTokens', src('unavailable',
     'no official Atlassian API exposes another user\'s API tokens to Forge; requires admin attestation evidence', checkedAt));
