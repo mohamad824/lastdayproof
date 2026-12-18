@@ -82,11 +82,11 @@ test('graph team linkage decides verdict OPEN', async () => {
   assert.equal(evaluateExit(rec, T, unavailable).verdict, 'OPEN');
 });
 test('RESURRECTED and proof-expired UNVERIFIED verdicts in engine', () => {
-  assert.equal(evaluateExit(demoRecord('resurrected'), T).verdict, 'RESURRECTED');
-  assert.equal(evaluateExit(demoRecord('proof-expired'), T).verdict, 'UNVERIFIED');
+  assert.equal(evaluateExit(demoRecord('resurrected',T), T).verdict, 'RESURRECTED');
+  assert.equal(evaluateExit(demoRecord('proof-expired',T), T).verdict, 'UNVERIFIED');
 });
 test('receipt carries per-source status evidence checkedAt', () => {
-  const r = evaluateExit(demoRecord('all-revoked'), T);
+  const r = evaluateExit(demoRecord('all-revoked',T), T);
   assert.equal(r.receipt.sources.length, 14);
   assert.ok(r.receipt.sources.every(s => s.status && s.checkedAt));
 });

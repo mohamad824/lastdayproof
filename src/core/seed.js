@@ -70,9 +70,15 @@ export const SCENARIOS = {
         { type: 'delegated_admin', grantor: 'it-admin@example.com', grantee: 'rina.prameswari@example.com', asset: 'admin:confluence', permission: 'admin', expiresAt: '2027-01-01T00:00:00.000Z', accessPath: 'direct', status: 'active' } ] } }; return r; },
   'reset': r => r,
 };
-export function demoRecord(key) {
+// Demo evidence is stamped at run time so Judge Demo Mode stays fresh
+// whenever judges open it; only proof-expired is deliberately stale.
+export function demoRecord(key, atIso = new Date().toISOString()) {
   const r = baseRecord();
   r.id = 'EXIT-DEMO-JUDGE'; r.source = 'demo-scenario';
   r.scenario = SCENARIOS[key] ? key : 'token-open';
-  return (SCENARIOS[r.scenario] || SCENARIOS['token-open'])(r);
+  const rec = (SCENARIOS[r.scenario] || SCENARIOS['token-open'])(r);
+  rec.evidenceAt = r.scenario === 'proof-expired'
+    ? new Date(Date.parse(atIso) - 17 * 864e5).toISOString() : atIso;
+  for (const s of Object.values(rec.surfaces)) s.checkedAt = atIso;
+  return rec;
 }
