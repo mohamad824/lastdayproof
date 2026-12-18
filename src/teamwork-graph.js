@@ -10,8 +10,12 @@ export async function fetchExitContext(requestGraph, accountId) {
   try {
     const res = await requestGraph(QUERY, { userId: `ari:cloud:identity::user/${accountId}` });
     const data = res?.data ?? res;
-    const teams = (data?.atlassianUserInTeams?.edges ?? []).map(e => e.node?.name).filter(Boolean);
-    const goals = (data?.atlassianUserGoalsAndProjects?.edges ?? [])
+    if (!Array.isArray(data?.atlassianUserInTeams?.edges) ||
+        !Array.isArray(data?.atlassianUserGoalsAndProjects?.edges))
+      return { status: 'unreachable', teams: [], goals: [],
+        note: 'Teamwork Graph response missing edges (unreadable, not empty).' };
+    const teams = data.atlassianUserInTeams.edges.map(e => e.node?.name).filter(Boolean);
+    const goals = data.atlassianUserGoalsAndProjects.edges
       .map(e => e.node?.key ? `${e.node.name} (${e.node.key})` : e.node?.name).filter(Boolean);
     if (!teams.length && !goals.length) return { status: 'empty', teams, goals,
       note: 'Teamwork Graph returned no teams or goals for this person — consistent with access removed, or read:graph scopes omit rows.' };

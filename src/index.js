@@ -10,6 +10,7 @@ import { evaluateExit, replayDecision, chainReceipt, verifyChain, riskRankedOpen
 import { baseRecord, demoRecord } from './core/seed.js';
 import { inspectAccess } from './access-connector.js';
 import { fetchExitContext, formatGraphContext } from './teamwork-graph.js';
+import { buildRoute } from './forge-route.js';
 
 const nowIso = () => new Date().toISOString();
 const explain = r => r.rules.map(x => `${x.pass ? '✓' : '✗'} ${x.key}: ${x.detail}`).join('\n');
@@ -53,11 +54,11 @@ export async function resolveRecord(payload) {
 async function liveRecord(record) {
   const checkedAt = nowIso();
   const requestJira = async path => {
-    const res = await api.asUser().requestJira(route`${path}`);
+    const res = await api.asUser().requestJira(buildRoute(route, path));
     return { status: res.status, body: await res.json().catch(() => null) };
   };
   const requestConfluence = async path => {
-    const res = await api.asUser().requestConfluence(route`${path}`);
+    const res = await api.asUser().requestConfluence(buildRoute(route, path));
     return { status: res.status, body: await res.json().catch(() => null) };
   };
   const requestGraph = accountId => api.asUser().requestTeamworkGraph(GRAPH_QUERY,
@@ -75,7 +76,7 @@ async function runCheck(record, context) {
   const result = evaluateExit(record, nowIso(), unavailable);
   const receipt = await appendReceipt(record.id, result.receipt, result.replayBundle);
   const graph = await fetchExitContext((q, v) => api.asUser().requestTeamworkGraph(q, v),
-    record.employee?.accountId?.includes(':') ? null : record.employee?.accountId)
+    record.employee?.accountId)
     .catch(e => ({ status: 'unreachable', teams: [], goals: [], note: e.message }));
   return { verdict: result.verdict, rules: result.rules, failedRules: result.failedRules,
     passed: result.rules.filter(r => r.pass).length, total: result.rules.length,
