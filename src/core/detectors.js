@@ -4,7 +4,7 @@ const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const localPart = email => String(email || '').split('@')[0] || '';
 const domain = email => String(email || '').split('@')[1]?.toLowerCase() || '';
 const nameTokens = name => String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 2);
-const SECRET_KEY = /(secret|password|passwd|tokenvalue|privatekey|apikeyvalue|credentialvalue|value)$/i;
+const SECRET_KEY = /(secret|password|passwd|privatekey|apikey|accesstoken|refreshtoken|authtoken|sessiontoken|credentialvalue|value)$|^token$|^key$/i;
 
 // Recursively strip anything that could carry a secret value. Metadata only:
 // owner, status, permission, location, rotation/revocation proof survive.

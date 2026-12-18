@@ -66,3 +66,6 @@ test('stripSecrets removes secret-ish fields recursively', () => {
   assert.deepEqual(stripSecrets({ a: 1, password: 'x', nested: { apiKeyValue: 'y', owner: 'r' } }),
     { a: 1, nested: { owner: 'r' } });
 });
+test('stripSecrets removes apiKey/token/accessToken/key fields', () => {
+  assert.deepEqual(stripSecrets({ apiKey: 'y', token: 'z', accessToken: 'a', refreshToken: 'r', key: 'k', name: 'n', owner: 'o' }),
+    { name: 'n', owner: 'o' }); });
