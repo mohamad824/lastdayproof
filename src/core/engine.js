@@ -2,7 +2,7 @@
 // Zero dependencies. The model explains; these rules decide.
 import { createHash } from 'node:crypto';
 
-export const POLICY_VERSION = 'lastdayproof.policy/v2';
+export const POLICY_VERSION = 'lastdayproof.policy/v3';
 export const VERDICTS = ['SEALED','OPEN','UNVERIFIED','RESURRECTED'];
 
 export function canonical(value) {
@@ -26,7 +26,29 @@ const SURFACES = [
   ['automation_rules_disabled', 'automation', 'Automation rules owned'],
 ];
 
+export const ALL_SURFACES = SURFACES.map(([, field]) => field);
+// Scoped SEALED: verdict covers ONLY surfaces explicitly in record.scope.included.
+// Surfaces outside scope are listed excluded with a reason and are never claimed
+// checked. No scope on the record = every surface in scope (fail-closed default),
+// so token/automation unavailable then yields UNVERIFIED, never SEALED.
+export function normalizeScope(record) {
+  const inc = record?.scope?.included;
+  if (!Array.isArray(inc) || !inc.length)
+    return { included: [...ALL_SURFACES], excluded: [] };
+  const included = ALL_SURFACES.filter(f => inc.includes(f));
+  const reasons = {};
+  for (const e of record.scope.excluded || [])
+    if (e && typeof e === 'object') reasons[e.surface] = e.reason;
+  const excluded = ALL_SURFACES.filter(f => !included.includes(f)).map(surface => ({
+    surface, status: 'excluded',
+    reason: reasons[surface] || 'excluded by exit record scope; not checked, no claim made',
+  }));
+  return { included, excluded };
+}
+
 export function evaluateExit(record, checkTime, unavailableSources = []) {
+  const scope = normalizeScope(record);
+  unavailableSources = (unavailableSources || []).filter(f => scope.included.includes(f));
   const rules = [];
   const add = (key, pass, detail) => rules.push({ key, pass: !!pass, detail });
   const t = checkTime ? Date.parse(checkTime) : NaN;
@@ -37,7 +59,7 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
     `status=${record?.employmentStatus} lastDay=${record?.lastDay}`);
   add('identity_bound', !!record?.employee?.accountId && !!record?.employee?.name,
     record?.employee ? `${record.employee.name} (${record.employee.accountId})` : 'no employee identity');
-  for (const [key, field, label] of SURFACES) {
+  for (const [key, field, label] of SURFACES.filter(([, f]) => scope.included.includes(f))) {
     const s = record?.surfaces?.[field];
     const status = s?.status || (s?.access === 'revoked' ? 'verified' : s ? 'open' : 'unavailable');
     add(key, status === 'verified',
@@ -54,11 +76,13 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
     `evidence at ${record?.evidenceAt}`);
   const failed = rules.filter(r => !r.pass);
   // Fail-closed: an unreadable required source can never justify SEALED.
-  const surfaceFailed = SURFACES.some(([k, field]) =>
+  const inScope = SURFACES.filter(([, f]) => scope.included.includes(f));
+  const surfaceFailed = inScope.some(([k, field]) =>
     record?.surfaces?.[field]?.status === 'open' ||
     (record?.surfaces?.[field] && !record.surfaces[field].status && record.surfaces[field].access !== 'revoked'));
-  const surfaceUnavailable = SURFACES.some(([, field]) =>
-    record?.surfaces?.[field]?.status === 'unavailable') || unavailableSources.length > 0;
+  const surfaceUnavailable = inScope.some(([, field]) =>
+    !record?.surfaces?.[field] || record.surfaces[field].status === 'unavailable')
+    || unavailableSources.length > 0;
   const onlyStaleProof = failed.length === 1 && failed[0].key === 'evidence_fresh';
   let verdict;
   if (!Number.isFinite(t)) verdict = 'UNVERIFIED';
@@ -75,12 +99,17 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
     unavailableSources, source: record?.source || 'live',
     evidenceDigest: sha256(canonical(record?.surfaces || {})),
     evidenceAt: record?.evidenceAt || null,
-    scope: 'SEALED covers only the verified inventory surfaces in this receipt; hash chain proves integrity, not source truth.',
+    scope: { included: scope.included, excluded: scope.excluded,
+      statement: 'SEALED covers ONLY the included surfaces verified in this receipt. Excluded surfaces were NOT checked and no claim is made about them. Hash chain proves integrity, not source truth.' },
     scenario: record?.scenario || null,
-    sources: Object.entries(record?.surfaces || {}).map(([surface, s]) => ({
-      surface, status: s.status || (s.access === 'revoked' ? 'verified' : 'open'),
-      detail: s.detail || null, source: s.source || 'snapshot',
-      checkedAt: s.checkedAt || null, evidence: s.evidence || null })),
+    sources: [
+      ...scope.included.map(surface => { const s = record?.surfaces?.[surface];
+        return { surface, status: s?.status || (s?.access === 'revoked' ? 'verified' : s ? 'open' : 'unavailable'),
+          detail: s?.detail || 'no evidence', source: s?.source || 'none',
+          checkedAt: s?.checkedAt || null, evidence: s?.evidence || null }; }),
+      ...scope.excluded.map(e => ({ surface: e.surface, status: 'excluded',
+        detail: e.reason, source: 'scope', checkedAt: null, evidence: null })),
+    ],
   };
   receipt.hash = sha256(canonical(receipt));
   return { verdict, rules, failedRules: receipt.failedRules, receipt,
@@ -116,7 +145,9 @@ export const PROOF_TTL_MS = 7 * 864e5;
 export const RISK_WEIGHTS = { apiTokens: 100, jira: 90, groups: 80, automation: 70,
   confluence: 60, teams: 50, sharedPages: 40, goals: 30, assignedIssues: 20, watchers: 10 };
 export function riskRankedOpen(record) {
+  const { included } = normalizeScope(record);
   return Object.entries(record?.surfaces || {})
+    .filter(([surface]) => included.includes(surface))
     .filter(([, s]) => s.access !== 'revoked')
     .map(([surface, s]) => ({ surface, risk: RISK_WEIGHTS[surface] || 0, detail: s.detail }))
     .sort((a, b) => b.risk - a.risk);

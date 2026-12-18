@@ -81,3 +81,47 @@ test('receipt carries per-source status evidence checkedAt', () => {
   assert.equal(r.receipt.sources.length, 10);
   assert.ok(r.receipt.sources.every(s => s.status && s.checkedAt));
 });
+
+const LIVE_SCOPE = { included: ['jira','confluence','groups','assignedIssues','watchers','sharedPages','teams','goals'],
+  excluded: [{ surface: 'apiTokens', reason: 'no official Forge API for another user tokens; excluded, not checked' },
+             { surface: 'automation', reason: 'no official Forge API for automation ownership; excluded, not checked' }] };
+test('scoped SEALED: excluded token/automation listed, never claimed checked', async () => {
+  const { surfaces, unavailable } = await inspectAccess({ requestJira: jiraOk,
+    requestConfluence: confOk, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T, scope: LIVE_SCOPE });
+  assert.equal(surfaces.apiTokens.status, 'excluded');
+  assert.equal(surfaces.apiTokens.checkedAt, null);
+  assert.deepEqual(unavailable, []);
+  const rec = { ...baseRecord(), surfaces, unavailable, evidenceAt: T, scope: LIVE_SCOPE };
+  const r = evaluateExit(rec, T, unavailable);
+  assert.equal(r.verdict, 'SEALED');
+  assert.deepEqual(r.receipt.scope.excluded.map(e => e.surface), ['apiTokens','automation']);
+  assert.ok(r.receipt.sources.find(s => s.surface === 'apiTokens').status === 'excluded');
+  assert.ok(!r.failedRules.includes('api_tokens_revoked'));
+});
+test('scope including token/automation -> UNVERIFIED, never SEALED', async () => {
+  const { surfaces, unavailable } = await inspectAccess({ requestJira: jiraOk,
+    requestConfluence: confOk, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T });
+  const rec = { ...baseRecord(), surfaces, unavailable, evidenceAt: T };
+  assert.equal(evaluateExit(rec, T, unavailable).verdict, 'UNVERIFIED');
+});
+test('unresolved exit record: response/receipt/hash verdict identical UNVERIFIED', () => {
+  const rec = { id: 'EXIT-UNKNOWN', source: 'unavailable', employee: null,
+    employmentStatus: 'unknown', surfaces: {} };
+  const r = evaluateExit(rec, T, []);
+  assert.equal(r.verdict, 'UNVERIFIED');
+  assert.equal(r.receipt.verdict, 'UNVERIFIED');
+  assert.ok(r.receipt.hash);
+});
+test('pagination cap with more pages -> incomplete, source unavailable not verified', async () => {
+  const endless = async path => {
+    const startAt = Number(path.match(/startAt=(\d+)/)[1]);
+    return { status: 200, body: { issues: Array.from({length:50},(_,i)=>({key:`KAN-${startAt+i}`})),
+      total: 5000, startAt, maxResults: 50 } };
+  };
+  await assert.rejects(() => jiraSearchAll(endless, 'assignee = "x"', T), /incomplete pagination/);
+  const jiraEndless = async path => path.includes('/search') ? endless(path) : jiraOk(path);
+  const { surfaces } = await inspectAccess({ requestJira: jiraEndless,
+    requestConfluence: confOk, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T });
+  assert.equal(surfaces.assignedIssues.status, 'unavailable');
+  assert.match(surfaces.assignedIssues.detail, /incomplete pagination/);
+});

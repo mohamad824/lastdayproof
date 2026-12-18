@@ -64,7 +64,7 @@ async function liveRecord(record) {
     { userId: `ari:cloud:identity::user/${accountId}` });
   const { surfaces, unavailable } = await inspectAccess({
     requestJira, requestConfluence, requestGraph,
-    accountId: record.employee?.accountId, checkedAt });
+    accountId: record.employee?.accountId, checkedAt, scope: record.scope });
   const chain = await loadChain(record.id);
   const previouslySealed = chain.some(r => r.verdict === 'SEALED');
   return { ...record, surfaces, unavailable, evidenceAt: checkedAt, previouslySealed,
@@ -80,6 +80,7 @@ async function runCheck(record, context) {
   return { verdict: result.verdict, rules: result.rules, failedRules: result.failedRules,
     passed: result.rules.filter(r => r.pass).length, total: result.rules.length,
     receiptHash: receipt.hash, explanation: explain(result), sources: receipt.sources,
+    scope: receipt.scope, receiptVerdict: receipt.verdict,
     graphContext: formatGraphContext(graph), graph, record, riskRanked: riskRankedOpen(record) };
 }
 async function checkByPayload(payload, context) {
@@ -89,7 +90,8 @@ async function checkByPayload(payload, context) {
     const rec = { id: payload?.exitId || 'EXIT-UNKNOWN', source: 'unavailable',
       employee: null, employmentStatus: 'unknown', surfaces: {} };
     const r = await runCheck(rec, context);
-    return { ...r, verdict: 'UNVERIFIED', explanation: `${error}\n${r.explanation}` };
+    // No verdict override: engine, response, receipt and hash all say UNVERIFIED.
+    return { ...r, explanation: `${error}\n${r.explanation}` };
   }
   return runCheck(await liveRecord(record), context);
 }
@@ -105,7 +107,7 @@ resolver.define('registerExit', async ({ payload }) => {
   const record = { id: payload.exitId, employee: payload.employee,
     employmentStatus: payload.employmentStatus || 'ended', lastDay: payload.lastDay,
     attestation: payload.attestation || null, revokedBy: payload.revokedBy || null,
-    issueKey: payload.issueKey || null, lineage: payload.lineage || [] };
+    issueKey: payload.issueKey || null, lineage: payload.lineage || [], scope: payload.scope || null };
   await kvs.set(`exit:${payload.exitId}`, record);
   return { ok: true, exitId: payload.exitId };
 });

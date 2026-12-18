@@ -28,15 +28,22 @@ export async function jiraSearchAll(requestJira, jql, checkedAt) {
     });
     if (!body || !Array.isArray(body.issues)) throw new Error('incomplete search response: issues missing');
     issues.push(...body.issues); pages++;
+    const hasMore = !!body.nextPageToken ||
+      (typeof body.total === 'number' && startAt + body.issues.length < body.total);
+    if (!hasMore) return { issues, pages, checkedAt, complete: true };
+    if (pages >= 20)
+      // Page cap hit with data remaining: inventory is incomplete. Throw so the
+      // source reports unavailable, never verified on a partial inventory.
+      throw Object.assign(new Error(
+        `incomplete pagination: more pages remain after ${pages}-page cap; inventory not exhaustive`),
+        { incomplete: true, pages });
     if (body.nextPageToken) { token = body.nextPageToken; continue; }
-    if (typeof body.total === 'number' && startAt + body.issues.length < body.total) {
-      startAt += body.issues.length; continue;
-    }
-    break;
+    startAt += body.issues.length;
   }
-  return { issues, pages, checkedAt };
+  throw Object.assign(new Error('incomplete pagination: page cap reached'),
+    { incomplete: true, pages });
 }
-export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt }) {
+export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope }) {
   const surfaces = {}; const unavailable = [];
   const put = (key, value) => { surfaces[key] = value;
     if (value.status === 'unavailable') unavailable.push(key); };
@@ -124,5 +131,20 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
     'no official Atlassian API exposes another user\'s API tokens to Forge; requires admin attestation evidence', checkedAt));
   put('automation', src('unavailable',
     'no official Atlassian API lists automation/filter/dashboard ownership for another user via Forge', checkedAt));
+  // Scoped SEALED: surfaces outside the record's explicit scope are marked
+  // excluded with reason and never claimed checked. In-scope unavailable
+  // surfaces stay unavailable and force UNVERIFIED in the engine.
+  if (Array.isArray(scope?.included) && scope.included.length) {
+    const reasons = {};
+    for (const e of scope.excluded || [])
+      if (e && typeof e === 'object') reasons[e.surface] = e.reason;
+    for (const k of Object.keys(surfaces))
+      if (!scope.included.includes(k)) {
+        surfaces[k] = { status: 'excluded', access: 'unknown',
+          detail: reasons[k] || 'excluded by exit record scope; not checked, no claim made',
+          source: 'scope', checkedAt: null, evidence: null };
+      }
+    return { surfaces, unavailable: unavailable.filter(k => scope.included.includes(k)) };
+  }
   return { surfaces, unavailable };
 }

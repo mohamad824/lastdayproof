@@ -5,7 +5,7 @@ import { invoke, view } from '@forge/bridge';
 const appearance = { SEALED: 'success', OPEN: 'removed', UNVERIFIED: 'moved', RESURRECTED: 'removed' };
 const banner = { SEALED: 'success', OPEN: 'error', UNVERIFIED: 'warning', RESURRECTED: 'error' };
 const meaning = {
-  SEALED: 'Every access surface reports revoked. The exit is sealed.',
+  SEALED: 'Every in-scope access surface reports revoked. Excluded surfaces below were not checked and no claim is made about them.',
   OPEN: 'Access is still alive after the last day. Revoke the failing surfaces below.',
   UNVERIFIED: 'A required source could not be read, or proof expired, so LastDayProof fails closed — never SEALED on snapshot alone.',
   RESURRECTED: 'Access came back after SEALED. The old proof is void; revoke again and re-proof.',
@@ -73,6 +73,10 @@ const App = () => {
           ))}
           {result.sources?.map(s => (
             <Text key={s.surface}>Source {s.surface}: {s.status} [{s.source}{s.checkedAt ? ' @ ' + s.checkedAt : ''}] {s.detail}</Text>
+          ))}
+          {result.scope && <Text>Scope included: {result.scope.included.join(', ')}</Text>}
+          {result.scope?.excluded?.map(e => (
+            <Text key={e.surface}>Excluded (not checked): {e.surface} — {e.reason}</Text>
           ))}
           <Text>{result.graphContext}</Text>
           <Text>Receipt <Code>{result.receiptHash}</Code></Text>
