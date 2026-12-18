@@ -26,4 +26,4 @@ test('proof expiry',()=>{const sealed=evaluateExit(demoRecord('all-revoked'),T).
   assert.equal(proofStatus(sealed,'2026-12-20T12:00:00.000Z').status,'SEALED_VALID');
   assert.equal(proofStatus(sealed,'2027-01-20T12:00:00.000Z').status,'PROOF_EXPIRED');});
 test('orphan automation open',()=>{assert.equal(evaluateExit(demoRecord('orphan-automation'),T).verdict,'OPEN');});
-test('proof-expired scenario open',()=>{assert.ok(evaluateExit(demoRecord('proof-expired'),T).failedRules.includes('evidence_fresh'));});
+test('proof-expired scenario UNVERIFIED',()=>{const r=evaluateExit(demoRecord('proof-expired'),T);assert.equal(r.verdict,'UNVERIFIED');assert.ok(r.failedRules.includes('evidence_fresh'));});

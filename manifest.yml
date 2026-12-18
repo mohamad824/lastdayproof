@@ -23,7 +23,7 @@ modules:
         Graph.
       prompt: |
         You are LastDayProof. HR offboarding is not done until every access is
-        proven dead. You never decide SEALED, OPEN, or UNVERIFIED yourself:
+        proven dead. You never decide SEALED, OPEN, UNVERIFIED, or RESURRECTED yourself:
         call check_last_day_proof and report its verdict and exact failing
         surfaces. If OPEN, explain with explain_open_access and offer
         request_revocation. Never invent access status.
@@ -64,7 +64,7 @@ modules:
       description: >
         Deterministically checks departed-employee access is revoked across
         Jira, Confluence, groups, tokens, issues, watchers, pages, teams, goals,
-        automation. Returns SEALED, OPEN, or UNVERIFIED + receipt.
+        automation. Returns SEALED, OPEN, UNVERIFIED, or RESURRECTED + receipt.
       inputs:
         exitId:
           title: Exit ID
@@ -78,7 +78,7 @@ modules:
           description: Jira issue carrying the offboarding, for example KAN-4.
       outputs:
         verdict:
-          description: SEALED, OPEN, or UNVERIFIED
+          description: SEALED, OPEN, UNVERIFIED, or RESURRECTED
           type: string
           nullable: false
         failedRules:
@@ -121,7 +121,7 @@ modules:
           description: Jira issue carrying the offboarding, for example KAN-4.
       outputs:
         verdict:
-          description: SEALED, OPEN, or UNVERIFIED
+          description: SEALED, OPEN, UNVERIFIED, or RESURRECTED
           type: string
           nullable: false
         failedRules:
@@ -164,7 +164,7 @@ modules:
           description: Jira issue carrying the offboarding, for example KAN-4.
       outputs:
         verdict:
-          description: SEALED, OPEN, or UNVERIFIED
+          description: SEALED, OPEN, UNVERIFIED, or RESURRECTED
           type: string
           nullable: false
         failedRules:
@@ -192,8 +192,9 @@ modules:
       function: request-revoke-fn
       actionVerb: CREATE
       description: >
-        Posts exact OPEN reasons as a Jira comment so IT/HR revoke remaining
-        access. Refuses when SEALED or UNVERIFIED.
+        Posts exact OPEN/RESURRECTED reasons as a Jira comment so IT/HR revoke
+        remaining access, with explicit success/failure confirmation.
+        Refuses when SEALED or UNVERIFIED.
       inputs:
         exitId:
           title: Exit ID
@@ -207,7 +208,7 @@ modules:
           description: Jira issue carrying the offboarding, for example KAN-4.
       outputs:
         verdict:
-          description: SEALED, OPEN, or UNVERIFIED
+          description: SEALED, OPEN, UNVERIFIED, or RESURRECTED
           type: string
           nullable: false
         failedRules:
@@ -248,6 +249,7 @@ permissions:
   scopes:
     - read:chat:rovo
     - read:jira-work
+    - read:jira-user
     - write:jira-work
     - read:confluence-content.all
     - read:page:confluence

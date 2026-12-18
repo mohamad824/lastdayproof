@@ -2,7 +2,8 @@
 // Zero dependencies. The model explains; these rules decide.
 import { createHash } from 'node:crypto';
 
-export const POLICY_VERSION = 'lastdayproof.policy/v1';
+export const POLICY_VERSION = 'lastdayproof.policy/v2';
+export const VERDICTS = ['SEALED','OPEN','UNVERIFIED','RESURRECTED'];
 
 export function canonical(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -38,9 +39,10 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
     record?.employee ? `${record.employee.name} (${record.employee.accountId})` : 'no employee identity');
   for (const [key, field, label] of SURFACES) {
     const s = record?.surfaces?.[field];
-    add(key, s?.access === 'revoked',
-      s ? `${label}: ${s.access}${s.detail ? ' — ' + s.detail : ''} [${s.source || 'snapshot'}]`
-        : `${label}: no evidence`);
+    const status = s?.status || (s?.access === 'revoked' ? 'verified' : s ? 'open' : 'unavailable');
+    add(key, status === 'verified',
+      s ? `${label}: ${status}${s.detail ? ' — ' + s.detail : ''} [${s.source || 'snapshot'}${s.checkedAt ? ' @ ' + s.checkedAt : ''}]`
+        : `${label}: unavailable — no evidence`);
   }
   add('manager_attested', record?.attestation?.by && record.attestation.by !== record?.employee?.accountId,
     record?.attestation ? `attested by ${record.attestation.by}` : 'no manager attestation');
@@ -52,10 +54,19 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
     `evidence at ${record?.evidenceAt}`);
   const failed = rules.filter(r => !r.pass);
   // Fail-closed: an unreadable required source can never justify SEALED.
+  const surfaceFailed = SURFACES.some(([k, field]) =>
+    record?.surfaces?.[field]?.status === 'open' ||
+    (record?.surfaces?.[field] && !record.surfaces[field].status && record.surfaces[field].access !== 'revoked'));
+  const surfaceUnavailable = SURFACES.some(([, field]) =>
+    record?.surfaces?.[field]?.status === 'unavailable') || unavailableSources.length > 0;
+  const onlyStaleProof = failed.length === 1 && failed[0].key === 'evidence_fresh';
   let verdict;
   if (!Number.isFinite(t)) verdict = 'UNVERIFIED';
+  else if (record?.previouslySealed && surfaceFailed) verdict = 'RESURRECTED';
+  else if (onlyStaleProof) verdict = 'UNVERIFIED'; // proof expired: re-proof, never SEALED
+  else if (surfaceFailed) verdict = 'OPEN';
+  else if (surfaceUnavailable) verdict = 'UNVERIFIED';
   else if (failed.length) verdict = 'OPEN';
-  else if (unavailableSources.length) verdict = 'UNVERIFIED';
   else verdict = 'SEALED';
   const contextHash = sha256(canonical({ record, checkTime, unavailableSources }));
   const receipt = {
@@ -66,6 +77,10 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
     evidenceAt: record?.evidenceAt || null,
     scope: 'SEALED covers only the verified inventory surfaces in this receipt; hash chain proves integrity, not source truth.',
     scenario: record?.scenario || null,
+    sources: Object.entries(record?.surfaces || {}).map(([surface, s]) => ({
+      surface, status: s.status || (s.access === 'revoked' ? 'verified' : 'open'),
+      detail: s.detail || null, source: s.source || 'snapshot',
+      checkedAt: s.checkedAt || null, evidence: s.evidence || null })),
   };
   receipt.hash = sha256(canonical(receipt));
   return { verdict, rules, failedRules: receipt.failedRules, receipt,
@@ -117,7 +132,7 @@ export function proofStatus(receipt, atIso) {
 export function resurrectionWatch(sealedReceipt, record, checkTime) {
   const now = evaluateExit(record, checkTime, record.unavailable || []);
   if (sealedReceipt?.verdict === 'SEALED' && now.verdict === 'OPEN')
-    return { status: 'RESURRECTED', verdict: now.verdict, failedRules: now.failedRules,
+    return { status: 'RESURRECTED', verdict: 'RESURRECTED', failedRules: now.failedRules,
       riskRanked: riskRankedOpen(record),
       note: 'Access came back after SEALED. Alarm: old receipt is void, revoke again and re-proof.' };
   return { status: now.verdict === 'SEALED' ? 'STILL_SEALED' : now.verdict,

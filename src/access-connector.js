@@ -1,0 +1,128 @@
+// Real access connector: official Atlassian REST APIs only.
+// Every source returns status verified | open | unavailable, with evidence
+// and checkedAt. Unreadable/unsupported sources are unavailable (fail-closed),
+// never silently treated as revoked. Hash proves integrity, not source truth;
+// this connector is the independent verification against Atlassian sources.
+const src = (status, detail, checkedAt, evidence) => ({
+  status, access: status === 'verified' ? 'revoked' : status === 'open' ? 'active' : 'unknown',
+  detail, source: 'atlassian-api', checkedAt, evidence: evidence || null,
+});
+async function call(fn, path) {
+  const res = await fn(path);
+  const status = res?.status ?? 200;
+  let body = res?.body ?? res;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
+  if (status === 401 || status === 403) throw Object.assign(new Error(`permission denied HTTP ${status}`), { status });
+  if (status >= 400) throw Object.assign(new Error(`HTTP ${status}`), { status });
+  return body;
+}
+export async function jiraSearchAll(requestJira, jql, checkedAt) {
+  // Handles classic startAt/total pagination and new nextPageToken shape.
+  const issues = []; let startAt = 0, token = null, pages = 0;
+  while (pages < 20) {
+    const q = token ? `?jql=${encodeURIComponent(jql)}&maxResults=50&nextPageToken=${encodeURIComponent(token)}`
+      : `?jql=${encodeURIComponent(jql)}&maxResults=50&startAt=${startAt}`;
+    const body = await call(requestJira, `/rest/api/3/search/jql${q}`).catch(async e => {
+      if (e.status === 400 || e.status === 404) return call(requestJira, `/rest/api/3/search${q}`);
+      throw e;
+    });
+    if (!body || !Array.isArray(body.issues)) throw new Error('incomplete search response: issues missing');
+    issues.push(...body.issues); pages++;
+    if (body.nextPageToken) { token = body.nextPageToken; continue; }
+    if (typeof body.total === 'number' && startAt + body.issues.length < body.total) {
+      startAt += body.issues.length; continue;
+    }
+    break;
+  }
+  return { issues, pages, checkedAt };
+}
+export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt }) {
+  const surfaces = {}; const unavailable = [];
+  const put = (key, value) => { surfaces[key] = value;
+    if (value.status === 'unavailable') unavailable.push(key); };
+  const guard = async (key, fn) => { try { put(key, await fn()); }
+    catch (e) { put(key, src('unavailable', `${key} unreadable: ${e.message}`, checkedAt, { error: e.message, httpStatus: e.status || null })); } };
+  if (!accountId || String(accountId).startsWith('user:')) {
+    for (const k of ['jira','confluence','groups','apiTokens','assignedIssues','watchers','sharedPages','teams','goals','automation'])
+      put(k, src('unavailable', 'no real Atlassian accountId bound to exit record', checkedAt));
+    return { surfaces, unavailable };
+  }
+  let user = null;
+  await guard('jira', async () => {
+    user = await call(requestJira, `/rest/api/3/user?accountId=${encodeURIComponent(accountId)}&expand=applicationRoles,groups`);
+    if (!user || typeof user.active !== 'boolean') throw new Error('incomplete user response: active missing');
+    const roles = user.applicationRoles?.items?.map(r => r.key) || [];
+    return user.active
+      ? src('open', `Jira user still active, roles=${roles.join(',') || 'none'}`, checkedAt, { active: true, roles })
+      : src('verified', 'Jira user inactive', checkedAt, { active: false, roles });
+  });
+  await guard('groups', async () => {
+    const body = await call(requestJira, `/rest/api/3/user/groups?accountId=${encodeURIComponent(accountId)}`);
+    const groups = Array.isArray(body) ? body : body?.values;
+    if (!Array.isArray(groups)) throw new Error('incomplete groups response');
+    return groups.length
+      ? src('open', `${groups.length} group(s): ${groups.map(g => g.name).join(', ')}`, checkedAt, { groups: groups.map(g => g.name) })
+      : src('verified', '0 groups', checkedAt, { groups: [] });
+  });
+  await guard('confluence', async () => {
+    if (!requestConfluence) throw new Error('Confluence not connected to this installation');
+    const body = await call(requestConfluence, `/wiki/rest/api/user?accountId=${encodeURIComponent(accountId)}`);
+    if (!body || !body.accountId) throw new Error('incomplete Confluence user response');
+    return user && user.active === false
+      ? src('verified', 'Confluence identity present but account inactive in Jira directory', checkedAt, { accountId: body.accountId })
+      : src('open', 'Confluence user resolvable and account not proven inactive', checkedAt, { accountId: body.accountId });
+  });
+  await guard('assignedIssues', async () => {
+    const { issues, pages } = await jiraSearchAll(requestJira, `assignee = "${accountId}" AND statusCategory != Done`, checkedAt);
+    return issues.length
+      ? src('open', `${issues.length} open assigned issue(s) over ${pages} page(s): ${issues.slice(0,5).map(i=>i.key).join(', ')}`, checkedAt, { count: issues.length, pages })
+      : src('verified', '0 open assigned issues', checkedAt, { count: 0, pages });
+  });
+  await guard('watchers', async () => {
+    const { issues, pages } = await jiraSearchAll(requestJira, `watcher = "${accountId}" AND statusCategory != Done`, checkedAt);
+    return issues.length
+      ? src('open', `watching ${issues.length} open issue(s) over ${pages} page(s)`, checkedAt, { count: issues.length, pages })
+      : src('verified', '0 open watched issues', checkedAt, { count: 0, pages });
+  });
+  await guard('sharedPages', async () => {
+    if (!requestConfluence) throw new Error('Confluence not connected to this installation');
+    const body = await call(requestConfluence,
+      `/wiki/rest/api/content/search?cql=${encodeURIComponent(`creator = "${accountId}"`)}&limit=25`);
+    if (!body || !Array.isArray(body.results)) throw new Error('incomplete Confluence search response');
+    return body.results.length
+      ? src('open', `${body.results.length} page(s) created by leaver need ownership transfer`, checkedAt, { count: body.results.length })
+      : src('verified', '0 pages created by leaver', checkedAt, { count: 0 });
+  });
+  // Teamwork Graph is a decision source: team/goal linkage decides verdict.
+  // Empty-but-readable (edges arrays present) = verified no access.
+  // Missing fields / errors = unavailable, distinguished from empty.
+  const graph = await (async () => {
+    try {
+      const res = await requestGraph(accountId);
+      const data = res?.data ?? res;
+      const teamEdges = data?.atlassianUserInTeams?.edges;
+      const goalEdges = data?.atlassianUserGoalsAndProjects?.edges;
+      if (!Array.isArray(teamEdges) || !Array.isArray(goalEdges))
+        throw new Error('incomplete Teamwork Graph response: edges missing (unreadable, not empty)');
+      return { teams: teamEdges.map(e => e.node?.name).filter(Boolean),
+        goals: goalEdges.map(e => e.node?.name).filter(Boolean) };
+    } catch (e) { return { error: e.message }; }
+  })();
+  if (graph.error) {
+    put('teams', src('unavailable', `Teamwork Graph unreadable: ${graph.error}`, checkedAt));
+    put('goals', src('unavailable', `Teamwork Graph unreadable: ${graph.error}`, checkedAt));
+  } else {
+    put('teams', graph.teams.length
+      ? src('open', `still in team(s): ${graph.teams.join(', ')}`, checkedAt, { teams: graph.teams })
+      : src('verified', 'Teamwork Graph readable, 0 teams', checkedAt, { teams: [] }));
+    put('goals', graph.goals.length
+      ? src('open', `still linked to goal(s)/project(s): ${graph.goals.join(', ')}`, checkedAt, { goals: graph.goals })
+      : src('verified', 'Teamwork Graph readable, 0 goals/projects', checkedAt, { goals: [] }));
+  }
+  // No official Forge API lists another user's API tokens or automation rules.
+  put('apiTokens', src('unavailable',
+    'no official Atlassian API exposes another user\'s API tokens to Forge; requires admin attestation evidence', checkedAt));
+  put('automation', src('unavailable',
+    'no official Atlassian API lists automation/filter/dashboard ownership for another user via Forge', checkedAt));
+  return { surfaces, unavailable };
+}

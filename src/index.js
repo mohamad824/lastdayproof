@@ -1,5 +1,6 @@
 // LastDayProof — Prove every access died on the last day.
-// Intelligence (Rovo/MCP/Teamwork Graph) surfaces, Control decides, Trust proves.
+// exitId/issueKey determine the record inspected. Live checks inspect real
+// access via official Atlassian APIs; demo scenarios are labelled and separate.
 import ResolverModule from '@forge/resolver';
 import apiModule, { route } from '@forge/api';
 const Resolver = ResolverModule?.default ?? ResolverModule;
@@ -7,10 +8,15 @@ const api = apiModule?.default ?? apiModule;
 import { kvs } from '@forge/kvs';
 import { evaluateExit, replayDecision, chainReceipt, verifyChain, riskRankedOpen, resurrectionWatch, proofStatus } from './core/engine.js';
 import { baseRecord, demoRecord } from './core/seed.js';
+import { inspectAccess } from './access-connector.js';
 import { fetchExitContext, formatGraphContext } from './teamwork-graph.js';
 
 const nowIso = () => new Date().toISOString();
 const explain = r => r.rules.map(x => `${x.pass ? '✓' : '✗'} ${x.key}: ${x.detail}`).join('\n');
+const GRAPH_QUERY = `query LastDayProofContext($userId: ID!) {
+  atlassianUserInTeams(userId: $userId, first: 25) { edges { node { name } } }
+  atlassianUserGoalsAndProjects(userId: $userId, first: 25) { edges { node { name key } } }
+}`;
 
 async function appendReceipt(exitId, receipt, bundle) {
   const headKey = `head:${exitId}`;
@@ -26,23 +32,84 @@ async function loadChain(exitId, max = 50) {
   while (h && out.length < max) { const r = await kvs.get(`receipt:${h}`); if (!r) break; out.unshift(r); h = r.prevHash; }
   return out;
 }
-async function graphFor(context) {
-  return fetchExitContext((q, v) => api.asUser().requestTeamworkGraph(q, v), context?.accountId);
+// --- Exit record registry: exitId is the identity actually inspected ---
+export async function resolveRecord(payload) {
+  let exitId = payload?.exitId || null;
+  if (!exitId && payload?.issueKey) {
+    try {
+      const res = await api.asUser().requestJira(route`/rest/api/3/issue/${payload.issueKey}?fields=summary,description`);
+      const body = await res.json();
+      const text = JSON.stringify(body?.fields || {});
+      exitId = text.match(/EXIT-[A-Z0-9-]+/)?.[0] || null;
+      if (!exitId) return { error: `Issue ${payload.issueKey} carries no EXIT- record id; cannot determine exit record.` };
+    } catch (e) { return { error: `Issue ${payload.issueKey} unreadable: ${e.message}` }; }
+  }
+  if (!exitId) return { error: 'exitId or issueKey required; no default record is inspected.' };
+  const stored = await kvs.get(`exit:${exitId}`);
+  if (stored) return { record: stored };
+  if (exitId === baseRecord().id) return { record: baseRecord() };
+  return { error: `Exit record ${exitId} not registered. Register it first (registerExit) with employee accountId.` };
+}
+async function liveRecord(record) {
+  const checkedAt = nowIso();
+  const requestJira = async path => {
+    const res = await api.asUser().requestJira(route`${path}`);
+    return { status: res.status, body: await res.json().catch(() => null) };
+  };
+  const requestConfluence = async path => {
+    const res = await api.asUser().requestConfluence(route`${path}`);
+    return { status: res.status, body: await res.json().catch(() => null) };
+  };
+  const requestGraph = accountId => api.asUser().requestTeamworkGraph(GRAPH_QUERY,
+    { userId: `ari:cloud:identity::user/${accountId}` });
+  const { surfaces, unavailable } = await inspectAccess({
+    requestJira, requestConfluence, requestGraph,
+    accountId: record.employee?.accountId, checkedAt });
+  const chain = await loadChain(record.id);
+  const previouslySealed = chain.some(r => r.verdict === 'SEALED');
+  return { ...record, surfaces, unavailable, evidenceAt: checkedAt, previouslySealed,
+    source: 'atlassian-api' };
 }
 async function runCheck(record, context) {
   const unavailable = record.unavailable || [];
   const result = evaluateExit(record, nowIso(), unavailable);
   const receipt = await appendReceipt(record.id, result.receipt, result.replayBundle);
-  const graph = await graphFor(context).catch(e => ({ status: 'unreachable', teams: [], goals: [], note: e.message }));
+  const graph = await fetchExitContext((q, v) => api.asUser().requestTeamworkGraph(q, v),
+    record.employee?.accountId?.includes(':') ? null : record.employee?.accountId)
+    .catch(e => ({ status: 'unreachable', teams: [], goals: [], note: e.message }));
   return { verdict: result.verdict, rules: result.rules, failedRules: result.failedRules,
     passed: result.rules.filter(r => r.pass).length, total: result.rules.length,
-    receiptHash: receipt.hash, explanation: explain(result),
+    receiptHash: receipt.hash, explanation: explain(result), sources: receipt.sources,
     graphContext: formatGraphContext(graph), graph, record, riskRanked: riskRankedOpen(record) };
+}
+async function checkByPayload(payload, context) {
+  if (payload?.demo || payload?.scenario) return runCheck(demoRecord(payload.scenario), context);
+  const { record, error } = await resolveRecord(payload || {});
+  if (error) {
+    const rec = { id: payload?.exitId || 'EXIT-UNKNOWN', source: 'unavailable',
+      employee: null, employmentStatus: 'unknown', surfaces: {} };
+    const r = await runCheck(rec, context);
+    return { ...r, verdict: 'UNVERIFIED', explanation: `${error}\n${r.explanation}` };
+  }
+  return runCheck(await liveRecord(record), context);
 }
 
 const resolver = new Resolver();
-resolver.define('getState', async () => ({ record: baseRecord() }));
-resolver.define('runCheck', async ({ context }) => runCheck(baseRecord(), context));
+resolver.define('getState', async ({ payload }) => {
+  const { record, error } = await resolveRecord(payload || { exitId: baseRecord().id });
+  return error ? { error } : { record };
+});
+resolver.define('registerExit', async ({ payload }) => {
+  if (!payload?.exitId || !payload?.employee?.accountId)
+    return { ok: false, error: 'exitId and employee.accountId required' };
+  const record = { id: payload.exitId, employee: payload.employee,
+    employmentStatus: payload.employmentStatus || 'ended', lastDay: payload.lastDay,
+    attestation: payload.attestation || null, revokedBy: payload.revokedBy || null,
+    issueKey: payload.issueKey || null, lineage: payload.lineage || [] };
+  await kvs.set(`exit:${payload.exitId}`, record);
+  return { ok: true, exitId: payload.exitId };
+});
+resolver.define('runCheck', async ({ payload, context }) => checkByPayload(payload || { exitId: baseRecord().id }, context));
 resolver.define('runDemoScenario', async ({ payload, context }) =>
   runCheck(demoRecord(payload?.scenario), context));
 resolver.define('resurrectionWatch', async ({ payload }) => {
@@ -53,12 +120,11 @@ resolver.define('resurrectionWatch', async ({ payload }) => {
 resolver.define('proofStatus', async () => {
   const chain = await loadChain('EXIT-DEMO-JUDGE');
   const sealed = [...chain].reverse().find(r => r.verdict === 'SEALED');
-  return proofStatus(sealed, nowIso());
+  const s = proofStatus(sealed, nowIso());
+  return s.status === 'PROOF_EXPIRED' ? { ...s, verdict: 'UNVERIFIED' } : s;
 });
-resolver.define('verifyChain', async ({ payload }) => {
-  const chain = await loadChain(payload?.exitId || 'EXIT-DEMO-JUDGE');
-  return verifyChain(chain);
-});
+resolver.define('verifyChain', async ({ payload }) =>
+  verifyChain(await loadChain(payload?.exitId || 'EXIT-DEMO-JUDGE')));
 resolver.define('replayReceipt', async ({ payload }) => {
   const bundle = await kvs.get(`replay:${payload?.hash}`);
   const receipt = await kvs.get(`receipt:${payload?.hash}`);
@@ -68,35 +134,50 @@ resolver.define('replayReceipt', async ({ payload }) => {
 export const handler = resolver.getDefinitions();
 
 async function actionCheck(payload, context) {
-  const record = payload?.demo ? demoRecord(payload.scenario) : baseRecord();
-  const r = await runCheck(record, context);
+  const r = await checkByPayload(payload || {}, context);
   return { verdict: r.verdict, failedRules: r.failedRules.join(',') || 'none',
     receiptHash: r.receiptHash, explanation: r.explanation, graphContext: r.graphContext };
 }
 export const checkLastDayProof = (payload, context) => actionCheck(payload || {}, context);
 export const explainOpenAccess = (payload, context) => actionCheck(payload || {}, context);
-export async function getExitLineage(payload) {
-  const record = baseRecord();
-  const chain = await loadChain(record.id);
+export async function getExitLineage(payload, context) {
+  const r = await checkByPayload(payload || {}, context);
+  const chain = await loadChain(r.record.id);
   const v = verifyChain(chain);
-  return { exitId: record.id, employee: record.employee.name, lastDay: record.lastDay,
-    lineage: JSON.stringify(record.lineage),
-    receiptVerification: chain.length ? `${v.count} receipt(s), chain ${v.ok ? 'VERIFIED' : 'BROKEN'}` : 'No receipts yet — run a check first.',
-    latestReceiptHash: chain.length ? chain[chain.length - 1].hash : 'none' };
+  return { verdict: r.verdict, failedRules: r.failedRules.join(',') || 'none',
+    receiptHash: r.receiptHash, graphContext: r.graphContext,
+    explanation: `Exit ${r.record.id} employee=${r.record.employee?.name || 'unknown'} lastDay=${r.record.lastDay || 'unknown'}\n` +
+      `Lineage: ${JSON.stringify(r.record.lineage || [])}\n` +
+      `Receipt chain: ${chain.length ? `${v.count} receipt(s), ${v.ok ? 'VERIFIED' : 'BROKEN'}` : 'none yet'}\n${r.explanation}` };
 }
 export async function requestRevocation(payload, context) {
-  const r = await runCheck(baseRecord(), context);
-  if (r.verdict === 'SEALED') return { verdict: r.verdict, issueKey: payload?.issueKey || 'KAN-4',
-    receiptHash: r.receiptHash, explanation: 'Already SEALED; no revocation request posted.' };
-  if (r.verdict === 'UNVERIFIED') return { verdict: r.verdict, issueKey: payload?.issueKey || 'KAN-4',
-    receiptHash: r.receiptHash, explanation: 'UNVERIFIED fail-closed; fix the unreadable source before requesting revocation.' };
-  const issueKey = payload?.issueKey || 'KAN-4';
+  const r = await checkByPayload(payload || {}, context);
+  const issueKey = payload?.issueKey || r.record.issueKey || null;
+  const perSurface = r.riskRanked.map(x => ({ surface: x.surface, risk: x.risk,
+    action: 'revocation requested via Jira comment', status: 'pending' }));
+  if (r.verdict === 'SEALED') return { verdict: r.verdict, revocationStatus: 'not-needed',
+    failedRules: 'none', receiptHash: r.receiptHash, graphContext: r.graphContext,
+    explanation: 'Already SEALED; no revocation requested.' };
+  if (r.verdict === 'UNVERIFIED') return { verdict: r.verdict, revocationStatus: 'blocked-unverified',
+    failedRules: r.failedRules.join(',') || 'none', receiptHash: r.receiptHash, graphContext: r.graphContext,
+    explanation: 'UNVERIFIED fail-closed; fix unreadable sources before requesting revocation.' };
+  if (!issueKey) return { verdict: r.verdict, revocationStatus: 'failed',
+    failedRules: r.failedRules.join(','), receiptHash: r.receiptHash, graphContext: r.graphContext,
+    explanation: 'Revocation FAILED: no issueKey to post the revocation request to.' };
   try {
-    await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+    const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ body: { type: 'doc', version: 1, content: [{ type: 'paragraph',
-        content: [{ type: 'text', text: `LastDayProof OPEN — access still alive after last day. ${r.explanation} Receipt ${r.receiptHash}` }] }] } }),
+        content: [{ type: 'text', text: `LastDayProof ${r.verdict} — access still alive after last day. ${r.explanation} Receipt ${r.receiptHash}` }] }] } }),
     });
-  } catch (e) { /* comment best-effort; verdict + receipt are the evidence */ }
-  return { verdict: r.verdict, issueKey, receiptHash: r.receiptHash, explanation: r.explanation };
+    if (res.status >= 400) throw new Error(`Jira comment API HTTP ${res.status}`);
+    return { verdict: r.verdict, revocationStatus: 'requested', perSurface: JSON.stringify(perSurface),
+      failedRules: r.failedRules.join(','), receiptHash: r.receiptHash, graphContext: r.graphContext,
+      explanation: `Revocation requested on ${issueKey} for: ${perSurface.map(x => x.surface).join(', ')}. Confirmation of actual revocation requires a re-check.\n${r.explanation}` };
+  } catch (e) {
+    return { verdict: r.verdict, revocationStatus: 'failed',
+      perSurface: JSON.stringify(perSurface.map(x => ({ ...x, status: 'failed' }))),
+      failedRules: r.failedRules.join(','), receiptHash: r.receiptHash, graphContext: r.graphContext,
+      explanation: `Revocation request FAILED explicitly: ${e.message}. Nothing was posted; access remains ${r.verdict}.` };
+  }
 }

@@ -2,20 +2,21 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Button, Code, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 
-const appearance = { SEALED: 'success', OPEN: 'removed', UNVERIFIED: 'moved' };
-const banner = { SEALED: 'success', OPEN: 'error', UNVERIFIED: 'warning' };
+const appearance = { SEALED: 'success', OPEN: 'removed', UNVERIFIED: 'moved', RESURRECTED: 'removed' };
+const banner = { SEALED: 'success', OPEN: 'error', UNVERIFIED: 'warning', RESURRECTED: 'error' };
 const meaning = {
   SEALED: 'Every access surface reports revoked. The exit is sealed.',
   OPEN: 'Access is still alive after the last day. Revoke the failing surfaces below.',
-  UNVERIFIED: 'A required source could not be read, so LastDayProof fails closed — never SEALED on snapshot alone.',
+  UNVERIFIED: 'A required source could not be read, or proof expired, so LastDayProof fails closed — never SEALED on snapshot alone.',
+  RESURRECTED: 'Access came back after SEALED. The old proof is void; revoke again and re-proof.',
 };
 const SCENARIOS = [
   ['token-open', 'API token still active → OPEN'],
   ['all-revoked', 'All revoked → SEALED'],
   ['team-still-member', 'Still in a team → OPEN'],
   ['unreadable-source', 'Unreadable source → UNVERIFIED'],
-  ['resurrected', 'Access resurrects → RESURRECTED alarm'],
-  ['proof-expired', 'Proof expired → re-proof'],
+  ['resurrected', 'Access resurrects → RESURRECTED'],
+  ['proof-expired', 'Proof expired → UNVERIFIED'],
   ['orphan-automation', 'Orphan automation → OPEN'],
   ['reset', 'Reset demo'],
 ];
@@ -69,6 +70,9 @@ const App = () => {
           </SectionMessage>
           {result.rules.map(r => (
             <Text key={r.key}>{r.pass ? '✓' : '✗'} {r.key}: {r.detail}</Text>
+          ))}
+          {result.sources?.map(s => (
+            <Text key={s.surface}>Source {s.surface}: {s.status} [{s.source}{s.checkedAt ? ' @ ' + s.checkedAt : ''}] {s.detail}</Text>
           ))}
           <Text>{result.graphContext}</Text>
           <Text>Receipt <Code>{result.receiptHash}</Code></Text>

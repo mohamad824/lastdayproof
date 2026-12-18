@@ -1,6 +1,6 @@
 // Seed exit record + Judge Demo Mode scenarios (labelled demo-scenario).
-const revoked = detail => ({ access: 'revoked', detail, source: 'snapshot' });
-const open = detail => ({ access: 'active', detail, source: 'snapshot' });
+const revoked = detail => ({ status: 'verified', access: 'revoked', detail, source: 'demo-scenario', checkedAt: '2026-12-18T09:00:00.000Z' });
+const open = detail => ({ status: 'open', access: 'active', detail, source: 'demo-scenario', checkedAt: '2026-12-18T09:00:00.000Z' });
 
 export function baseRecord() {
   return {
@@ -31,8 +31,9 @@ export const SCENARIOS = {
   'team-still-member': r => { r.surfaces.apiTokens = revoked('0 tokens');
     r.surfaces.teams = open('still in Finance Operations team'); return r; },
   'unreadable-source': r => { r.surfaces.apiTokens = revoked('0 tokens');
+    r.surfaces.confluence = { status: 'unavailable', access: 'unknown', detail: 'Confluence unreadable', source: 'demo-scenario', checkedAt: '2026-12-18T09:00:00.000Z' };
     r.unavailable = ['confluence']; return r; },
-  'resurrected': r => { r.surfaces.apiTokens = open('new API token created after SEALED'); return r; },
+  'resurrected': r => { r.previouslySealed = true; r.surfaces.apiTokens = open('new API token created after SEALED'); return r; },
   'proof-expired': r => { r.surfaces.apiTokens = revoked('0 tokens');
     r.evidenceAt = '2026-12-01T09:00:00.000Z'; return r; },
   'orphan-automation': r => { r.surfaces.apiTokens = revoked('0 tokens');

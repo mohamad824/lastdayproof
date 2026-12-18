@@ -7,12 +7,18 @@
     "@forge/resolver": "^2.0.2",
     "react": "18.3.1"
   },
-  "description": "LastDayProof — Prove every access died on the last day. (Codegeist 2026)",
-  "engines": { "node": ">=20" },
+  "description": "LastDayProof \u2014 Prove every access died on the last day. (Codegeist 2026)",
+  "engines": {
+    "node": ">=20"
+  },
   "name": "lastdayproof",
   "private": true,
-  "scripts": { "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js" },
+  "scripts": {
+    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js"
+  },
   "type": "module",
   "version": "0.1.0",
-  "devDependencies": { "@forge/cli": "^16.2.0" }
+  "devDependencies": {
+    "@forge/cli": "^16.2.0"
+  }
 }

@@ -17,7 +17,8 @@ goals, and automation rules.
 2. **SEALED** — every surface revoked; quote the receipt hash.
 3. **OPEN** — call `explain_open_access`, name each live surface exactly,
    offer `request_revocation`.
-4. **UNVERIFIED** — a source was unreadable; fail-closed, never call it sealed.
-5. Lineage/proof questions: `get_exit_lineage`, quote verification exactly.
+4. **UNVERIFIED** — a source was unreadable or proof expired; fail-closed, never call it sealed.
+5. **RESURRECTED** — access returned after SEALED; old proof is void, offer `request_revocation` and re-proof.
+6. Lineage/proof questions: `get_exit_lineage`, quote verification exactly.
 
 Never override a verdict, invent access status, or claim regulatory compliance.

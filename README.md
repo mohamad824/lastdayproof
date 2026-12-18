@@ -16,7 +16,7 @@ demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
 Teamwork Graph returns remaining team/goal context as supporting evidence.
 
-Status: development and production v2.1.0 deployed; 21/21 tests passing; forge lint clean.
+Status: development and production v3.0.0 deployed; 31/31 tests passing; forge lint clean.
 
 Honest limits: external MCP tools/list not yet proven (registered + enabled);
 no regulatory compliance claim; demo data is seeded.
@@ -41,3 +41,17 @@ covers only the verified inventory scope named in the receipt. Judge Demo
 Mode: six labelled DEMO-SCENARIO conditions (token open, all revoked,
 team member, unreadable source, resurrected, proof expired) plus orphan
 automation. No publish/submit before Zul approves.
+
+## Real access connector (v3.0.0)
+
+Live checks inspect the exit record named by `exitId` (or the EXIT- id carried
+by `issueKey`) against official Atlassian APIs: Jira user active state and
+application roles, group memberships, assigned/watcher issue search with
+pagination, Confluence user and created pages, and Teamwork Graph team/goal
+linkage as a decision source (readable-empty is verified; missing fields are
+unavailable, distinguished). Every source reports verified/open/unavailable
+with evidence and checkedAt in the receipt and UI. API tokens and automation
+ownership have no official Forge API for another user, so they report
+unavailable and fail closed rather than claiming revoked. Hash chain proves
+integrity, not source truth; the connector is the independent verification.
+Revocation requests confirm success or explicit failure per surface.
