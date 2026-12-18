@@ -205,10 +205,19 @@ resolver.define('verifyChain', async ({ payload, context }) => {
   }
   return verifyChain(await loadChain(exitId));
 });
-resolver.define('replayReceipt', async ({ payload }) => {
+resolver.define('replayReceipt', async ({ payload, context }) => {
   const bundle = await kvs.get(`replay:${payload?.hash}`);
   const receipt = await kvs.get(`receipt:${payload?.hash}`);
   if (!bundle || !receipt) return { match: false, note: 'Replay bundle not stored for this receipt.' };
+  // Same authorization as inspect: a receipt for an owned real record may
+  // only be replayed by its owner/authorized principals. Demo receipts
+  // (no owner) stay readable.
+  if (receipt.exitId && receipt.exitId !== 'EXIT-DEMO-JUDGE') {
+    const { record, error } = await resolveRecord({ exitId: receipt.exitId });
+    if (error) return { match: false, forbidden: true, note: error };
+    const auth = authorizeRecord(record, principalOf(context), 'inspect');
+    if (!auth.ok) return { match: false, forbidden: true, note: auth.error };
+  }
   return replayDecision(bundle, receipt);
 });
 export const handler = resolver.getDefinitions();
@@ -234,7 +243,7 @@ export async function requestRevocation(payload, context) {
   const r = await checkByPayload(payload || {}, context);
   const issueKey = payload?.issueKey || r.record.issueKey || null;
   const perSurface = r.riskRanked.map(x => ({ surface: x.surface, risk: x.risk,
-    action: 'revocation REQUESTED via Jira comment only; not revoked, not proof of revocation', status: 'pending' }));
+    action: 'revocation REQUESTED via Jira comment only; not revoked, not proof of revocation', status: 'requested' }));
   if (r.verdict === 'SEALED') return { verdict: r.verdict, revocationStatus: 'not-needed',
     failedRules: 'none', receiptHash: r.receiptHash, graphContext: r.graphContext,
     explanation: `Already SEALED; no revocation requested. ${REVOCATION_DISCLAIMER}` };
