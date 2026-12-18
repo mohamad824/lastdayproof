@@ -17,7 +17,7 @@ demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
 Teamwork Graph returns remaining team/goal context as supporting evidence.
 
-Status: development and production v4.3.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4, verified via forge install list); 60/60 tests passing; forge lint clean.
+Status: development and production v4.4.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4, verified via forge install list); 67/67 tests passing; forge lint clean.
 
 Honest limits: external MCP tools/list not yet proven (registered + enabled);
 no regulatory compliance claim; demo data is seeded.
