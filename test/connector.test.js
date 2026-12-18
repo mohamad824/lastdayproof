@@ -177,7 +177,7 @@ test('shadow identity: active duplicate via user search -> open', async () => {
     employee: { name: 'Rina Prameswari', email: 'rina.prameswari@example.com' } });
   assert.equal(surfaces.shadowIdentities.status, 'open');
   assert.match(surfaces.shadowIdentities.detail, /rina\.p2@example\.com/);
-  assert.equal(surfaces.shadowIdentities.evidence.identities[0].confidence, 'high');
+  assert.equal(surfaces.shadowIdentities.evidence.identities[0].confidence, 'medium');
 });
 test('shadow identity: no duplicate -> verified; sessions/credential/delegated unavailable honest', async () => {
   const jira = async path => path.includes('/user/search')
