@@ -3,9 +3,10 @@
 Codegeist 2026, Apps for Business Teams. Bonus: Rovo, Atlassian MCP, Teamwork Graph.
 
 HR offboarding checklists say "done". LastDayProof proves it: a deterministic
-16-rule check that a departed employee's access is revoked across Jira,
+20-rule check that a departed employee's access is revoked across Jira,
 Confluence, groups, API tokens, assigned issues, watchers, shared pages,
-Teamwork Graph teams, goal ownership, and automation rules — plus identity
+Teamwork Graph teams, goal ownership, automation rules, shadow identities,
+sessions/devices, credential exposure, and delegated access — plus identity
 binding, manager attestation, evidence freshness, and supplied check time.
 
 Verdicts: **SEALED** (every surface revoked), **OPEN** (access still alive,
@@ -16,7 +17,7 @@ demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
 Teamwork Graph returns remaining team/goal context as supporting evidence.
 
-Status: development and production v4.2.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4, verified via forge install list); 53/53 tests passing; forge lint clean.
+Status: development and production v4.3.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4, verified via forge install list); 60/60 tests passing; forge lint clean.
 
 Honest limits: external MCP tools/list not yet proven (registered + enabled);
 no regulatory compliance claim; demo data is seeded.
@@ -96,3 +97,19 @@ Run live connector check on a real Atlassian tenant returned **OPEN 6/14** for a
   context.accountId, never payload. Only a record's owner or authorized
   accountIds may register-overwrite, inspect, monitor, or verify it;
   strangers and anonymous callers are forbidden. Demo records have no owner.
+
+## Four high-differentiation detectors (19 Dec 2026)
+- **Shadow Identity Detector — REAL via official API:** Jira user search by
+  email, name, and username variants; active duplicate/alias accounts (same
+  name/email or name-token email) report OPEN with exact identities.
+- **Session & Device Revocation Proof — API limit:** no official Forge API
+  proves another user's sessions/refresh tokens/trusted devices revoked.
+  Unavailable/excluded honestly; authorized IdP evidence accepted digest-only
+  (sha256 + named source + fresh timestamp), forged/stale rejected.
+- **Credential Exposure Detector — authorized connector only:** no secret
+  values ever stored or inspected; without an authorized secret-manager/IdP
+  connector it is unavailable/excluded. Digest-only evidence intake as above.
+- **Delegated Access Detector — API limit:** no official Forge API lists
+  delegation/impersonation/shared-mailbox/proxy access for another user;
+  unavailable/excluded honestly, digest-only admin evidence accepted.
+Judge Demo Mode scenarios for all four are labelled demo-scenario.
