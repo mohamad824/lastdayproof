@@ -4,7 +4,7 @@
 // never silently treated as revoked. Hash proves integrity, not source truth;
 // this connector is the independent verification against Atlassian sources.
 import { parseGraph } from './teamwork-graph.js';
-import { correlateShadowIdentities, sessionSurface, credentialSurface, delegatedSurface } from './core/detectors.js';
+import { correlateShadowIdentities, sessionSurface, credentialSurface, delegatedSurface, inventorySurface } from './core/detectors.js';
 const src = (status, detail, checkedAt, evidence) => ({
   status, access: status === 'verified' ? 'revoked' : status === 'open' ? 'active' : 'unknown',
   detail, source: 'atlassian-api', checkedAt, evidence: evidence || null,
@@ -45,7 +45,7 @@ export async function jiraSearchAll(requestJira, jql, checkedAt) {
   throw Object.assign(new Error('incomplete pagination: page cap reached'),
     { incomplete: true, pages });
 }
-export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope, employee, externalEvidence }) {
+export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope, employee, externalEvidence, trustedConnectors }) {
   const surfaces = {}; const unavailable = [];
   const put = (key, value) => { surfaces[key] = value;
     if (value.status === 'unavailable') unavailable.push(key); };
@@ -151,16 +151,24 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
   // These surfaces are unavailable (fail-closed) unless excluded by scope;
   // demo scenarios showing them are labelled demo-scenario, never live proof.
   // Authorized external evidence intake (IdP / secret manager / delegation
-  // admin): digest-only, never secret values. Forged/stale evidence is
-  // unavailable, never verified.
-  put('sessionsDevices', sessionSurface(externalEvidence?.sessionsDevices, checkedAt));
-  put('credentialExposure', credentialSurface(externalEvidence?.credentialExposure, checkedAt));
-  put('delegatedAccess', delegatedSurface(externalEvidence?.delegatedAccess, checkedAt));
-  // No official Forge API lists another user's API tokens or automation rules.
-  put('apiTokens', src('unavailable',
-    'no official Atlassian API exposes another user\'s API tokens to Forge; requires admin attestation evidence', checkedAt));
-  put('automation', src('unavailable',
-    'no official Atlassian API lists automation/filter/dashboard ownership for another user via Forge', checkedAt));
+  // admin): signed original payload from a registered connector only.
+  // Digest alone, forged/stale/replayed evidence, and inventory without
+  // completeness proof are unavailable (UNVERIFIED), never verified.
+  const opts = { trustedConnectors: trustedConnectors || [], subjectAccountId: accountId };
+  put('sessionsDevices', sessionSurface(externalEvidence?.sessionsDevices, checkedAt, opts));
+  put('credentialExposure', credentialSurface(externalEvidence?.credentialExposure, checkedAt, opts));
+  put('delegatedAccess', delegatedSurface(externalEvidence?.delegatedAccess, checkedAt, opts));
+  // No official Forge API lists another user's API tokens or automation
+  // rules; an authorized admin connector may prove them under the same
+  // signature + completeness rules, otherwise unavailable fail-closed.
+  put('apiTokens', externalEvidence?.apiTokens
+    ? inventorySurface(externalEvidence.apiTokens, checkedAt, 'apiTokens', 'API tokens', opts)
+    : src('unavailable',
+      'no official Atlassian API exposes another user\'s API tokens to Forge; requires signed evidence from a registered admin connector', checkedAt));
+  put('automation', externalEvidence?.automation
+    ? inventorySurface(externalEvidence.automation, checkedAt, 'automation', 'automation rules owned', opts)
+    : src('unavailable',
+      'no official Atlassian API lists automation/filter/dashboard ownership for another user via Forge; requires signed evidence from a registered admin connector', checkedAt));
   // Scoped SEALED: surfaces outside the record's explicit scope are marked
   // excluded with reason and never claimed checked. In-scope unavailable
   // surfaces stay unavailable and force UNVERIFIED in the engine.

@@ -2,7 +2,7 @@
 // Zero dependencies. The model explains; these rules decide.
 import { createHash } from 'node:crypto';
 
-export const POLICY_VERSION = 'lastdayproof.policy/v4';
+export const POLICY_VERSION = 'lastdayproof.policy/v5';
 export const VERDICTS = ['SEALED','OPEN','UNVERIFIED','RESURRECTED'];
 
 export function canonical(value) {
@@ -31,6 +31,35 @@ const SURFACES = [
 ];
 
 export const ALL_SURFACES = SURFACES.map(([, field]) => field);
+// C: mandatory critical baseline. These identity/access-bearing surfaces can
+// NEVER be excluded to obtain SEALED; excluding any caps the verdict at
+// UNVERIFIED (or OPEN/RESURRECTED if in-scope access is alive). Only
+// non-critical surfaces may be scoped out, transparently, and still seal.
+export const CRITICAL_SURFACES = ['jira','confluence','groups','apiTokens','automation',
+  'shadowIdentities','sessionsDevices','credentialExposure','delegatedAccess'];
+export const NON_CRITICAL_SURFACES = ALL_SURFACES.filter(f => !CRITICAL_SURFACES.includes(f));
+// Surfaces proven by external evidence (no Forge API): verified/open claims
+// require a signature+digest audit from an authenticated connector, and
+// credential/delegated verified additionally requires completeness proof.
+// Demo-scenario surfaces are labelled simulation, exempt from signature
+// audit but NOT from completeness.
+export const EXTERNAL_SURFACES = ['apiTokens','automation','sessionsDevices','credentialExposure','delegatedAccess'];
+export function effectiveSurface(record, field) {
+  const s = record?.surfaces?.[field];
+  if (!s) return s;
+  const status = s.status || (s.access === 'revoked' ? 'verified' : 'open');
+  if (!EXTERNAL_SURFACES.includes(field) || !['verified','open'].includes(status)) return s;
+  const audit = s.evidence?.audit;
+  if (s.source !== 'demo-scenario' &&
+      !(audit?.signatureVerified === true && audit?.digestVerified === true && audit?.connectorId))
+    return { ...s, status: 'unavailable', access: 'unknown',
+      detail: `${s.detail || field} — REJECTED: external-evidence claim without signature+digest audit from an authenticated connector (digest alone does not prove origin); UNVERIFIED` };
+  if (status === 'verified' && ['credentialExposure','delegatedAccess','sessionsDevices','apiTokens','automation'].includes(field) &&
+      s.evidence?.completeness?.complete !== true)
+    return { ...s, status: 'unavailable', access: 'unknown',
+      detail: `${s.detail || field} — REJECTED: inventory completeness not proven (empty/partial inventory alone proves nothing); UNVERIFIED` };
+  return s;
+}
 // Scoped SEALED: verdict covers ONLY surfaces explicitly in record.scope.included.
 // Surfaces outside scope are listed excluded with a reason and are never claimed
 // checked. No scope on the record = every surface in scope (fail-closed default),
@@ -38,11 +67,11 @@ export const ALL_SURFACES = SURFACES.map(([, field]) => field);
 export function normalizeScope(record) {
   const inc = record?.scope?.included;
   if (!Array.isArray(inc) || !inc.length)
-    return { included: [...ALL_SURFACES], excluded: [] };
+    return { included: [...ALL_SURFACES], excluded: [], criticalExcluded: [] };
   const included = ALL_SURFACES.filter(f => inc.includes(f));
   // A scope naming no real surface must never seal vacuously: fail closed
   // by putting every surface back in scope.
-  if (!included.length) return { included: [...ALL_SURFACES], excluded: [] };
+  if (!included.length) return { included: [...ALL_SURFACES], excluded: [], criticalExcluded: [] };
   const reasons = {};
   for (const e of record.scope.excluded || [])
     if (e && typeof e === 'object') reasons[e.surface] = e.reason;
@@ -50,7 +79,8 @@ export function normalizeScope(record) {
     surface, status: 'excluded',
     reason: reasons[surface] || 'excluded by exit record scope; not checked, no claim made',
   }));
-  return { included, excluded };
+  const criticalExcluded = CRITICAL_SURFACES.filter(f => !included.includes(f));
+  return { included, excluded, criticalExcluded };
 }
 
 export function evaluateExit(record, checkTime, unavailableSources = []) {
@@ -66,8 +96,12 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
     `status=${record?.employmentStatus} lastDay=${record?.lastDay}`);
   add('identity_bound', !!record?.employee?.accountId && !!record?.employee?.name,
     record?.employee ? `${record.employee.name} (${record.employee.accountId})` : 'no employee identity');
+  add('critical_scope_baseline', scope.criticalExcluded.length === 0,
+    scope.criticalExcluded.length === 0
+      ? `all critical surfaces in scope (${CRITICAL_SURFACES.join(', ')})`
+      : `critical surface(s) excluded: ${scope.criticalExcluded.join(', ')} — SEALED impossible; verdict capped at UNVERIFIED/OPEN. Critical baseline cannot be scoped out`);
   for (const [key, field, label] of SURFACES.filter(([, f]) => scope.included.includes(f))) {
-    const s = record?.surfaces?.[field];
+    const s = effectiveSurface(record, field);
     const status = s?.status || (s?.access === 'revoked' ? 'verified' : s ? 'open' : 'unavailable');
     add(key, status === 'verified',
       s ? `${label}: ${status}${s.detail ? ' — ' + s.detail : ''} [${s.source || 'snapshot'}${s.checkedAt ? ' @ ' + s.checkedAt : ''}]`
@@ -85,12 +119,13 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
   const failed = rules.filter(r => !r.pass);
   // Fail-closed: an unreadable required source can never justify SEALED.
   const inScope = SURFACES.filter(([, f]) => scope.included.includes(f));
+  const eff = field => effectiveSurface(record, field);
   const surfaceFailed = inScope.some(([k, field]) =>
-    record?.surfaces?.[field]?.status === 'open' ||
-    (record?.surfaces?.[field] && !record.surfaces[field].status && record.surfaces[field].access !== 'revoked'));
+    eff(field)?.status === 'open' ||
+    (eff(field) && !eff(field).status && eff(field).access !== 'revoked'));
   const surfaceUnavailable = inScope.some(([, field]) =>
-    !record?.surfaces?.[field] || record.surfaces[field].status === 'unavailable')
-    || unavailableSources.length > 0;
+    !eff(field) || eff(field).status === 'unavailable')
+    || unavailableSources.length > 0 || scope.criticalExcluded.length > 0;
   const onlyStaleProof = failed.length === 1 && failed[0].key === 'evidence_fresh';
   let verdict;
   if (!Number.isFinite(t)) verdict = 'UNVERIFIED';
@@ -108,10 +143,11 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
     evidenceDigest: sha256(canonical(record?.surfaces || {})),
     evidenceAt: record?.evidenceAt || null,
     scope: { included: scope.included, excluded: scope.excluded,
-      statement: 'SEALED covers ONLY the included surfaces verified in this receipt. Excluded surfaces were NOT checked and no claim is made about them. Hash chain proves integrity, not source truth.' },
+      criticalBaseline: CRITICAL_SURFACES, criticalExcluded: scope.criticalExcluded,
+      statement: 'SEALED requires every critical-baseline surface in scope and verified; excluding a critical surface caps the verdict at UNVERIFIED/OPEN. Only non-critical excluded surfaces were not checked and no claim is made about them. External-evidence surfaces require signature+digest audit and inventory-completeness proof. Hash chain proves integrity, not source truth.' },
     scenario: record?.scenario || null,
     sources: [
-      ...scope.included.map(surface => { const s = record?.surfaces?.[surface];
+      ...scope.included.map(surface => { const s = effectiveSurface(record, surface);
         return { surface, status: s?.status || (s?.access === 'revoked' ? 'verified' : s ? 'open' : 'unavailable'),
           detail: s?.detail || 'no evidence', source: s?.source || 'none',
           checkedAt: s?.checkedAt || null, evidence: s?.evidence || null }; }),
@@ -163,9 +199,10 @@ export const RISK_WEIGHTS = { credentialExposure: 110, sessionsDevices: 105, api
   confluence: 60, teams: 50, sharedPages: 40, goals: 30, assignedIssues: 20, watchers: 10 };
 export function riskRankedOpen(record) {
   const { included } = normalizeScope(record);
-  return Object.entries(record?.surfaces || {})
-    .filter(([surface]) => included.includes(surface))
-    .filter(([, s]) => s.status === 'open' || (!s.status && s.access && s.access !== 'revoked'))
+  return Object.keys(record?.surfaces || {})
+    .filter(surface => included.includes(surface))
+    .map(surface => [surface, effectiveSurface(record, surface)])
+    .filter(([, s]) => s && (s.status === 'open' || (!s.status && s.access && s.access !== 'revoked')))
     .map(([surface, s]) => ({ surface, risk: RISK_WEIGHTS[surface] || 0, detail: s.detail }))
     .sort((a, b) => b.risk - a.risk);
 }

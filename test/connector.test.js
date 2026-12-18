@@ -97,7 +97,7 @@ const LIVE_SCOPE = { included: ['jira','confluence','groups','assignedIssues','w
              { surface: 'sessionsDevices', reason: 'no official Forge API for sessions/devices; excluded, not checked' },
              { surface: 'credentialExposure', reason: 'no authorized secret-manager connector; excluded, not checked' },
              { surface: 'delegatedAccess', reason: 'no official Forge API for delegation; excluded, not checked' }] };
-test('scoped SEALED: excluded token/automation listed, never claimed checked', async () => {
+test('C baseline: excluding critical surfaces caps at UNVERIFIED, never SEALED', async () => {
   const { surfaces, unavailable } = await inspectAccess({ requestJira: jiraOk,
     requestConfluence: confOk, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T, scope: LIVE_SCOPE, employee: { name: 'Leaver' } });
   assert.equal(surfaces.apiTokens.status, 'excluded');
@@ -105,7 +105,8 @@ test('scoped SEALED: excluded token/automation listed, never claimed checked', a
   assert.deepEqual(unavailable, []);
   const rec = { ...baseRecord(), surfaces, unavailable, evidenceAt: T, scope: LIVE_SCOPE };
   const r = evaluateExit(rec, T, unavailable);
-  assert.equal(r.verdict, 'SEALED');
+  assert.equal(r.verdict, 'UNVERIFIED'); // critical baseline cannot be scoped out
+  assert.ok(r.failedRules.includes('critical_scope_baseline'));
   assert.deepEqual(r.receipt.scope.excluded.map(e => e.surface), ['apiTokens','automation','sessionsDevices','credentialExposure','delegatedAccess']);
   assert.ok(r.receipt.sources.find(s => s.surface === 'apiTokens').status === 'excluded');
   assert.ok(!r.failedRules.includes('api_tokens_revoked'));
@@ -192,15 +193,28 @@ test('shadow identity: no duplicate -> verified; sessions/credential/delegated u
     assert.ok(unavailable.includes(k), k);
   }
 });
-test('external evidence: digest-only verified accepted, forged/stale rejected, secret stripped', async () => {
-  const digest = 'a'.repeat(64);
+test('external evidence: signed payload verified; digest-only/forged/stale rejected', async () => {
+  const { generateKeyPairSync, sign } = await import('node:crypto');
+  const { payloadDigest, evidenceEnvelope } = await import('../src/core/detectors.js');
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const trusted = [{ connectorId: 'idp-connector', source: 'idp-admin-export', alg: 'ed25519', keyId: 'k1',
+    publicKey: publicKey.export({ type: 'spki', format: 'pem' }) }];
+  const items = ['active_session','refresh_token','trusted_device','persistent_login','personal_access_token']
+    .map(type => ({ type, status: 'REVOKED', revokedAt: T }));
+  const payload = { subjectAccountId: '712020:abc', items,
+    completeness: { complete: true, method: 'IdP export', inventoryScope: 'all sessions', itemCount: items.length, attestedAt: T } };
+  const ev = { connectorId: 'idp-connector', source: 'idp-admin-export', checkedAt: T, payload, digest: payloadDigest(payload) };
+  ev.signature = { alg: 'ed25519', keyId: 'k1',
+    value: sign(null, Buffer.from(evidenceEnvelope({ ...ev, surface: 'sessionsDevices' })), privateKey).toString('base64') };
   const { surfaces } = await inspectAccess({ requestJira: jiraOk, requestConfluence: confOk,
     requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T, employee: { name: 'Leaver' },
+    trustedConnectors: trusted,
     externalEvidence: {
-      sessionsDevices: { source: 'idp-admin-export', checkedAt: T, digest, items: ['active_session','refresh_token','trusted_device','persistent_login','personal_access_token'].map(type=>({type,status:'REVOKED',revokedAt:T})) },
-      credentialExposure: { source: 'secret-manager', checkedAt: T, digest: 'not-a-digest', items: [] },
-      delegatedAccess: { source: 'mail-admin', checkedAt: '2026-01-01T00:00:00.000Z', digest, items: [] } } });
+      sessionsDevices: ev,
+      credentialExposure: { source: 'secret-manager', checkedAt: T, digest: 'a'.repeat(64), items: [] },
+      delegatedAccess: { ...ev, checkedAt: '2026-01-01T00:00:00.000Z' } } });
   assert.equal(surfaces.sessionsDevices.status, 'verified');
-  assert.equal(surfaces.credentialExposure.status, 'unavailable'); // forged digest rejected
-  assert.equal(surfaces.delegatedAccess.status, 'unavailable'); // stale rejected
+  assert.equal(surfaces.sessionsDevices.evidence.audit.signatureVerified, true);
+  assert.equal(surfaces.credentialExposure.status, 'unavailable'); // digest-only rejected
+  assert.equal(surfaces.delegatedAccess.status, 'unavailable'); // stale/replayed rejected
 });

@@ -1,5 +1,18 @@
 // Structured evidence model for the four high-differentiation detectors.
 // Pure functions: no I/O, no secret values ever accepted or returned.
+// External evidence is accepted ONLY as a signed original payload from an
+// authenticated, registered connector: digest alone proves nothing about
+// origin. Verified status additionally requires a completeness attestation
+// inside the signed payload (empty inventory alone proves nothing).
+import { createHash, createPublicKey, createHmac, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
+export function canonical(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+}
+export const payloadDigest = payload => createHash('sha256').update(canonical(payload)).digest('hex');
+export const evidenceEnvelope = ev => canonical({ connectorId: ev.connectorId, surface: ev.surface,
+  source: ev.source, checkedAt: ev.checkedAt, digest: ev.digest, payload: ev.payload });
 const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const localPart = email => String(email || '').split('@')[0] || '';
 const domain = email => String(email || '').split('@')[1]?.toLowerCase() || '';
@@ -86,18 +99,86 @@ export function correlateShadowIdentities(employee, candidates, { source, checke
 }
 
 // --- Shared authorized-evidence gate -------------------------------------
+// A: signature verification + authenticated connector identity + digest
+// validated against the original payload + origin/integrity audit.
+// Trusted connector registry entries: { connectorId, source?, surfaces?,
+// alg: 'ed25519'|'hmac-sha256', keyId?, publicKey? (PEM/base64 SPKI DER),
+// secret? (HMAC only, supplied in memory/env, never stored in a record) }.
 const digestOk = d => /^[0-9a-f]{64}$/i.test(d || '');
 const fresh = (evAt, checkedAt) => Number.isFinite(Date.parse(evAt)) &&
   Date.parse(checkedAt) - Date.parse(evAt) <= 7 * 864e5 &&
   Date.parse(evAt) <= Date.parse(checkedAt);
-function gate(ev, checkedAt, label) {
-  if (!ev) return `no official Forge API for ${label} of another user and no authorized external evidence supplied`;
-  if (!digestOk(ev.digest) || !ev.source || !fresh(ev.checkedAt, checkedAt))
-    return `${label} external evidence rejected: needs sha256 digest, named authoritative source, fresh checkedAt`;
-  if (!Array.isArray(ev.items))
-    return `${label} external evidence rejected: structured items inventory required (a bare status claim is not proof)`;
-  return null;
+function hasSecretKey(value) {
+  if (Array.isArray(value)) return value.some(hasSecretKey);
+  if (!value || typeof value !== 'object') return false;
+  return Object.entries(value).some(([k, v]) =>
+    SECRET_KEY.test(k.replace(/[^a-z]/gi, '')) || hasSecretKey(v));
 }
+const sigBytes = v => /^[0-9a-f]+$/i.test(v || '') && v.length % 2 === 0
+  ? Buffer.from(v, 'hex') : Buffer.from(String(v || ''), 'base64');
+export function verifyExternalEvidence(ev, checkedAt, surface, opts = {}) {
+  const fail = reason => ({ ok: false, reason });
+  if (!ev) return fail('no authorized external evidence supplied');
+  if (!ev.payload || typeof ev.payload !== 'object' || !ev.signature || !ev.connectorId)
+    return fail('digest-only evidence rejected: signed original payload from an authenticated connector required (a digest alone does not prove IdP/secret-manager origin)');
+  if (hasSecretKey(ev.payload))
+    return fail('external evidence rejected: payload contains secret-value fields; metadata-only payloads only, secret values never accepted or stored');
+  if (!Array.isArray(ev.payload.items))
+    return fail('external evidence rejected: structured items inventory inside the signed payload required');
+  if (!digestOk(ev.digest) || ev.digest.toLowerCase() !== payloadDigest(ev.payload))
+    return fail('external evidence rejected: digest does not match the original payload');
+  if (!ev.source || !fresh(ev.checkedAt, checkedAt))
+    return fail('external evidence rejected: needs named authoritative source and fresh checkedAt (not future, <=7d)');
+  if (opts.subjectAccountId && ev.payload.subjectAccountId !== opts.subjectAccountId)
+    return fail('external evidence rejected: payload subject does not match the exit record employee (replayed evidence for another person)');
+  const trusted = (opts.trustedConnectors || []).find(c => c.connectorId === ev.connectorId);
+  if (!trusted) return fail(`external evidence rejected: connector ${ev.connectorId} is not a registered trusted connector`);
+  if (trusted.source && trusted.source !== ev.source)
+    return fail('external evidence rejected: source does not match the registered connector source');
+  if (Array.isArray(trusted.surfaces) && trusted.surfaces.length && !trusted.surfaces.includes(surface))
+    return fail(`external evidence rejected: connector ${ev.connectorId} is not authorized for surface ${surface}`);
+  const alg = ev.signature.alg;
+  if (!['ed25519', 'hmac-sha256'].includes(alg) || (trusted.alg && trusted.alg !== alg))
+    return fail('external evidence rejected: signature algorithm not allowed for this connector');
+  if (trusted.keyId && ev.signature.keyId !== trusted.keyId)
+    return fail('external evidence rejected: signature keyId does not match the registered connector key');
+  const envelope = evidenceEnvelope({ ...ev, surface });
+  let verified = false;
+  try {
+    if (alg === 'ed25519') {
+      const key = String(trusted.publicKey || '').includes('BEGIN')
+        ? createPublicKey(trusted.publicKey)
+        : createPublicKey({ key: Buffer.from(String(trusted.publicKey || ''), 'base64'), format: 'der', type: 'spki' });
+      verified = cryptoVerify(null, Buffer.from(envelope), key, sigBytes(ev.signature.value));
+    } else if (trusted.secret) {
+      const expected = createHmac('sha256', trusted.secret).update(envelope).digest();
+      const given = sigBytes(ev.signature.value);
+      verified = given.length === expected.length && timingSafeEqual(given, expected);
+    }
+  } catch { verified = false; }
+  if (!verified) return fail('external evidence rejected: signature verification failed for the registered connector');
+  // B: completeness attestation inside the signed payload.
+  const c = ev.payload.completeness;
+  const completenessOk = !!c && c.complete === true && !!c.method && !!c.inventoryScope &&
+    c.itemCount === ev.payload.items.length && fresh(c.attestedAt, checkedAt);
+  return { ok: true, items: ev.payload.items, completenessOk,
+    completeness: completenessOk ? { complete: true, method: c.method,
+      inventoryScope: c.inventoryScope, itemCount: c.itemCount, attestedAt: c.attestedAt,
+      attestor: c.attestor || ev.connectorId } : null,
+    audit: { connectorId: ev.connectorId, source: ev.source, surface, alg,
+      keyId: ev.signature.keyId || trusted.keyId || null, digest: ev.digest.toLowerCase(),
+      digestVerified: true, signatureVerified: true,
+      subjectAccountId: ev.payload.subjectAccountId || null,
+      checkedAt: ev.checkedAt, origin: ev.source } };
+}
+function gate(ev, checkedAt, label, surface, opts) {
+  if (!ev) return { error: `no official Forge API for ${label} of another user and no authorized external evidence supplied` };
+  const v = verifyExternalEvidence(ev, checkedAt, surface, opts);
+  return v.ok ? v : { error: `${label} ${v.reason}` };
+}
+const completenessGate = v =>
+  v.completenessOk ? null
+    : 'inventory completeness not proven: signed completeness attestation (complete, method, inventoryScope, itemCount matching items, fresh attestedAt) required before verified/SEALED; an empty or partial inventory alone proves nothing';
 const unavailable = (detail, checkedAt, evidence) =>
   ({ status: 'unavailable', access: 'unknown', detail, source: 'none', checkedAt, evidence: evidence || null });
 
@@ -106,11 +187,11 @@ const unavailable = (detail, checkedAt, evidence) =>
 // only. A disabled account alone never proves sessions ended.
 export const SESSION_TYPES = ['active_session', 'refresh_token', 'trusted_device',
   'persistent_login', 'personal_access_token'];
-export function sessionSurface(ev, checkedAt) {
+export function sessionSurface(ev, checkedAt, opts = {}) {
   const label = 'sessions/refresh tokens/trusted devices';
-  const bad = gate(ev, checkedAt, label);
-  if (bad) return unavailable(bad + '; account disabled alone never proves sessions revoked', checkedAt);
-  const items = stripSecrets(ev.items).map(i => ({
+  const v = gate(ev, checkedAt, label, 'sessionsDevices', opts);
+  if (v.error) return unavailable(v.error + '; account disabled alone never proves sessions revoked', checkedAt);
+  const items = stripSecrets(v.items).map(i => ({
     type: i.type || 'unknown', id: i.id || null, device: i.device || null,
     status: ['REVOKED', 'ACTIVE', 'UNVERIFIED'].includes(i.status) ? i.status : 'UNVERIFIED',
     revokedAt: i.revokedAt || null, lastSeenAt: i.lastSeenAt || null,
@@ -120,13 +201,16 @@ export function sessionSurface(ev, checkedAt) {
   const active = items.filter(i => i.status === 'ACTIVE');
   const unverified = items.filter(i => i.status === 'UNVERIFIED');
   const base = { source: ev.source, checkedAt: ev.checkedAt,
-    evidence: { digest: ev.digest, items, missingTypes: missing } };
+    evidence: { digest: ev.digest, items, missingTypes: missing, audit: v.audit, completeness: v.completeness } };
   if (active.length) return { ...base, status: 'open', access: 'active',
     detail: `${label} via authoritative ${ev.source}: ACTIVE ${active.map(i => i.type).join(', ')} (digest-only)` };
   if (unverified.length || missing.length) return { ...base, status: 'unavailable', access: 'unknown',
     detail: `${label} via ${ev.source}: UNVERIFIED ${unverified.map(i => i.type).join(', ') || 'none'}; types not inventoried: ${missing.join(', ') || 'none'} — cannot prove revoked` };
+  const cg = completenessGate(v);
+  if (cg) return { ...base, status: 'unavailable', access: 'unknown',
+    detail: `${label} via ${ev.source}: all types REVOKED but ${cg}` };
   return { ...base, status: 'verified', access: 'revoked',
-    detail: `${label} via authoritative ${ev.source}: all inventoried types REVOKED (${SESSION_TYPES.join(', ')})` };
+    detail: `${label} via authoritative ${ev.source} (connector ${v.audit.connectorId}, signature+digest verified, inventory complete): all inventoried types REVOKED (${SESSION_TYPES.join(', ')})` };
 }
 
 // --- 3. Credential Exposure Detector --------------------------------------
@@ -134,11 +218,11 @@ export function sessionSurface(ev, checkedAt) {
 // revocation proof. Secret values are stripped and never stored. Only
 // reliably attributed credentials decide; uncertain attribution is
 // UNVERIFIED, never silently counted either way.
-export function credentialSurface(ev, checkedAt) {
+export function credentialSurface(ev, checkedAt, opts = {}) {
   const label = 'credential exposure';
-  const bad = gate(ev, checkedAt, label);
-  if (bad) return unavailable(bad + '; authorized secret-manager/IdP connector only, secret values never stored', checkedAt);
-  const items = stripSecrets(ev.items).map(i => ({
+  const v = gate(ev, checkedAt, label, 'credentialExposure', opts);
+  if (v.error) return unavailable(v.error + '; authorized secret-manager/IdP connector only, secret values never stored', checkedAt);
+  const items = stripSecrets(v.items).map(i => ({
     id: i.id || null, name: i.name || null, type: i.type || 'unknown',
     owner: i.owner || null, status: i.status || 'unknown',
     permission: i.permission || null, location: i.location || null,
@@ -152,25 +236,28 @@ export function credentialSurface(ev, checkedAt) {
   const unproven = items.filter(i => i.attribution === 'reliable' &&
     ['revoked', 'rotated', 'disabled'].includes(String(i.status).toLowerCase()) && !i.rotationProof);
   const base = { source: ev.source, checkedAt: ev.checkedAt,
-    evidence: { digest: ev.digest, items } };
+    evidence: { digest: ev.digest, items, audit: v.audit, completeness: v.completeness } };
   if (live.length) return { ...base, status: 'open', access: 'active',
     detail: `${label} via authorized ${ev.source}: ${live.length} reliably attributed credential(s) still live: ` +
       live.map(i => `${i.name || i.id} (${i.type}, owner=${i.owner}, permission=${i.permission}, location=${i.location})`).join('; ') +
       ' — metadata only, no secret value stored' };
   if (uncertain.length || unproven.length) return { ...base, status: 'unavailable', access: 'unknown',
     detail: `${label} via ${ev.source}: ${uncertain.length} uncertain-attribution and ${unproven.length} revoked-without-rotation-proof item(s); cannot prove cleared` };
+  const cg = completenessGate(v);
+  if (cg) return { ...base, status: 'unavailable', access: 'unknown',
+    detail: `${label} via ${ev.source}: ${items.length} inventoried credential(s) but ${cg}` };
   return { ...base, status: 'verified', access: 'revoked',
-    detail: `${label} via authorized ${ev.source}: ${items.length} inventoried credential(s), all revoked/rotated with proof, metadata only` };
+    detail: `${label} via authorized ${ev.source} (connector ${v.audit.connectorId}, signature+digest verified, inventory complete): ${items.length} inventoried credential(s), all revoked/rotated with proof, metadata only` };
 }
 
 // --- 4. Delegated Access Detector ------------------------------------------
 // Grantor, grantee, asset, permission, expiry, revocation proof; direct vs
 // indirect access distinguished so indirect paths are never hidden.
-export function delegatedSurface(ev, checkedAt) {
+export function delegatedSurface(ev, checkedAt, opts = {}) {
   const label = 'delegation/impersonation/shared-mailbox/proxy access';
-  const bad = gate(ev, checkedAt, label);
-  if (bad) return unavailable(bad, checkedAt);
-  const items = stripSecrets(ev.items).map(i => ({
+  const v = gate(ev, checkedAt, label, 'delegatedAccess', opts);
+  if (v.error) return unavailable(v.error, checkedAt);
+  const items = stripSecrets(v.items).map(i => ({
     type: i.type || 'delegation', grantor: i.grantor || null, grantee: i.grantee || null,
     asset: i.asset || null, permission: i.permission || null,
     expiresAt: i.expiresAt || null, revocationProof: i.revocationProof || null,
@@ -184,7 +271,7 @@ export function delegatedSurface(ev, checkedAt) {
   const unproven = items.filter(i => isDead(i) &&
     !i.revocationProof && !(i.expiresAt && Date.parse(i.expiresAt) <= now));
   const base = { source: ev.source, checkedAt: ev.checkedAt,
-    evidence: { digest: ev.digest, items,
+    evidence: { digest: ev.digest, items, audit: v.audit, completeness: v.completeness,
       direct: items.filter(i => i.accessPath === 'direct').length,
       indirect: items.filter(i => i.accessPath === 'indirect').length } };
   if (live.length) return { ...base, status: 'open', access: 'active',
@@ -192,6 +279,34 @@ export function delegatedSurface(ev, checkedAt) {
       live.map(i => `${i.type} [${i.accessPath}] grantor=${i.grantor} grantee=${i.grantee} asset=${i.asset} permission=${i.permission} expires=${i.expiresAt || 'never'}`).join('; ') };
   if (unproven.length) return { ...base, status: 'unavailable', access: 'unknown',
     detail: `${label} via ${ev.source}: ${unproven.length} grant(s) claimed dead without revocation proof or expiry; cannot prove removed` };
+  const cg = completenessGate(v);
+  if (cg) return { ...base, status: 'unavailable', access: 'unknown',
+    detail: `${label} via ${ev.source}: ${items.length} grant(s) inventoried but ${cg}` };
   return { ...base, status: 'verified', access: 'revoked',
-    detail: `${label} via ${ev.source}: ${items.length} grant(s) inventoried (${base.evidence.direct} direct, ${base.evidence.indirect} indirect), all revoked/expired with proof` };
+    detail: `${label} via ${ev.source} (connector ${v.audit.connectorId}, signature+digest verified, inventory complete): ${items.length} grant(s) inventoried (${base.evidence.direct} direct, ${base.evidence.indirect} indirect), all revoked/expired with proof` };
+}
+
+// --- Generic signed inventory (API tokens / automation) -------------------
+// Critical surfaces with no Forge API can still be proven by an authorized
+// admin connector, under exactly the same signature + completeness rules.
+export function inventorySurface(ev, checkedAt, surface, label, opts = {}) {
+  const v = gate(ev, checkedAt, label, surface, opts);
+  if (v.error) return unavailable(v.error, checkedAt);
+  const items = stripSecrets(v.items).map(i => ({
+    id: i.id || null, name: i.name || null, type: i.type || surface,
+    owner: i.owner || null, status: i.status || 'unknown',
+    revocationProof: i.revocationProof || null, lastUsedAt: i.lastUsedAt || null }));
+  const live = items.filter(i => !['revoked', 'disabled', 'removed', 'expired'].includes(String(i.status).toLowerCase()));
+  const unproven = items.filter(i => ['revoked', 'disabled', 'removed'].includes(String(i.status).toLowerCase()) && !i.revocationProof);
+  const base = { source: ev.source, checkedAt: ev.checkedAt,
+    evidence: { digest: ev.digest, items, audit: v.audit, completeness: v.completeness } };
+  if (live.length) return { ...base, status: 'open', access: 'active',
+    detail: `${label} via authorized ${ev.source}: ${live.length} live item(s): ${live.map(i => i.name || i.id).join(', ')}` };
+  if (unproven.length) return { ...base, status: 'unavailable', access: 'unknown',
+    detail: `${label} via ${ev.source}: ${unproven.length} item(s) claimed dead without revocation proof; cannot prove removed` };
+  const cg = completenessGate(v);
+  if (cg) return { ...base, status: 'unavailable', access: 'unknown',
+    detail: `${label} via ${ev.source}: ${items.length} item(s) inventoried but ${cg}` };
+  return { ...base, status: 'verified', access: 'revoked',
+    detail: `${label} via authorized ${ev.source} (connector ${v.audit.connectorId}, signature+digest verified, inventory complete): ${items.length} item(s), all revoked/expired with proof` };
 }

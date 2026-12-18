@@ -16,17 +16,43 @@ import { principalOf, authorizeRecord, authorizeRegistration } from './core/auth
 import { stripSecrets } from './core/detectors.js';
 
 const nowIso = () => new Date().toISOString();
-// Digest-only evidence: secret values are never accepted or stored.
+// Signed-payload evidence only: secret values are never accepted or stored.
+// A bare digest/status claim is dropped at intake (it proves no origin);
+// verification (signature, digest vs payload, completeness) happens in the
+// detector gate at check time against the trusted connector registry.
 export function sanitizeEvidence(ev) {
   if (!ev || typeof ev !== 'object') return null;
   const out = {};
-  for (const k of ['sessionsDevices','credentialExposure','delegatedAccess']) {
-    const e = ev[k]; if (!e) continue;
-    out[k] = stripSecrets({ status: e.status, source: e.source, checkedAt: e.checkedAt,
-      digest: e.digest, detail: String(e.detail || '').slice(0, 300),
-      items: Array.isArray(e.items) ? e.items.slice(0, 100) : undefined });
+  for (const k of ['sessionsDevices','credentialExposure','delegatedAccess','apiTokens','automation']) {
+    const e = ev[k]; if (!e?.payload || !e?.signature || !e?.connectorId) continue;
+    // stripSecrets on the payload only: it would also strip signature.value.
+    out[k] = { connectorId: String(e.connectorId).slice(0, 100),
+      source: e.source, checkedAt: e.checkedAt, digest: e.digest,
+      payload: stripSecrets({ ...e.payload,
+        items: Array.isArray(e.payload.items) ? e.payload.items.slice(0, 100) : e.payload.items }),
+      signature: { alg: e.signature.alg, keyId: e.signature.keyId || null,
+        value: String(e.signature.value || '').slice(0, 512) } };
   }
   return Object.keys(out).length ? out : null;
+}
+// Trusted connector registry: only Ed25519 PUBLIC keys are stored on the
+// record. HMAC secrets are never stored in KVS/records/receipts; they are
+// supplied via the LASTDAYPROOF_HMAC_CONNECTORS Forge env var (JSON array
+// of {connectorId, source, surfaces, keyId, secret}) at check time only.
+export function sanitizeTrustedConnectors(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(c => c?.connectorId && c.alg === 'ed25519' && c.publicKey)
+    .slice(0, 20).map(c => ({ connectorId: String(c.connectorId).slice(0, 100),
+      source: c.source || null, surfaces: Array.isArray(c.surfaces) ? c.surfaces.slice(0, 14) : [],
+      alg: 'ed25519', keyId: c.keyId || null,
+      publicKey: String(c.publicKey).slice(0, 2000) }));
+}
+function trustedConnectorsFor(record) {
+  let hmac = [];
+  try { hmac = JSON.parse(process.env.LASTDAYPROOF_HMAC_CONNECTORS || '[]')
+    .filter(c => c?.connectorId && c?.secret)
+    .map(c => ({ ...c, alg: 'hmac-sha256' })); } catch { hmac = []; }
+  return [...(record?.trustedConnectors || []), ...hmac];
 }
 export const REVOCATION_DISCLAIMER = 'request_revocation only posts a Jira comment REQUESTING revocation (status: requested). It does NOT revoke any access automatically and is NOT proof access was revoked; only a later re-check verdict proves revocation.';
 const explain = r => r.rules.map(x => `${x.pass ? '✓' : '✗'} ${x.key}: ${x.detail}`).join('\n');
@@ -74,7 +100,7 @@ async function liveRecord(record) {
     { userId: `ari:cloud:identity::user/${accountId}` });
   const { surfaces, unavailable } = await inspectAccess({
     requestJira, requestConfluence, requestGraph,
-    accountId: record.employee?.accountId, checkedAt, scope: record.scope, employee: record.employee, externalEvidence: record.externalEvidence });
+    accountId: record.employee?.accountId, checkedAt, scope: record.scope, employee: record.employee, externalEvidence: record.externalEvidence, trustedConnectors: trustedConnectorsFor(record) });
   const chain = await loadChain(record.id);
   const previouslySealed = chain.some(r => r.verdict === 'SEALED');
   return { ...record, surfaces, unavailable, evidenceAt: checkedAt, previouslySealed,
@@ -134,7 +160,8 @@ resolver.define('registerExit', async ({ payload, context }) => {
     employmentStatus: payload.employmentStatus || 'ended', lastDay: payload.lastDay,
     attestation: payload.attestation || null, revokedBy: payload.revokedBy || null,
     issueKey: payload.issueKey || null, lineage: payload.lineage || [], scope: payload.scope || null,
-    externalEvidence: sanitizeEvidence(payload.externalEvidence) };
+    externalEvidence: sanitizeEvidence(payload.externalEvidence),
+    trustedConnectors: sanitizeTrustedConnectors(payload.trustedConnectors ?? existing?.trustedConnectors) };
   await kvs.set(`exit:${payload.exitId}`, record);
   const index = (await kvs.get('exit-index')) || [];
   if (!index.includes(payload.exitId)) await kvs.set('exit-index', [...index, payload.exitId]);
