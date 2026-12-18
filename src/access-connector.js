@@ -4,6 +4,7 @@
 // never silently treated as revoked. Hash proves integrity, not source truth;
 // this connector is the independent verification against Atlassian sources.
 import { parseGraph } from './teamwork-graph.js';
+import { correlateShadowIdentities, sessionSurface, credentialSurface, delegatedSurface } from './core/detectors.js';
 const src = (status, detail, checkedAt, evidence) => ({
   status, access: status === 'verified' ? 'revoked' : status === 'open' ? 'active' : 'unknown',
   detail, source: 'atlassian-api', checkedAt, evidence: evidence || null,
@@ -123,16 +124,17 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
       ? src('open', `still linked to goal(s)/project(s): ${graph.goals.join(', ')}`, checkedAt, { goals: graph.goals })
       : src('verified', 'Teamwork Graph readable, 0 goals/projects', checkedAt, { goals: [] }));
   }
-  // Shadow Identity Detector: real Jira user search for duplicate/alias
-  // accounts. Conservative match: different accountId, still active, and
-  // (same normalized display name OR email local-part sharing name tokens).
+  // Shadow Identity Detector: Identity Correlation Engine over real Jira
+  // user search. Candidates carry evidence + confidence; similarity alone
+  // never concludes two accounts are the same person.
   await guard('shadowIdentities', async () => {
     const name = employee?.name || user?.displayName || '';
     const email = employee?.email || user?.emailAddress || '';
     if (!name && !email) throw new Error('no name/email on exit record to search shadow identities');
     const local = String(email).split('@')[0] || '';
     const variants = local ? [local, local.replace(/[._-]/g, ' '), local.replace(/[._-]/g, '')] : [];
-    const queries = [...new Set([email, name, ...variants].filter(Boolean))];
+    const aliasQueries = (employee?.aliases || []).map(String);
+    const queries = [...new Set([email, name, ...variants, ...aliasQueries].filter(Boolean))];
     const found = new Map();
     for (const q of queries) {
       const body = await call(requestJira,
@@ -140,18 +142,9 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
       if (!Array.isArray(body)) throw new Error('incomplete user search response');
       for (const u of body) if (u?.accountId) found.set(u.accountId, u);
     }
-    const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const tokens = String(name).toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 2);
-    const shadows = [...found.values()].filter(u => u.accountId !== accountId && u.active !== false)
-      .filter(u => (name && norm(u.displayName) === norm(name)) ||
-        (email && norm(u.emailAddress) === norm(email)) ||
-        (tokens.length && tokens.every(t => norm(u.emailAddress).includes(t))));
-    return shadows.length
-      ? src('open', `${shadows.length} possible shadow identit${shadows.length > 1 ? 'ies' : 'y'} still active: ` +
-          shadows.map(u => `${u.displayName || u.accountId}${u.emailAddress ? ' <' + u.emailAddress + '>' : ''}`).join(', '),
-          checkedAt, { shadows: shadows.map(u => ({ accountId: u.accountId, displayName: u.displayName || null, emailAddress: u.emailAddress || null })) })
-      : src('verified', `user search by ${queries.join(' / ')} found no other active duplicate/alias account`,
-          checkedAt, { searched: queries, candidates: found.size });
+    return correlateShadowIdentities(
+      { name, email, accountId, aliases: employee?.aliases || [] },
+      [...found.values()], { source: 'atlassian-api', checkedAt, searched: queries });
   });
   // No official Forge/Atlassian API exposes another user's sessions, refresh
   // tokens, trusted devices, secret-manager exposure, or delegation state.
@@ -160,23 +153,9 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
   // Authorized external evidence intake (IdP / secret manager / delegation
   // admin): digest-only, never secret values. Forged/stale evidence is
   // unavailable, never verified.
-  const evidenceSurface = (key, label) => {
-    const ev = externalEvidence?.[key];
-    if (!ev) return src('unavailable',
-      `no official Forge API for ${label} of another user and no authorized external evidence supplied`, checkedAt);
-    const digestOk = /^[0-9a-f]{64}$/i.test(ev.digest || '');
-    const fresh = Number.isFinite(Date.parse(ev.checkedAt)) &&
-      Date.parse(checkedAt) - Date.parse(ev.checkedAt) <= 7 * 864e5;
-    if (!digestOk || !fresh || !ev.source || !['verified','open'].includes(ev.status))
-      return src('unavailable',
-        `${label} external evidence rejected: needs sha256 digest, named authorized source, fresh checkedAt, status verified/open`, checkedAt);
-    return { status: ev.status, access: ev.status === 'verified' ? 'revoked' : 'active',
-      detail: `${label} via authorized ${ev.source}: ${ev.detail || ev.status} (digest-only, no secret stored)`,
-      source: ev.source, checkedAt: ev.checkedAt, evidence: { digest: ev.digest } };
-  };
-  put('sessionsDevices', evidenceSurface('sessionsDevices', 'sessions/refresh tokens/trusted devices'));
-  put('credentialExposure', evidenceSurface('credentialExposure', 'credential exposure'));
-  put('delegatedAccess', evidenceSurface('delegatedAccess', 'delegation/impersonation/shared-mailbox/proxy access'));
+  put('sessionsDevices', sessionSurface(externalEvidence?.sessionsDevices, checkedAt));
+  put('credentialExposure', credentialSurface(externalEvidence?.credentialExposure, checkedAt));
+  put('delegatedAccess', delegatedSurface(externalEvidence?.delegatedAccess, checkedAt));
   // No official Forge API lists another user's API tokens or automation rules.
   put('apiTokens', src('unavailable',
     'no official Atlassian API exposes another user\'s API tokens to Forge; requires admin attestation evidence', checkedAt));

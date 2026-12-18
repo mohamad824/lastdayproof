@@ -13,6 +13,7 @@ import { fetchExitContext, formatGraphContext, GRAPH_QUERY } from './teamwork-gr
 import { buildRoute } from './forge-route.js';
 import { appendReceiptSerialized } from './receipt-store.js';
 import { principalOf, authorizeRecord, authorizeRegistration } from './core/auth.js';
+import { stripSecrets } from './core/detectors.js';
 
 const nowIso = () => new Date().toISOString();
 // Digest-only evidence: secret values are never accepted or stored.
@@ -21,8 +22,9 @@ export function sanitizeEvidence(ev) {
   const out = {};
   for (const k of ['sessionsDevices','credentialExposure','delegatedAccess']) {
     const e = ev[k]; if (!e) continue;
-    out[k] = { status: e.status, source: e.source, checkedAt: e.checkedAt,
-      digest: e.digest, detail: String(e.detail || '').slice(0, 300) };
+    out[k] = stripSecrets({ status: e.status, source: e.source, checkedAt: e.checkedAt,
+      digest: e.digest, detail: String(e.detail || '').slice(0, 300),
+      items: Array.isArray(e.items) ? e.items.slice(0, 100) : undefined });
   }
   return Object.keys(out).length ? out : null;
 }

@@ -177,6 +177,7 @@ test('shadow identity: active duplicate via user search -> open', async () => {
     employee: { name: 'Rina Prameswari', email: 'rina.prameswari@example.com' } });
   assert.equal(surfaces.shadowIdentities.status, 'open');
   assert.match(surfaces.shadowIdentities.detail, /rina\.p2@example\.com/);
+  assert.equal(surfaces.shadowIdentities.evidence.identities[0].confidence, 'high');
 });
 test('shadow identity: no duplicate -> verified; sessions/credential/delegated unavailable honest', async () => {
   const jira = async path => path.includes('/user/search')
@@ -196,9 +197,9 @@ test('external evidence: digest-only verified accepted, forged/stale rejected, s
   const { surfaces } = await inspectAccess({ requestJira: jiraOk, requestConfluence: confOk,
     requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T, employee: { name: 'Leaver' },
     externalEvidence: {
-      sessionsDevices: { status: 'verified', source: 'idp-admin-export', checkedAt: T, digest, detail: '0 sessions' },
-      credentialExposure: { status: 'verified', source: 'secret-manager', checkedAt: T, digest: 'not-a-digest' },
-      delegatedAccess: { status: 'verified', source: 'mail-admin', checkedAt: '2026-01-01T00:00:00.000Z', digest } } });
+      sessionsDevices: { source: 'idp-admin-export', checkedAt: T, digest, items: ['active_session','refresh_token','trusted_device','persistent_login','personal_access_token'].map(type=>({type,status:'REVOKED',revokedAt:T})) },
+      credentialExposure: { source: 'secret-manager', checkedAt: T, digest: 'not-a-digest', items: [] },
+      delegatedAccess: { source: 'mail-admin', checkedAt: '2026-01-01T00:00:00.000Z', digest, items: [] } } });
   assert.equal(surfaces.sessionsDevices.status, 'verified');
   assert.equal(surfaces.credentialExposure.status, 'unavailable'); // forged digest rejected
   assert.equal(surfaces.delegatedAccess.status, 'unavailable'); // stale rejected
