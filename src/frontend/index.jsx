@@ -22,6 +22,7 @@ const SCENARIOS = [
   ['session-alive', 'Session/device alive → OPEN'],
   ['credential-exposed', 'Credential exposed → OPEN'],
   ['delegated-access', 'Delegated access → OPEN'],
+  ['receipt-valid-source-wrong', 'Valid receipt, wrong source → chain VERIFIED, verdict wrong'],
   ['reset', 'Reset demo'],
 ];
 
@@ -63,6 +64,8 @@ const App = () => {
         <Stack space="space.100">
           <Heading size="medium">Revocation requests — read this first</Heading>
           <Text>Requesting revocation only posts a Jira comment asking IT/HR to revoke access (status: requested). LastDayProof does NOT revoke access automatically, and a requested status is NOT proof that access was revoked. Only a later re-check verdict (SEALED) proves revocation.</Text>
+          <Heading size="medium">Hash-chain: integrity, not source truth</Heading>
+          <Text>A VERIFIED receipt chain proves receipts were not altered or reordered after issuance. It does NOT prove the source data inside a receipt was true: a receipt built on wrong source data still verifies, and its verdict is still wrong. Source truth comes from independent re-checks against official APIs and signed connector evidence. Try "Valid receipt, wrong source" below: the labelled demo source lies, the verdict seals wrongly, and Verify receipt chain still says VERIFIED.</Text>
           <Heading size="medium">Judge Demo Mode</Heading>
           <Text>Labelled demo-scenario in UI and receipt. Click in any order.</Text>
           <Inline space="space.100">
@@ -79,7 +82,7 @@ const App = () => {
           <Button isDisabled={busy} onClick={async () => setChain(await invoke('verifyChain', { exitId: 'EXIT-DEMO-JUDGE' }))}>
             Verify receipt chain
           </Button>
-          {chain && chain.count !== undefined && <Text>Receipt chain {chain.ok ? 'VERIFIED' : 'BROKEN'}: {chain.count} receipt(s)</Text>}
+          {chain && chain.count !== undefined && <Text>Receipt chain {chain.ok ? 'VERIFIED (integrity only — not source truth)' : 'BROKEN'}: {chain.count} receipt(s)</Text>}
           {chain && chain.monitored !== undefined && (
             <Stack space="space.100">
               <Text>Monitored {chain.monitored} of {chain.registered} registered exit(s). Resurrected: {chain.resurrected.length ? chain.resurrected.join(', ') : 'none'}</Text>
@@ -111,6 +114,9 @@ const App = () => {
               ))}
             </Stack>
           ))}
+          {result.record?.groundTruth && <SectionMessage appearance="warning" title="Demo ground truth: source was wrong">
+              <Text>{result.record.groundTruth.apiTokens}. {result.record.groundTruth.note}</Text>
+            </SectionMessage>}
           {result.scope && <Text>Scope included: {result.scope.included.join(', ')}</Text>}
           {result.scope?.criticalExcluded?.length > 0 && <Text>Critical baseline excluded: {result.scope.criticalExcluded.join(', ')} — SEALED impossible, verdict capped at UNVERIFIED/OPEN.</Text>}
           {result.scope?.excluded?.map(e => (

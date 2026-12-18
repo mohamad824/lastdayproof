@@ -12,3 +12,15 @@ test('demo evidence stamped at run time, proof-expired stays stale',()=>{
   const at='2027-02-01T12:00:00.000Z';
   assert.equal(evaluateExit(demoRecord('all-revoked',at),at).verdict,'SEALED');
   assert.equal(evaluateExit(demoRecord('proof-expired',at),at).verdict,'UNVERIFIED');});
+test('receipt-valid-source-wrong: chain VERIFIES, verdict wrong (integrity != source truth)', async () => {
+  const { chainReceipt, verifyChain, receiptHashValid } = await import('../src/core/engine.js');
+  const r = demoRecord('receipt-valid-source-wrong', T);
+  assert.match(r.groundTruth.apiTokens, /still active/);
+  const { verdict, receipt } = evaluateExit(r, T);
+  assert.equal(verdict, 'SEALED'); // follows the lying source: wrong verdict
+  const chained = chainReceipt(receipt, null);
+  assert.equal(receiptHashValid(chained), true);
+  assert.equal(verifyChain([chained]).ok, true); // integrity holds despite wrong source
+  const tampered = { ...chained, verdict: 'OPEN' };
+  assert.equal(verifyChain([tampered]).ok, false); // alteration breaks the chain
+});

@@ -175,3 +175,15 @@ session/credential/delegated/token/automation inventories, and verifies them
 through the production signature + completeness gate on the live check —
 source labelled `demo-reference-connector (labelled demo, not a real IdP)`.
 It proves the signed-evidence path end-to-end; it is not IdP evidence.
+
+## Hash-chain: integrity, not source truth
+A VERIFIED receipt chain proves receipts were not altered or reordered after
+issuance. It does **not** prove the source data inside a receipt was true.
+Judge Demo Mode scenario `receipt-valid-source-wrong` demonstrates this: the
+labelled demo source lies (reports 0 API tokens while demo ground truth has
+one still active), the verdict seals wrongly on that source, and the receipt
+chain still verifies. Tampering with the receipt afterwards breaks the
+chain; a wrong source does not. Source truth is established only by
+independent re-checks against official Atlassian APIs and signed connector
+evidence — which is why live checks re-inspect sources instead of trusting
+stored snapshots or receipts.

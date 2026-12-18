@@ -73,6 +73,17 @@ export const SCENARIOS = {
       evidence: { direct: 1, indirect: 1, items: [
         { type: 'shared_mailbox', grantor: 'finance@example.com', grantee: 'rina.prameswari@example.com', asset: 'mailbox:finance', permission: 'send-as', expiresAt: null, accessPath: 'indirect', status: 'active' },
         { type: 'delegated_admin', grantor: 'it-admin@example.com', grantee: 'rina.prameswari@example.com', asset: 'admin:confluence', permission: 'admin', expiresAt: '2027-01-01T00:00:00.000Z', accessPath: 'direct', status: 'active' } ] } }; return r; },
+  // Hash-chain honesty demo: the (labelled demo) source LIES — it reports
+  // every surface revoked while ground truth has a live API token. The
+  // verdict follows the source (SEALED, wrong) and the receipt chain still
+  // VERIFIES, because a hash chain proves receipt integrity/order, NOT
+  // source truth. Only independent re-checks catch a wrong source.
+  'receipt-valid-source-wrong': r => {
+    r.surfaces.apiTokens = { ...revoked('source reported 0 tokens, inventory complete (demo source is WRONG)'),
+      evidence: { items: [], completeness: demoComplete(0) } };
+    r.groundTruth = { apiTokens: 'open — 1 API token still active in reality (demo ground truth)',
+      note: 'Receipt chain VERIFIED proves integrity, not source truth. This SEALED verdict is wrong because the source lied; an independent re-check against the real API is what catches it.' };
+    return r; },
   'reset': r => r,
 };
 // Demo evidence is stamped at run time so Judge Demo Mode stays fresh
