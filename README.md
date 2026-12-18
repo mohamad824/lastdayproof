@@ -77,3 +77,22 @@ inspects it through official Atlassian APIs, reporting per-source status.
 ## Live tenant proof (18 Dec 2026)
 
 Run live connector check on a real Atlassian tenant returned **OPEN 6/14** for a still-active account: all eight in-scope surfaces read from official APIs (Jira active, Confluence resolvable, 9 groups, 3 assigned issues KAN-3/KAN-2/KAN-1, 14 watchers, 11 pages, team Finance Operations, goal Safe autonomous payments Q1). apiTokens and automation excluded with explicit reason. OPEN is correct here: access is still alive, so LastDayProof never claims SEALED. Receipt b0eb2091f6af4755b229e29706484f095b22761f0304ace216f46546160ad0ef.
+
+## Hardening (19 Dec 2026)
+- **Revocation honesty:** request_revocation only posts a Jira comment
+  requesting revocation (status requested); it never revokes automatically
+  and is not proof of revocation. Only a re-check SEALED verdict proves it.
+  Stated in UI, manifest, skill, and every action response.
+- **Hash-chain concurrency:** receipt appends serialize per exit record
+  (promise queue + cross-instance KVS lock + head re-read/verify/rebuild),
+  so concurrent checks cannot fork the chain. Tested with 12 concurrent
+  appends. Honest limit: KVS has no compare-and-set, so the lock narrows
+  the race window; head-verify/rebuild is the last defence.
+- **Live Resurrection Watch:** monitors every registered real exit record
+  the caller owns, rechecking through official APIs; access alive again
+  after SEALED alarms RESURRECTED with a fresh receipt. Demo chain remains
+  labelled demo only.
+- **Identity authorization:** acting principal is the trusted Forge
+  context.accountId, never payload. Only a record's owner or authorized
+  accountIds may register-overwrite, inspect, monitor, or verify it;
+  strangers and anonymous callers are forbidden. Demo records have no owner.

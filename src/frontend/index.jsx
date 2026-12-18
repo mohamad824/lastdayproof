@@ -74,10 +74,20 @@ const App = () => {
                 onClick={() => run('runDemoScenario', { scenario: key })}>{label}</Button>
             ))}
           </Inline>
+          <Button isDisabled={busy} onClick={async () => { setBusy(true);
+            try { setChain(await invoke('resurrectionWatch', {})); } finally { setBusy(false); } }}>
+            Resurrection Watch: recheck all my registered exits (live)
+          </Button>
+          <Text>Live watch rechecks every registered real exit record you own through official APIs. Access alive again after SEALED alarms RESURRECTED.</Text>
           <Button isDisabled={busy} onClick={async () => setChain(await invoke('verifyChain', { exitId: 'EXIT-DEMO-JUDGE' }))}>
             Verify receipt chain
           </Button>
-          {chain && <Text>Receipt chain {chain.ok ? 'VERIFIED' : 'BROKEN'}: {chain.count} receipt(s)</Text>}
+          {chain && chain.count !== undefined && <Text>Receipt chain {chain.ok ? 'VERIFIED' : 'BROKEN'}: {chain.count} receipt(s)</Text>}
+          {chain && chain.monitored !== undefined && (
+            <Stack space="space.100">
+              <Text>Monitored {chain.monitored} of {chain.registered} registered exit(s). Resurrected: {chain.resurrected.length ? chain.resurrected.join(', ') : 'none'}</Text>
+              {chain.results.map(r => <Text key={r.exitId}>{r.exitId}: {r.status} (verdict {r.verdict})</Text>)}
+            </Stack>)}
         </Stack>
       )}
       {busy && <Spinner />}

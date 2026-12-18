@@ -129,19 +129,68 @@ resolver.define('registerExit', async ({ payload, context }) => {
 resolver.define('runCheck', async ({ payload, context }) => checkByPayload(payload || { exitId: baseRecord().id }, context));
 resolver.define('runDemoScenario', async ({ payload, context }) =>
   runCheck(demoRecord(payload?.scenario), context));
-resolver.define('resurrectionWatch', async ({ payload }) => {
-  const chain = await loadChain('EXIT-DEMO-JUDGE');
+// Live Resurrection Watch: rechecks registered REAL exit records through the
+// connector (not only the demo chain). A record previously SEALED whose
+// access is alive again alarms RESURRECTED and appends a fresh receipt.
+async function monitorRecord(record, context) {
+  const chain = await loadChain(record.id);
   const sealed = [...chain].reverse().find(r => r.verdict === 'SEALED');
-  return resurrectionWatch(sealed, demoRecord(payload?.scenario || 'resurrected'), nowIso());
+  const live = await liveRecord(record);
+  const watch = resurrectionWatch(sealed, live, nowIso());
+  const checked = await runCheck(live, context);
+  return { exitId: record.id, previouslySealed: !!sealed, status: watch.status,
+    verdict: checked.verdict, failedRules: checked.failedRules,
+    receiptHash: checked.receiptHash, riskRanked: watch.riskRanked,
+    note: watch.note || null, sources: checked.sources };
+}
+resolver.define('resurrectionWatch', async ({ payload, context }) => {
+  if (payload?.demo || payload?.scenario) {
+    const chain = await loadChain('EXIT-DEMO-JUDGE');
+    const sealed = [...chain].reverse().find(r => r.verdict === 'SEALED');
+    return { demo: true, ...resurrectionWatch(sealed, demoRecord(payload.scenario || 'resurrected'), nowIso()) };
+  }
+  const principal = principalOf(context);
+  if (payload?.exitId) {
+    const { record, error } = await resolveRecord(payload);
+    if (error) return { error };
+    const auth = authorizeRecord(record, principal, 'monitor');
+    if (!auth.ok) return { error: auth.error, forbidden: true };
+    return monitorRecord(record, context);
+  }
+  // Monitor every registered real record the caller is authorized for.
+  const index = (await kvs.get('exit-index')) || [];
+  const results = [];
+  for (const exitId of index) {
+    const record = await kvs.get(`exit:${exitId}`);
+    if (!record || !authorizeRecord(record, principal, 'monitor').ok) continue;
+    results.push(await monitorRecord(record, context));
+  }
+  return { monitored: results.length, registered: index.length, results,
+    resurrected: results.filter(r => r.status === 'RESURRECTED').map(r => r.exitId) };
 });
-resolver.define('proofStatus', async () => {
-  const chain = await loadChain('EXIT-DEMO-JUDGE');
+resolver.define('proofStatus', async ({ payload, context }) => {
+  const exitId = payload?.exitId || 'EXIT-DEMO-JUDGE';
+  if (exitId !== 'EXIT-DEMO-JUDGE') {
+    const { record, error } = await resolveRecord({ exitId });
+    if (error) return { error };
+    const auth = authorizeRecord(record, principalOf(context), 'inspect');
+    if (!auth.ok) return { error: auth.error, forbidden: true };
+  }
+  const chain = await loadChain(exitId);
   const sealed = [...chain].reverse().find(r => r.verdict === 'SEALED');
   const s = proofStatus(sealed, nowIso());
-  return s.status === 'PROOF_EXPIRED' ? { ...s, verdict: 'UNVERIFIED' } : s;
+  return { exitId, ...(s.status === 'PROOF_EXPIRED' ? { ...s, verdict: 'UNVERIFIED' } : s) };
 });
-resolver.define('verifyChain', async ({ payload }) =>
-  verifyChain(await loadChain(payload?.exitId || 'EXIT-DEMO-JUDGE')));
+resolver.define('verifyChain', async ({ payload, context }) => {
+  const exitId = payload?.exitId || 'EXIT-DEMO-JUDGE';
+  if (exitId !== 'EXIT-DEMO-JUDGE') {
+    const { record, error } = await resolveRecord({ exitId });
+    if (error) return { error };
+    const auth = authorizeRecord(record, principalOf(context), 'inspect');
+    if (!auth.ok) return { error: auth.error, forbidden: true };
+  }
+  return verifyChain(await loadChain(exitId));
+});
 resolver.define('replayReceipt', async ({ payload }) => {
   const bundle = await kvs.get(`replay:${payload?.hash}`);
   const receipt = await kvs.get(`receipt:${payload?.hash}`);
