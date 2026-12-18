@@ -11,22 +11,20 @@ import { baseRecord, demoRecord } from './core/seed.js';
 import { inspectAccess } from './access-connector.js';
 import { fetchExitContext, formatGraphContext, GRAPH_QUERY } from './teamwork-graph.js';
 import { buildRoute } from './forge-route.js';
+import { appendReceiptSerialized } from './receipt-store.js';
 
 const nowIso = () => new Date().toISOString();
 export const REVOCATION_DISCLAIMER = 'request_revocation only posts a Jira comment REQUESTING revocation (status: requested). It does NOT revoke any access automatically and is NOT proof access was revoked; only a later re-check verdict proves revocation.';
 const explain = r => r.rules.map(x => `${x.pass ? '✓' : '✗'} ${x.key}: ${x.detail}`).join('\n');
 
+// Serialized + cross-instance locked append; head re-read and verified
+// inside the critical section, stale-head receipts rebuilt, never forked.
 async function appendReceipt(exitId, receipt, bundle) {
-  const headKey = `head:${exitId}`;
-  const prev = await kvs.get(headKey);
-  const chained = chainReceipt(receipt, prev || null);
-  await kvs.set(`receipt:${chained.hash}`, chained);
-  await kvs.set(`replay:${chained.hash}`, bundle);
-  await kvs.set(headKey, chained.hash);
-  return chained;
+  return appendReceiptSerialized(kvs, exitId,
+    prevHash => ({ receipt: chainReceipt(receipt, prevHash), bundle }));
 }
 async function loadChain(exitId, max = 50) {
-  const out = []; let h = await kvs.get(`head:${exitId}`);
+  const out = []; let h = await kvs.get(`head:${exitId}`); if (h && typeof h !== 'string') h = h.hash;
   while (h && out.length < max) { const r = await kvs.get(`receipt:${h}`); if (!r) break; out.unshift(r); h = r.prevHash; }
   return out;
 }
