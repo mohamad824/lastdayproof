@@ -40,6 +40,9 @@ export function normalizeScope(record) {
   if (!Array.isArray(inc) || !inc.length)
     return { included: [...ALL_SURFACES], excluded: [] };
   const included = ALL_SURFACES.filter(f => inc.includes(f));
+  // A scope naming no real surface must never seal vacuously: fail closed
+  // by putting every surface back in scope.
+  if (!included.length) return { included: [...ALL_SURFACES], excluded: [] };
   const reasons = {};
   for (const e of record.scope.excluded || [])
     if (e && typeof e === 'object') reasons[e.surface] = e.reason;
@@ -76,6 +79,7 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
       record.attestation.by !== record.revokedBy && record.revokedBy !== record?.employee?.accountId,
     `revokedBy=${record?.revokedBy} attestedBy=${record?.attestation?.by}`);
   add('evidence_fresh', Number.isFinite(Date.parse(record?.evidenceAt)) &&
+      Date.parse(record.evidenceAt) <= t &&
       t - Date.parse(record.evidenceAt) <= 7 * 864e5,
     `evidence at ${record?.evidenceAt}`);
   const failed = rules.filter(r => !r.pass);
@@ -120,9 +124,19 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
     replayBundle: { record, checkTime, unavailableSources } };
 }
 
+// Receipt hash integrity: chained receipts hash with prevHash included and
+// hash undefined; a fresh evaluateExit receipt hashes without a hash field.
+// Accept exactly those two constructions, nothing else.
+export function receiptHashValid(receipt) {
+  if (!receipt?.hash) return false;
+  const { hash, ...rest } = receipt;
+  return hash === sha256(canonical({ ...receipt, hash: undefined })) ||
+    hash === sha256(canonical(rest));
+}
 export function replayDecision(bundle, receipt) {
   const again = evaluateExit(bundle.record, bundle.checkTime, bundle.unavailableSources);
-  return { match: again.verdict === receipt.verdict &&
+  return { match: receiptHashValid(receipt) &&
+      again.verdict === receipt.verdict &&
       again.receipt.contextHash === receipt.contextHash &&
       receipt.policyVersion === POLICY_VERSION,
     verdict: again.verdict, contextHash: again.receipt.contextHash };
@@ -136,8 +150,7 @@ export function chainReceipt(receipt, prevHash) {
 export function verifyChain(receipts) {
   let prev = null; const results = [];
   for (const r of receipts) {
-    const expect = sha256(canonical({ ...r, hash: undefined }));
-    const ok = expect === r.hash && (r.prevHash || null) === prev;
+    const ok = receiptHashValid(r) && (r.prevHash || null) === prev;
     results.push({ hash: r.hash, verdict: r.verdict, ok });
     prev = r.hash;
   }
@@ -152,7 +165,7 @@ export function riskRankedOpen(record) {
   const { included } = normalizeScope(record);
   return Object.entries(record?.surfaces || {})
     .filter(([surface]) => included.includes(surface))
-    .filter(([, s]) => s.access !== 'revoked')
+    .filter(([, s]) => s.status === 'open' || (!s.status && s.access && s.access !== 'revoked'))
     .map(([surface, s]) => ({ surface, risk: RISK_WEIGHTS[surface] || 0, detail: s.detail }))
     .sort((a, b) => b.risk - a.risk);
 }

@@ -31,3 +31,12 @@ test('shadow identity demo -> OPEN',()=>{const r=evaluateExit(demoRecord('shadow
 test('session alive demo -> OPEN',()=>{const r=evaluateExit(demoRecord('session-alive'),T);assert.equal(r.verdict,'OPEN');assert.ok(r.failedRules.includes('sessions_devices_revoked'));});
 test('credential exposed demo -> OPEN',()=>{const r=evaluateExit(demoRecord('credential-exposed'),T);assert.equal(r.verdict,'OPEN');assert.ok(r.failedRules.includes('credential_exposure_cleared'));});
 test('delegated access demo -> OPEN',()=>{const r=evaluateExit(demoRecord('delegated-access'),T);assert.equal(r.verdict,'OPEN');assert.ok(r.failedRules.includes('delegated_access_removed'));});
+test('future evidence never seals',()=>{const rec=demoRecord('all-revoked');rec.evidenceAt='2027-06-01T00:00:00.000Z';
+  const r=evaluateExit(rec,T);assert.notEqual(r.verdict,'SEALED');assert.ok(r.failedRules.includes('evidence_fresh'));});
+test('scope naming no real surface fails closed, never vacuous SEALED',()=>{const rec=demoRecord('all-revoked');
+  rec.scope={included:['bogus']};const r=evaluateExit(rec,T);assert.equal(r.rules.length,20);assert.equal(r.receipt.scope.included.length,14);});
+test('replay rejects tampered receipt hash',()=>{const a=evaluateExit(demoRecord('all-revoked'),T);
+  assert.equal(replayDecision(a.replayBundle,{...a.receipt,hash:'f'.repeat(64)}).match,false);});
+test('risk ranking excludes unavailable surfaces',()=>{const rec=baseRecord();
+  rec.surfaces.jira={status:'unavailable',access:'unknown',detail:'unreadable'};
+  assert.ok(!riskRankedOpen(rec).some(x=>x.surface==='jira'));});
