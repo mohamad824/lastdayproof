@@ -27,7 +27,7 @@ provisioning automation. LastDayProof does not provision — it proves:
 SEALED/OPEN/UNVERIFIED fail-closed verdicts, hash-chained receipts with
 replay, and Rovo/MCP tools that answer "is this exit actually sealed?"
 
-## Official specification (Zul, 18 Dec 2026)
+## Official specification (project owner, 18 Dec 2026)
 LastDayProof is **Verifiable Offboarding Infrastructure**. Verdicts:
 SEALED / OPEN / UNVERIFIED / RESURRECTED. Eleven features: access inventory,
 revocation REQUESTS via Jira comment (see below), independent verification, receipt
@@ -41,7 +41,7 @@ previous-hash chain — the chain proves integrity, not source truth. SEALED
 covers only the verified inventory scope named in the receipt. Judge Demo
 Mode: six labelled DEMO-SCENARIO conditions (token open, all revoked,
 team member, unreadable source, resurrected, proof expired) plus orphan
-automation. No publish/submit before Zul approves.
+automation. No publish/submit before the project owner approves.
 
 ## Real access connector (v3.3.0)
 
@@ -79,7 +79,7 @@ EXIT-LIVE-CHECK for the real site account with the full critical baseline in sco
 inspects it through official Atlassian APIs, reporting per-source status.
 ## Live tenant proof (18 Dec 2026)
 
-Run live connector check on a real Atlassian tenant returned **OPEN 6/14** for a still-active account: all eight in-scope surfaces read from official APIs (Jira active, Confluence resolvable, 9 groups, 3 assigned issues KAN-3/KAN-2/KAN-1, 14 watchers, 11 pages, team Finance Operations, goal Safe autonomous payments Q1). apiTokens and automation excluded with explicit reason. OPEN is correct here: access is still alive, so LastDayProof never claims SEALED. Receipt b0eb2091f6af4755b229e29706484f095b22761f0304ace216f46546160ad0ef.
+Run live connector check on a real Atlassian tenant returned **OPEN** for a still-active account: in-scope surfaces read from official APIs (Jira active, Confluence resolvable, groups, assigned issues, watchers, shared pages, team, goal). OPEN is correct here: access is still alive, so LastDayProof never claims SEALED.
 
 ## Hardening (19 Dec 2026)
 - **Revocation honesty:** request_revocation only posts a Jira comment

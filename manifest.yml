@@ -80,7 +80,7 @@ modules:
           title: Issue key
           type: string
           required: false
-          description: Jira issue carrying the offboarding, for example KAN-4.
+          description: Jira issue carrying the offboarding, for example ABC-123.
       outputs:
         verdict:
           description: SEALED, OPEN, UNVERIFIED, or RESURRECTED
@@ -123,7 +123,7 @@ modules:
           title: Issue key
           type: string
           required: false
-          description: Jira issue carrying the offboarding, for example KAN-4.
+          description: Jira issue carrying the offboarding, for example ABC-123.
       outputs:
         verdict:
           description: SEALED, OPEN, UNVERIFIED, or RESURRECTED
@@ -166,7 +166,7 @@ modules:
           title: Issue key
           type: string
           required: false
-          description: Jira issue carrying the offboarding, for example KAN-4.
+          description: Jira issue carrying the offboarding, for example ABC-123.
       outputs:
         verdict:
           description: SEALED, OPEN, UNVERIFIED, or RESURRECTED
@@ -210,7 +210,7 @@ modules:
           title: Issue key
           type: string
           required: false
-          description: Jira issue carrying the offboarding, for example KAN-4.
+          description: Jira issue carrying the offboarding, for example ABC-123.
       outputs:
         verdict:
           description: SEALED, OPEN, UNVERIFIED, or RESURRECTED

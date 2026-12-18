@@ -4,7 +4,7 @@
 // Response must be .json()-parsed by caller.
 // Operation name must follow Teamwork Graph shape [company]_[operation]
 // (company >= 3 chars, operation >= 4 chars), same shape as FreshMandate's
-// proven-live `freshmandate_approverContext`.
+// the proven-live operation-name shape.
 export const GRAPH_QUERY = `query lastdayproof_exitContext($userId: ID!) {
   echo(myString: "lastdayproof")
   atlassianUserInTeams(userId: $userId, first: 25) {

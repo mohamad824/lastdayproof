@@ -49,17 +49,8 @@ const App = () => {
       {!isPanel && (
         <Stack space="space.100">
           <Heading size="medium">Live connector check (real Atlassian account)</Heading>
-          <Text>Registers EXIT-LIVE-CHECK for the real site account and inspects it via official Atlassian APIs. Shadow Identity Correlation Engine searches real Jira users and reports candidates with relationship evidence and high/medium/low confidence — similarity alone never proves same person. Session/device, credential, delegated, API-token, and automation surfaces need signed evidence from a registered connector: original payload, digest matching the payload, Ed25519/HMAC signature verified, and a signed inventory-completeness attestation — a digest alone, an empty inventory alone, or a disabled account alone proves nothing and yields UNVERIFIED. Critical baseline (jira, confluence, groups, apiTokens, automation, shadowIdentities, sessionsDevices, credentialExposure, delegatedAccess) is always in scope; excluding a critical surface caps the verdict at UNVERIFIED/OPEN, never SEALED. Demo scenarios for those are labelled demo-scenario.</Text>
-          <Button isDisabled={busy} onClick={async () => { setBusy(true);
-            try {
-              await invoke('registerExit', { exitId: 'EXIT-LIVE-CHECK',
-                employee: { name: 'M Zul', accountId: '712020:bf4d3ee5-d6e7-4de7-9112-e320cfcf98a0', email: 'mzul7734@gmail.com' },
-                employmentStatus: 'ended', lastDay: '2026-12-15T17:00:00.000Z',
-                attestation: { by: 'user:hr-ops' }, revokedBy: 'user:it-admin',
-                scope: { included: ['jira','confluence','groups','apiTokens','assignedIssues','watchers','sharedPages','teams','goals','automation','shadowIdentities','sessionsDevices','credentialExposure','delegatedAccess'],
-                  excluded: [] } });
-              setResult(await invoke('runCheck', { exitId: 'EXIT-LIVE-CHECK' }));
-            } finally { setBusy(false); } }}>
+          <Text>Registers EXIT-LIVE-CHECK for the currently signed-in account (identity resolved server-side from the trusted Forge principal and Jira /myself; no identity is hardcoded) and inspects it via official Atlassian APIs. Shadow Identity Correlation Engine searches real Jira users and reports candidates with relationship evidence and high/medium/low confidence — similarity alone never proves same person. Session/device, credential, delegated, API-token, and automation surfaces need signed evidence from a registered connector: original payload, digest matching the payload, Ed25519/HMAC signature verified, and a signed inventory-completeness attestation — a digest alone, an empty inventory alone, or a disabled account alone proves nothing and yields UNVERIFIED. Critical baseline (jira, confluence, groups, apiTokens, automation, shadowIdentities, sessionsDevices, credentialExposure, delegatedAccess) is always in scope; excluding a critical surface caps the verdict at UNVERIFIED/OPEN, never SEALED. Demo scenarios for those are labelled demo-scenario.</Text>
+          <Button isDisabled={busy} onClick={() => run('runLiveCheck')}>
             Run live connector check
           </Button>
           <Text>Signed-connector demo (labelled, not a real IdP): generates an ephemeral Ed25519 connector keypair server-side, registers the public key, signs demo session/credential/delegated/token/automation inventories, and verifies them through the production signature + completeness gate on the live check. Proves the signed-evidence path end-to-end; real proof needs your IdP/admin connector (docs/CONNECTORS.md).</Text>

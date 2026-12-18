@@ -180,16 +180,17 @@ resolver.define('runSignedConnectorDemo', async ({ context }) => {
   if (!principal) return { error: 'Signed-in principal required for the signed-connector demo.' };
   const now = nowIso();
   const { publicKey, privateKey } = generateConnectorKeyPair();
-  const subject = '712020:bf4d3ee5-d6e7-4de7-9112-e320cfcf98a0';
+  const employee = await currentEmployee(context);
+  const subject = principal;
   const sign = (surface, items) => buildSignedEvidence({ connectorId: 'demo-reference-connector',
     source: DEMO_CONNECTOR_SOURCE, surface, checkedAt: now, subjectAccountId: subject,
     items, privateKey, completeness: completenessFor(items,
       'labelled demo inventory (not a real IdP export)', surface, now, 'demo-reference-connector') });
   const record = { id: 'EXIT-SIGNED-DEMO', ownerAccountId: principal, authorizedAccountIds: [],
-    employee: { name: 'M Zul', accountId: subject, email: 'mzul7734@gmail.com' },
-    employmentStatus: 'ended', lastDay: '2026-12-15T17:00:00.000Z',
+    employee,
+    employmentStatus: 'ended', lastDay: new Date(Date.now() - 864e5).toISOString(),
     attestation: { by: 'user:hr-ops' }, revokedBy: 'user:it-admin', issueKey: null, lineage: [],
-    scope: { included: ['jira','confluence','groups','apiTokens','assignedIssues','watchers','sharedPages','teams','goals','automation','shadowIdentities','sessionsDevices','credentialExposure','delegatedAccess'], excluded: [] },
+    scope: { included: LIVE_SCOPE, excluded: [] },
     trustedConnectors: [{ connectorId: 'demo-reference-connector', source: DEMO_CONNECTOR_SOURCE,
       surfaces: ['sessionsDevices','credentialExposure','delegatedAccess','apiTokens','automation'],
       alg: 'ed25519', keyId: null, publicKey }],
@@ -211,6 +212,40 @@ resolver.define('runSignedConnectorDemo', async ({ context }) => {
   if (!index.includes('EXIT-SIGNED-DEMO')) await kvs.set('exit-index', [...index, 'EXIT-SIGNED-DEMO']);
   const r = await runCheck(await liveRecord(record), context);
   return { ...r, demoConnector: DEMO_CONNECTOR_SOURCE };
+});
+
+// Identity for live/demo checks is resolved server-side from the trusted
+// Forge principal + Jira /myself. No personal identity is hardcoded in
+// source: the check inspects whoever is signed in.
+async function currentEmployee(context) {
+  const principal = principalOf(context);
+  if (!principal) return null;
+  let me = null;
+  try {
+    const res = await api.asUser().requestJira(route`/rest/api/3/myself`);
+    if (res.status < 400) me = await res.json().catch(() => null);
+  } catch { me = null; }
+  return { name: me?.displayName || 'Current user', accountId: principal,
+    email: me?.emailAddress || '' };
+}
+const LIVE_SCOPE = ['jira','confluence','groups','apiTokens','assignedIssues','watchers','sharedPages','teams','goals','automation','shadowIdentities','sessionsDevices','credentialExposure','delegatedAccess'];
+resolver.define('runLiveCheck', async ({ context }) => {
+  const employee = await currentEmployee(context);
+  if (!employee) return { error: 'Signed-in principal required for the live connector check.' };
+  const existing = await kvs.get('exit:EXIT-LIVE-CHECK');
+  const reg = authorizeRegistration(existing, employee.accountId, 'EXIT-LIVE-CHECK');
+  if (!reg.ok) return { error: reg.error, forbidden: true };
+  const record = { id: 'EXIT-LIVE-CHECK', employee, ownerAccountId: reg.ownerAccountId,
+    authorizedAccountIds: existing?.authorizedAccountIds || [],
+    employmentStatus: 'ended', lastDay: new Date(Date.now() - 864e5).toISOString(),
+    attestation: { by: 'user:hr-ops' }, revokedBy: 'user:it-admin', issueKey: null,
+    lineage: [], scope: { included: LIVE_SCOPE, excluded: [] },
+    externalEvidence: sanitizeEvidence(existing?.externalEvidence),
+    trustedConnectors: sanitizeTrustedConnectors(existing?.trustedConnectors) };
+  await kvs.set('exit:EXIT-LIVE-CHECK', record);
+  const index = (await kvs.get('exit-index')) || [];
+  if (!index.includes('EXIT-LIVE-CHECK')) await kvs.set('exit-index', [...index, 'EXIT-LIVE-CHECK']);
+  return runCheck(await liveRecord(record), context);
 });
 resolver.define('runDemoScenario', async ({ payload, context }) =>
   runCheck(demoRecord(payload?.scenario), context));

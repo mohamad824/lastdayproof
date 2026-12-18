@@ -12,12 +12,12 @@ export function baseRecord() {
     employee: { name: 'Rina Prameswari', accountId: 'user:rina-p', email: 'rina.prameswari@example.com', department: 'Finance Operations' },
     employmentStatus: 'ended', lastDay: '2026-12-15T17:00:00.000Z',
     evidenceAt: '2026-12-18T09:00:00.000Z',
-    attestation: { by: 'user:m-zul', at: '2026-12-16T10:00:00.000Z' }, revokedBy: 'user:it-admin',
-    issueKey: 'KAN-4',
+    attestation: { by: 'user:manager', at: '2026-12-16T10:00:00.000Z' }, revokedBy: 'user:it-admin',
+    issueKey: 'DEMO-1',
     lineage: [
       { at: '2026-12-01T09:00:00.000Z', event: 'offboarding_opened', ref: 'EXIT-2026-118', by: 'user:hr-ops' },
       { at: '2026-12-15T17:00:00.000Z', event: 'last_day', ref: 'user:rina-p', by: 'user:hr-ops' },
-      { at: '2026-12-16T10:00:00.000Z', event: 'manager_attested', ref: 'EXIT-2026-118', by: 'user:m-zul' },
+      { at: '2026-12-16T10:00:00.000Z', event: 'manager_attested', ref: 'EXIT-2026-118', by: 'user:manager' },
     ],
     surfaces: {
       jira: revoked('product access removed'), confluence: revoked('product access removed'),
