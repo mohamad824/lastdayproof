@@ -15,6 +15,7 @@ const T = '2026-12-18T12:00:00.000Z';
 // Fixtures shaped like real Atlassian REST responses.
 const jiraOk = async path => {
   if (path.includes('/user?')) return { status: 200, body: { accountId: '712020:abc', active: false, applicationRoles: { items: [] } } };
+  if (path.includes('/user/search')) return { status: 200, body: [{ accountId: '712020:abc', displayName: 'Leaver', active: false }] };
   if (path.includes('/user/groups')) return { status: 200, body: [] };
   if (path.includes('/search')) return { status: 200, body: { issues: [], total: 0, startAt: 0, maxResults: 50 } };
   return { status: 404, body: {} };
@@ -86,23 +87,26 @@ test('RESURRECTED and proof-expired UNVERIFIED verdicts in engine', () => {
 });
 test('receipt carries per-source status evidence checkedAt', () => {
   const r = evaluateExit(demoRecord('all-revoked'), T);
-  assert.equal(r.receipt.sources.length, 10);
+  assert.equal(r.receipt.sources.length, 14);
   assert.ok(r.receipt.sources.every(s => s.status && s.checkedAt));
 });
 
-const LIVE_SCOPE = { included: ['jira','confluence','groups','assignedIssues','watchers','sharedPages','teams','goals'],
+const LIVE_SCOPE = { included: ['jira','confluence','groups','assignedIssues','watchers','sharedPages','teams','goals','shadowIdentities'],
   excluded: [{ surface: 'apiTokens', reason: 'no official Forge API for another user tokens; excluded, not checked' },
-             { surface: 'automation', reason: 'no official Forge API for automation ownership; excluded, not checked' }] };
+             { surface: 'automation', reason: 'no official Forge API for automation ownership; excluded, not checked' },
+             { surface: 'sessionsDevices', reason: 'no official Forge API for sessions/devices; excluded, not checked' },
+             { surface: 'credentialExposure', reason: 'no authorized secret-manager connector; excluded, not checked' },
+             { surface: 'delegatedAccess', reason: 'no official Forge API for delegation; excluded, not checked' }] };
 test('scoped SEALED: excluded token/automation listed, never claimed checked', async () => {
   const { surfaces, unavailable } = await inspectAccess({ requestJira: jiraOk,
-    requestConfluence: confOk, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T, scope: LIVE_SCOPE });
+    requestConfluence: confOk, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T, scope: LIVE_SCOPE, employee: { name: 'Leaver' } });
   assert.equal(surfaces.apiTokens.status, 'excluded');
   assert.equal(surfaces.apiTokens.checkedAt, null);
   assert.deepEqual(unavailable, []);
   const rec = { ...baseRecord(), surfaces, unavailable, evidenceAt: T, scope: LIVE_SCOPE };
   const r = evaluateExit(rec, T, unavailable);
   assert.equal(r.verdict, 'SEALED');
-  assert.deepEqual(r.receipt.scope.excluded.map(e => e.surface), ['apiTokens','automation']);
+  assert.deepEqual(r.receipt.scope.excluded.map(e => e.surface), ['apiTokens','automation','sessionsDevices','credentialExposure','delegatedAccess']);
   assert.ok(r.receipt.sources.find(s => s.surface === 'apiTokens').status === 'excluded');
   assert.ok(!r.failedRules.includes('api_tokens_revoked'));
 });
@@ -161,4 +165,29 @@ test('sharedPages via /search shape with content titles', async () => {
     requestConfluence: confPages, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T });
   assert.equal(surfaces.sharedPages.status, 'open');
   assert.match(surfaces.sharedPages.detail, /SOP page/);
+});
+test('shadow identity: active duplicate via user search -> open', async () => {
+  const jira = async path => path.includes('/user/search')
+    ? { status: 200, body: [
+        { accountId: '712020:abc', displayName: 'Rina Prameswari', emailAddress: 'rina.prameswari@example.com', active: false },
+        { accountId: '712020:xyz', displayName: 'Rina Prameswari', emailAddress: 'rina.p2@example.com', active: true } ] }
+    : jiraOk(path);
+  const { surfaces } = await inspectAccess({ requestJira: jira, requestConfluence: confOk,
+    requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T,
+    employee: { name: 'Rina Prameswari', email: 'rina.prameswari@example.com' } });
+  assert.equal(surfaces.shadowIdentities.status, 'open');
+  assert.match(surfaces.shadowIdentities.detail, /rina\.p2@example\.com/);
+});
+test('shadow identity: no duplicate -> verified; sessions/credential/delegated unavailable honest', async () => {
+  const jira = async path => path.includes('/user/search')
+    ? { status: 200, body: [{ accountId: '712020:abc', displayName: 'Rina Prameswari', active: false }] }
+    : jiraOk(path);
+  const { surfaces, unavailable } = await inspectAccess({ requestJira: jira, requestConfluence: confOk,
+    requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T,
+    employee: { name: 'Rina Prameswari', email: 'rina.prameswari@example.com' } });
+  assert.equal(surfaces.shadowIdentities.status, 'verified');
+  for (const k of ['sessionsDevices','credentialExposure','delegatedAccess']) {
+    assert.equal(surfaces[k].status, 'unavailable', k);
+    assert.ok(unavailable.includes(k), k);
+  }
 });

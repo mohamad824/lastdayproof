@@ -61,7 +61,7 @@ async function liveRecord(record) {
     { userId: `ari:cloud:identity::user/${accountId}` });
   const { surfaces, unavailable } = await inspectAccess({
     requestJira, requestConfluence, requestGraph,
-    accountId: record.employee?.accountId, checkedAt, scope: record.scope });
+    accountId: record.employee?.accountId, checkedAt, scope: record.scope, employee: record.employee });
   const chain = await loadChain(record.id);
   const previouslySealed = chain.some(r => r.verdict === 'SEALED');
   return { ...record, surfaces, unavailable, evidenceAt: checkedAt, previouslySealed,

@@ -44,14 +44,14 @@ export async function jiraSearchAll(requestJira, jql, checkedAt) {
   throw Object.assign(new Error('incomplete pagination: page cap reached'),
     { incomplete: true, pages });
 }
-export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope }) {
+export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope, employee }) {
   const surfaces = {}; const unavailable = [];
   const put = (key, value) => { surfaces[key] = value;
     if (value.status === 'unavailable') unavailable.push(key); };
   const guard = async (key, fn) => { try { put(key, await fn()); }
     catch (e) { put(key, src('unavailable', `${key} unreadable: ${e.message}`, checkedAt, { error: e.message, httpStatus: e.status || null })); } };
   if (!accountId || String(accountId).startsWith('user:')) {
-    for (const k of ['jira','confluence','groups','apiTokens','assignedIssues','watchers','sharedPages','teams','goals','automation'])
+    for (const k of ['jira','confluence','groups','apiTokens','assignedIssues','watchers','sharedPages','teams','goals','automation','shadowIdentities','sessionsDevices','credentialExposure','delegatedAccess'])
       put(k, src('unavailable', 'no real Atlassian accountId bound to exit record', checkedAt));
     return { surfaces, unavailable };
   }
@@ -123,6 +123,44 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
       ? src('open', `still linked to goal(s)/project(s): ${graph.goals.join(', ')}`, checkedAt, { goals: graph.goals })
       : src('verified', 'Teamwork Graph readable, 0 goals/projects', checkedAt, { goals: [] }));
   }
+  // Shadow Identity Detector: real Jira user search for duplicate/alias
+  // accounts. Conservative match: different accountId, still active, and
+  // (same normalized display name OR email local-part sharing name tokens).
+  await guard('shadowIdentities', async () => {
+    const name = employee?.name || user?.displayName || '';
+    const email = employee?.email || user?.emailAddress || '';
+    if (!name && !email) throw new Error('no name/email on exit record to search shadow identities');
+    const queries = [...new Set([email, name].filter(Boolean))];
+    const found = new Map();
+    for (const q of queries) {
+      const body = await call(requestJira,
+        `/rest/api/3/user/search?query=${encodeURIComponent(q)}&maxResults=50`);
+      if (!Array.isArray(body)) throw new Error('incomplete user search response');
+      for (const u of body) if (u?.accountId) found.set(u.accountId, u);
+    }
+    const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const tokens = String(name).toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 2);
+    const shadows = [...found.values()].filter(u => u.accountId !== accountId && u.active !== false)
+      .filter(u => (name && norm(u.displayName) === norm(name)) ||
+        (email && norm(u.emailAddress) === norm(email)) ||
+        (tokens.length && tokens.every(t => norm(u.emailAddress).includes(t))));
+    return shadows.length
+      ? src('open', `${shadows.length} possible shadow identit${shadows.length > 1 ? 'ies' : 'y'} still active: ` +
+          shadows.map(u => `${u.displayName || u.accountId}${u.emailAddress ? ' <' + u.emailAddress + '>' : ''}`).join(', '),
+          checkedAt, { shadows: shadows.map(u => ({ accountId: u.accountId, displayName: u.displayName || null, emailAddress: u.emailAddress || null })) })
+      : src('verified', `user search by ${queries.join(' / ')} found no other active duplicate/alias account`,
+          checkedAt, { searched: queries, candidates: found.size });
+  });
+  // No official Forge/Atlassian API exposes another user's sessions, refresh
+  // tokens, trusted devices, secret-manager exposure, or delegation state.
+  // These surfaces are unavailable (fail-closed) unless excluded by scope;
+  // demo scenarios showing them are labelled demo-scenario, never live proof.
+  put('sessionsDevices', src('unavailable',
+    'no official Forge API proves another user\'s sessions/refresh tokens/trusted devices revoked; requires IdP admin evidence', checkedAt));
+  put('credentialExposure', src('unavailable',
+    'no authorized secret-manager/IdP connector configured; credential values are never stored or inspected', checkedAt));
+  put('delegatedAccess', src('unavailable',
+    'no official Forge API lists delegation/impersonation/shared-mailbox/proxy access for another user', checkedAt));
   // No official Forge API lists another user's API tokens or automation rules.
   put('apiTokens', src('unavailable',
     'no official Atlassian API exposes another user\'s API tokens to Forge; requires admin attestation evidence', checkedAt));
