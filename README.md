@@ -69,3 +69,6 @@ An unregistered exit record yields UNVERIFIED identically in response,
 receipt, and hash. The global page's "Live connector check" registers
 EXIT-LIVE-CHECK for the real site account with the scoped definition above and
 inspects it through official Atlassian APIs, reporting per-source status.
+## Live tenant proof (18 Dec 2026)
+
+Run live connector check on a real Atlassian tenant returned **OPEN 6/14** for a still-active account: all eight in-scope surfaces read from official APIs (Jira active, Confluence resolvable, 9 groups, 3 assigned issues KAN-3/KAN-2/KAN-1, 14 watchers, 11 pages, team Finance Operations, goal Safe autonomous payments Q1). apiTokens and automation excluded with explicit reason. OPEN is correct here: access is still alive, so LastDayProof never claims SEALED. Receipt b0eb2091f6af4755b229e29706484f095b22761f0304ace216f46546160ad0ef.
