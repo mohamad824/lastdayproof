@@ -62,6 +62,10 @@ const App = () => {
             } finally { setBusy(false); } }}>
             Run live connector check
           </Button>
+          <Text>Signed-connector demo (labelled, not a real IdP): generates an ephemeral Ed25519 connector keypair server-side, registers the public key, signs demo session/credential/delegated/token/automation inventories, and verifies them through the production signature + completeness gate on the live check. Proves the signed-evidence path end-to-end; real proof needs your IdP/admin connector (docs/CONNECTORS.md).</Text>
+          <Button isDisabled={busy} onClick={() => run('runSignedConnectorDemo')}>
+            Run signed-connector demo (labelled)
+          </Button>
         </Stack>
       )}
       {!isPanel && (

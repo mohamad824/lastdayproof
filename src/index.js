@@ -13,7 +13,8 @@ import { fetchExitContext, formatGraphContext, GRAPH_QUERY } from './teamwork-gr
 import { buildRoute } from './forge-route.js';
 import { appendReceiptSerialized } from './receipt-store.js';
 import { principalOf, authorizeRecord, authorizeRegistration } from './core/auth.js';
-import { stripSecrets } from './core/detectors.js';
+import { stripSecrets, SESSION_TYPES } from './core/detectors.js';
+import { generateConnectorKeyPair, buildSignedEvidence, completenessFor } from './core/signed-evidence.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -168,6 +169,49 @@ resolver.define('registerExit', async ({ payload, context }) => {
   return { ok: true, exitId: payload.exitId, ownerAccountId: reg.ownerAccountId };
 });
 resolver.define('runCheck', async ({ payload, context }) => checkByPayload(payload || { exitId: baseRecord().id }, context));
+
+// Labelled demo connector: ephemeral Ed25519 keypair generated server-side,
+// public key registered on EXIT-SIGNED-DEMO, demo inventories signed and
+// verified through the exact production gate. Source is labelled demo in UI
+// and receipt; this is NOT real IdP evidence. Private key never stored.
+export const DEMO_CONNECTOR_SOURCE = 'demo-reference-connector (labelled demo, not a real IdP)';
+resolver.define('runSignedConnectorDemo', async ({ context }) => {
+  const principal = principalOf(context);
+  if (!principal) return { error: 'Signed-in principal required for the signed-connector demo.' };
+  const now = nowIso();
+  const { publicKey, privateKey } = generateConnectorKeyPair();
+  const subject = '712020:bf4d3ee5-d6e7-4de7-9112-e320cfcf98a0';
+  const sign = (surface, items) => buildSignedEvidence({ connectorId: 'demo-reference-connector',
+    source: DEMO_CONNECTOR_SOURCE, surface, checkedAt: now, subjectAccountId: subject,
+    items, privateKey, completeness: completenessFor(items,
+      'labelled demo inventory (not a real IdP export)', surface, now, 'demo-reference-connector') });
+  const record = { id: 'EXIT-SIGNED-DEMO', ownerAccountId: principal, authorizedAccountIds: [],
+    employee: { name: 'M Zul', accountId: subject, email: 'mzul7734@gmail.com' },
+    employmentStatus: 'ended', lastDay: '2026-12-15T17:00:00.000Z',
+    attestation: { by: 'user:hr-ops' }, revokedBy: 'user:it-admin', issueKey: null, lineage: [],
+    scope: { included: ['jira','confluence','groups','apiTokens','assignedIssues','watchers','sharedPages','teams','goals','automation','shadowIdentities','sessionsDevices','credentialExposure','delegatedAccess'], excluded: [] },
+    trustedConnectors: [{ connectorId: 'demo-reference-connector', source: DEMO_CONNECTOR_SOURCE,
+      surfaces: ['sessionsDevices','credentialExposure','delegatedAccess','apiTokens','automation'],
+      alg: 'ed25519', keyId: null, publicKey }],
+    externalEvidence: sanitizeEvidence({
+      sessionsDevices: sign('sessionsDevices', SESSION_TYPES.map(type =>
+        ({ type, id: `demo-${type}`, status: 'REVOKED', revokedAt: now }))),
+      credentialExposure: sign('credentialExposure', [{ id: 'demo-cred-1', name: 'demo-service-key',
+        type: 'api_key', owner: subject, status: 'rotated', permission: 'read',
+        location: 'demo-secret-manager', attribution: 'reliable', rotationProof: `rotatedAt=${now}` }]),
+      delegatedAccess: sign('delegatedAccess', [{ type: 'shared_mailbox', grantor: subject,
+        grantee: 'user:teammate', asset: 'demo-shared-mailbox', permission: 'send-as',
+        expiresAt: null, status: 'revoked', accessPath: 'indirect',
+        revocationProof: `removedAt=${now}` }]),
+      apiTokens: sign('apiTokens', []),
+      automation: sign('automation', []),
+    }) };
+  await kvs.set('exit:EXIT-SIGNED-DEMO', record);
+  const index = (await kvs.get('exit-index')) || [];
+  if (!index.includes('EXIT-SIGNED-DEMO')) await kvs.set('exit-index', [...index, 'EXIT-SIGNED-DEMO']);
+  const r = await runCheck(await liveRecord(record), context);
+  return { ...r, demoConnector: DEMO_CONNECTOR_SOURCE };
+});
 resolver.define('runDemoScenario', async ({ payload, context }) =>
   runCheck(demoRecord(payload?.scenario), context));
 // Live Resurrection Watch: rechecks registered REAL exit records through the
