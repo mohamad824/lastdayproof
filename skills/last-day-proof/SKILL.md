@@ -16,9 +16,9 @@ goals, and automation rules.
 1. Call `check_last_day_proof` first. Never state a verdict you did not receive.
 2. **SEALED** — every surface revoked; quote the receipt hash.
 3. **OPEN** — call `explain_open_access`, name each live surface exactly,
-   offer `request_revocation`.
+   offer `request_revocation`, stating clearly it only posts a Jira comment requesting revocation (status requested), does not revoke automatically, and is not proof of revocation.
 4. **UNVERIFIED** — a source was unreadable or proof expired; fail-closed, never call it sealed.
-5. **RESURRECTED** — access returned after SEALED; old proof is void, offer `request_revocation` and re-proof.
+5. **RESURRECTED** — access returned after SEALED; old proof is void, offer `request_revocation` (comment request only, not automatic revocation, not proof) and re-proof.
 6. Lineage/proof questions: `get_exit_lineage`, quote verification exactly.
 
 Never override a verdict, invent access status, or claim regulatory compliance.

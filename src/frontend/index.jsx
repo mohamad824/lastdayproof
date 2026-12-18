@@ -64,6 +64,8 @@ const App = () => {
       )}
       {!isPanel && (
         <Stack space="space.100">
+          <Heading size="medium">Revocation requests — read this first</Heading>
+          <Text>Requesting revocation only posts a Jira comment asking IT/HR to revoke access (status: requested). LastDayProof does NOT revoke access automatically, and a requested status is NOT proof that access was revoked. Only a later re-check verdict (SEALED) proves revocation.</Text>
           <Heading size="medium">Judge Demo Mode</Heading>
           <Text>Labelled demo-scenario in UI and receipt. Click in any order.</Text>
           <Inline space="space.100">

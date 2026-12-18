@@ -29,7 +29,7 @@ replay, and Rovo/MCP tools that answer "is this exit actually sealed?"
 ## Official specification (Zul, 18 Dec 2026)
 LastDayProof is **Verifiable Offboarding Infrastructure**. Verdicts:
 SEALED / OPEN / UNVERIFIED / RESURRECTED. Eleven features: access inventory,
-revocation engine via official APIs, independent verification, receipt
+revocation REQUESTS via Jira comment (see below), independent verification, receipt
 hash-chain, Access Resurrection Watch, proof expiry (7 days, re-proof
 required), orphan automation transfer/revocation, attestation vs evidence
 (manager signature alone never seals; verdict only from system evidence),
@@ -54,7 +54,12 @@ with evidence and checkedAt in the receipt and UI. API tokens and automation
 ownership have no official Forge API for another user, so they report
 unavailable and fail closed rather than claiming revoked. Hash chain proves
 integrity, not source truth; the connector is the independent verification.
-Revocation requests confirm success or explicit failure per surface.
+Revocation requests confirm success or explicit failure of POSTING per
+surface. **request_revocation only posts a Jira comment requesting
+revocation (status: requested). It does NOT revoke any access
+automatically and is NOT proof access was revoked.** IT/HR perform the
+actual revocation; only a later LastDayProof re-check returning SEALED
+proves revocation.
 
 ## Scoped SEALED (v3.3.0)
 SEALED covers ONLY surfaces explicitly in the exit record's `scope.included`,

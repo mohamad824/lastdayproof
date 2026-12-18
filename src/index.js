@@ -13,6 +13,7 @@ import { fetchExitContext, formatGraphContext, GRAPH_QUERY } from './teamwork-gr
 import { buildRoute } from './forge-route.js';
 
 const nowIso = () => new Date().toISOString();
+export const REVOCATION_DISCLAIMER = 'request_revocation only posts a Jira comment REQUESTING revocation (status: requested). It does NOT revoke any access automatically and is NOT proof access was revoked; only a later re-check verdict proves revocation.';
 const explain = r => r.rules.map(x => `${x.pass ? '✓' : '✗'} ${x.key}: ${x.detail}`).join('\n');
 
 async function appendReceipt(exitId, receipt, bundle) {
@@ -153,13 +154,13 @@ export async function requestRevocation(payload, context) {
   const r = await checkByPayload(payload || {}, context);
   const issueKey = payload?.issueKey || r.record.issueKey || null;
   const perSurface = r.riskRanked.map(x => ({ surface: x.surface, risk: x.risk,
-    action: 'revocation requested via Jira comment', status: 'pending' }));
+    action: 'revocation REQUESTED via Jira comment only; not revoked, not proof of revocation', status: 'pending' }));
   if (r.verdict === 'SEALED') return { verdict: r.verdict, revocationStatus: 'not-needed',
     failedRules: 'none', receiptHash: r.receiptHash, graphContext: r.graphContext,
-    explanation: 'Already SEALED; no revocation requested.' };
+    explanation: `Already SEALED; no revocation requested. ${REVOCATION_DISCLAIMER}` };
   if (r.verdict === 'UNVERIFIED') return { verdict: r.verdict, revocationStatus: 'blocked-unverified',
     failedRules: r.failedRules.join(',') || 'none', receiptHash: r.receiptHash, graphContext: r.graphContext,
-    explanation: 'UNVERIFIED fail-closed; fix unreadable sources before requesting revocation.' };
+    explanation: `UNVERIFIED fail-closed; fix unreadable sources before requesting revocation. ${REVOCATION_DISCLAIMER}` };
   if (!issueKey) return { verdict: r.verdict, revocationStatus: 'failed',
     failedRules: r.failedRules.join(','), receiptHash: r.receiptHash, graphContext: r.graphContext,
     explanation: 'Revocation FAILED: no issueKey to post the revocation request to.' };
@@ -172,11 +173,11 @@ export async function requestRevocation(payload, context) {
     if (res.status >= 400) throw new Error(`Jira comment API HTTP ${res.status}`);
     return { verdict: r.verdict, revocationStatus: 'requested', perSurface: JSON.stringify(perSurface),
       failedRules: r.failedRules.join(','), receiptHash: r.receiptHash, graphContext: r.graphContext,
-      explanation: `Revocation requested on ${issueKey} for: ${perSurface.map(x => x.surface).join(', ')}. Confirmation of actual revocation requires a re-check.\n${r.explanation}` };
+      explanation: `${REVOCATION_DISCLAIMER} Revocation requested on ${issueKey} for: ${perSurface.map(x => x.surface).join(', ')}. Confirmation of actual revocation requires a re-check.\n${r.explanation}` };
   } catch (e) {
     return { verdict: r.verdict, revocationStatus: 'failed',
       perSurface: JSON.stringify(perSurface.map(x => ({ ...x, status: 'failed' }))),
       failedRules: r.failedRules.join(','), receiptHash: r.receiptHash, graphContext: r.graphContext,
-      explanation: `Revocation request FAILED explicitly: ${e.message}. Nothing was posted; access remains ${r.verdict}.` };
+      explanation: `${REVOCATION_DISCLAIMER} Revocation request FAILED explicitly: ${e.message}. Nothing was posted; access remains ${r.verdict}.` };
   }
 }
