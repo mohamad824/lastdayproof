@@ -11,10 +11,10 @@ const jiraOk = async path => {
   if (path.includes('/search')) return { status: 200, body: { issues: [], total: 0, startAt: 0, maxResults: 50 } };
   return { status: 404, body: {} };
 };
-const confOk = async path => path.includes('/content/search')
+const confOk = async path => path.includes('/rest/api/search')
   ? { status: 200, body: { results: [], size: 0 } }
   : { status: 200, body: { accountId: '712020:abc', displayName: 'Leaver' } };
-const graphEmpty = async () => ({ data: {
+const graphEmpty = async () => ({ data: { echo: 'lastdayproof',
   atlassianUserInTeams: { edges: [] }, atlassianUserGoalsAndProjects: { edges: [] } } });
 
 test('real-shaped APIs: readable empty graph is verified, tokens/automation unavailable fail-closed', async () => {
@@ -63,9 +63,9 @@ test('incomplete data -> unavailable fail-closed', async () => {
   assert.equal(surfaces.teams.status, 'unavailable'); // missing edges != empty
 });
 test('graph team linkage decides verdict OPEN', async () => {
-  const graphTeam = async () => ({ data: {
-    atlassianUserInTeams: { edges: [{ node: { name: 'Finance Operations' } }] },
-    atlassianUserGoalsAndProjects: { edges: [] } } });
+  const graphTeam = async () => ({ data: { echo: 'lastdayproof',
+    atlassianUserInTeams: { edges: [{ node: { __typename: 'AtlassianTeam', id: 't1', displayName: 'Finance Operations' } }] },
+    atlassianUserGoalsAndProjects: { edges: [{ node: { __typename: 'AtlassianGoal', id: 'g1', name: 'Safe payments', key: 'G-1' } }] } } });
   const { surfaces, unavailable } = await inspectAccess({ requestJira: jiraOk,
     requestConfluence: confOk, requestGraph: graphTeam, accountId: '712020:abc', checkedAt: T });
   assert.equal(surfaces.teams.status, 'open');
@@ -124,4 +124,33 @@ test('pagination cap with more pages -> incomplete, source unavailable not verif
     requestConfluence: confOk, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T });
   assert.equal(surfaces.assignedIssues.status, 'unavailable');
   assert.match(surfaces.assignedIssues.detail, /incomplete pagination/);
+});
+
+test('graph Response object parsed via .json(), displayName teams', async () => {
+  const graphResp = async () => ({ json: async () => ({ data: { echo: 'lastdayproof',
+    atlassianUserInTeams: { edges: [{ node: { __typename: 'AtlassianTeam', id: 't1', displayName: 'Finance Operations' } }] },
+    atlassianUserGoalsAndProjects: { edges: [] } } }) });
+  const { surfaces } = await inspectAccess({ requestJira: jiraOk,
+    requestConfluence: confOk, requestGraph: graphResp, accountId: '712020:abc', checkedAt: T });
+  assert.equal(surfaces.teams.status, 'open');
+  assert.match(surfaces.teams.detail, /Finance Operations/);
+  assert.equal(surfaces.goals.status, 'verified');
+});
+test('assigned issues keys present in detail and evidence', async () => {
+  const jiraAssigned = async path => path.includes('/search')
+    ? { status: 200, body: { issues: [{ key: 'KAN-4' }, { key: 'KAN-9' }], total: 2, startAt: 0 } }
+    : jiraOk(path);
+  const { surfaces } = await inspectAccess({ requestJira: jiraAssigned,
+    requestConfluence: confOk, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T });
+  assert.match(surfaces.assignedIssues.detail, /KAN-4, KAN-9/);
+  assert.deepEqual(surfaces.assignedIssues.evidence.keys, ['KAN-4', 'KAN-9']);
+});
+test('sharedPages via /search shape with content titles', async () => {
+  const confPages = async path => path.includes('/rest/api/search')
+    ? { status: 200, body: { results: [{ content: { id: '1', title: 'SOP page' } }], size: 1 } }
+    : confOk(path);
+  const { surfaces } = await inspectAccess({ requestJira: jiraOk,
+    requestConfluence: confPages, requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T });
+  assert.equal(surfaces.sharedPages.status, 'open');
+  assert.match(surfaces.sharedPages.detail, /SOP page/);
 });

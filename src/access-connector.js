@@ -3,6 +3,7 @@
 // and checkedAt. Unreadable/unsupported sources are unavailable (fail-closed),
 // never silently treated as revoked. Hash proves integrity, not source truth;
 // this connector is the independent verification against Atlassian sources.
+import { parseGraph } from './teamwork-graph.js';
 const src = (status, detail, checkedAt, evidence) => ({
   status, access: status === 'verified' ? 'revoked' : status === 'open' ? 'active' : 'unknown',
   detail, source: 'atlassian-api', checkedAt, evidence: evidence || null,
@@ -20,8 +21,8 @@ export async function jiraSearchAll(requestJira, jql, checkedAt) {
   // Handles classic startAt/total pagination and new nextPageToken shape.
   const issues = []; let startAt = 0, token = null, pages = 0;
   while (pages < 20) {
-    const q = token ? `?jql=${encodeURIComponent(jql)}&maxResults=50&nextPageToken=${encodeURIComponent(token)}`
-      : `?jql=${encodeURIComponent(jql)}&maxResults=50&startAt=${startAt}`;
+    const q = token ? `?jql=${encodeURIComponent(jql)}&maxResults=50&fields=key,summary,status&nextPageToken=${encodeURIComponent(token)}`
+      : `?jql=${encodeURIComponent(jql)}&maxResults=50&fields=key,summary,status&startAt=${startAt}`;
     const body = await call(requestJira, `/rest/api/3/search/jql${q}`).catch(async e => {
       if (e.status === 400 || e.status === 404) return call(requestJira, `/rest/api/3/search${q}`);
       throw e;
@@ -82,22 +83,23 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
   await guard('assignedIssues', async () => {
     const { issues, pages } = await jiraSearchAll(requestJira, `assignee = "${accountId}" AND statusCategory != Done`, checkedAt);
     return issues.length
-      ? src('open', `${issues.length} open assigned issue(s) over ${pages} page(s): ${issues.slice(0,5).map(i=>i.key).join(', ')}`, checkedAt, { count: issues.length, pages })
+      ? src('open', `${issues.length} open assigned issue(s) over ${pages} page(s): ${issues.slice(0,5).map(i=>i.key||i.id).join(', ')}`, checkedAt, { count: issues.length, pages, keys: issues.map(i=>i.key||i.id) })
       : src('verified', '0 open assigned issues', checkedAt, { count: 0, pages });
   });
   await guard('watchers', async () => {
     const { issues, pages } = await jiraSearchAll(requestJira, `watcher = "${accountId}" AND statusCategory != Done`, checkedAt);
     return issues.length
-      ? src('open', `watching ${issues.length} open issue(s) over ${pages} page(s)`, checkedAt, { count: issues.length, pages })
+      ? src('open', `watching ${issues.length} open issue(s) over ${pages} page(s): ${issues.slice(0,5).map(i=>i.key||i.id).join(', ')}`, checkedAt, { count: issues.length, pages, keys: issues.map(i=>i.key||i.id) })
       : src('verified', '0 open watched issues', checkedAt, { count: 0, pages });
   });
   await guard('sharedPages', async () => {
     if (!requestConfluence) throw new Error('Confluence not connected to this installation');
     const body = await call(requestConfluence,
-      `/wiki/rest/api/content/search?cql=${encodeURIComponent(`creator = "${accountId}"`)}&limit=25`);
+      `/wiki/rest/api/search?cql=${encodeURIComponent(`type = page AND creator = "${accountId}"`)}&limit=25`);
     if (!body || !Array.isArray(body.results)) throw new Error('incomplete Confluence search response');
+    const titles = body.results.map(r => r.content?.title ?? r.title ?? r.content?.id).filter(Boolean);
     return body.results.length
-      ? src('open', `${body.results.length} page(s) created by leaver need ownership transfer`, checkedAt, { count: body.results.length })
+      ? src('open', `${body.results.length} page(s) created by leaver need ownership transfer: ${titles.slice(0,5).join(', ')}`, checkedAt, { count: body.results.length, titles })
       : src('verified', '0 pages created by leaver', checkedAt, { count: 0 });
   });
   // Teamwork Graph is a decision source: team/goal linkage decides verdict.
@@ -106,13 +108,8 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
   const graph = await (async () => {
     try {
       const res = await requestGraph(accountId);
-      const data = res?.data ?? res;
-      const teamEdges = data?.atlassianUserInTeams?.edges;
-      const goalEdges = data?.atlassianUserGoalsAndProjects?.edges;
-      if (!Array.isArray(teamEdges) || !Array.isArray(goalEdges))
-        throw new Error('incomplete Teamwork Graph response: edges missing (unreadable, not empty)');
-      return { teams: teamEdges.map(e => e.node?.name).filter(Boolean),
-        goals: goalEdges.map(e => e.node?.name).filter(Boolean) };
+      const json = typeof res?.json === 'function' ? await res.json() : res;
+      return parseGraph(json);
     } catch (e) { return { error: e.message }; }
   })();
   if (graph.error) {

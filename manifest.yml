@@ -252,6 +252,8 @@ permissions:
     - read:jira-user
     - write:jira-work
     - read:confluence-content.all
+    - read:confluence-user
+    - read:confluence-content.summary
     - read:page:confluence
     - search:confluence
     - storage:app

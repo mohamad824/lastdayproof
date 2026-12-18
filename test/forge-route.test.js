@@ -20,7 +20,7 @@ test('graph: colon accountId queried as ARI, missing edges unreachable not empty
   let vars; const ctx = await fetchExitContext(async (q, v) => { vars = v; return { data: {} }; }, '712020:abc');
   assert.equal(vars.userId, 'ari:cloud:identity::user/712020:abc');
   assert.equal(ctx.status, 'unreachable');
-  const empty = await fetchExitContext(async () => ({ data: {
+  const empty = await fetchExitContext(async () => ({ data: { echo: 'lastdayproof',
     atlassianUserInTeams: { edges: [] }, atlassianUserGoalsAndProjects: { edges: [] } } }), '712020:abc');
   assert.equal(empty.status, 'empty');
 });

@@ -9,15 +9,11 @@ import { kvs } from '@forge/kvs';
 import { evaluateExit, replayDecision, chainReceipt, verifyChain, riskRankedOpen, resurrectionWatch, proofStatus } from './core/engine.js';
 import { baseRecord, demoRecord } from './core/seed.js';
 import { inspectAccess } from './access-connector.js';
-import { fetchExitContext, formatGraphContext } from './teamwork-graph.js';
+import { fetchExitContext, formatGraphContext, GRAPH_QUERY } from './teamwork-graph.js';
 import { buildRoute } from './forge-route.js';
 
 const nowIso = () => new Date().toISOString();
 const explain = r => r.rules.map(x => `${x.pass ? '✓' : '✗'} ${x.key}: ${x.detail}`).join('\n');
-const GRAPH_QUERY = `query LastDayProofContext($userId: ID!) {
-  atlassianUserInTeams(userId: $userId, first: 25) { edges { node { name } } }
-  atlassianUserGoalsAndProjects(userId: $userId, first: 25) { edges { node { name key } } }
-}`;
 
 async function appendReceipt(exitId, receipt, bundle) {
   const headKey = `head:${exitId}`;
@@ -58,7 +54,7 @@ async function liveRecord(record) {
     return { status: res.status, body: await res.json().catch(() => null) };
   };
   const requestConfluence = async path => {
-    const res = await api.asUser().requestConfluence(buildRoute(route, path));
+    const res = await api.asApp().requestConfluence(buildRoute(route, path));
     return { status: res.status, body: await res.json().catch(() => null) };
   };
   const requestGraph = accountId => api.asUser().requestTeamworkGraph(GRAPH_QUERY,
