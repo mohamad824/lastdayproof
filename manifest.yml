@@ -194,10 +194,9 @@ modules:
       function: request-revoke-fn
       actionVerb: CREATE
       description: >
-        ONLY posts a Jira comment REQUESTING revocation (status requested).
-        Does NOT revoke access automatically and is NOT proof of revocation;
-        only a later re-check SEALED verdict proves it. Explicit
-        success/failure of posting. Refuses when SEALED or UNVERIFIED.
+        ONLY posts a Jira comment REQUESTING revocation (requested).
+        Never revokes automatically, never proof of revocation; only a
+        re-check SEALED proves it. Refuses SEALED/UNVERIFIED.
       inputs:
         exitId:
           title: Exit ID
