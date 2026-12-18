@@ -12,6 +12,7 @@ import { inspectAccess } from './access-connector.js';
 import { fetchExitContext, formatGraphContext, GRAPH_QUERY } from './teamwork-graph.js';
 import { buildRoute } from './forge-route.js';
 import { appendReceiptSerialized } from './receipt-store.js';
+import { principalOf, authorizeRecord, authorizeRegistration } from './core/auth.js';
 
 const nowIso = () => new Date().toISOString();
 export const REVOCATION_DISCLAIMER = 'request_revocation only posts a Jira comment REQUESTING revocation (status: requested). It does NOT revoke any access automatically and is NOT proof access was revoked; only a later re-check verdict proves revocation.';
@@ -82,6 +83,15 @@ async function runCheck(record, context) {
 async function checkByPayload(payload, context) {
   if (payload?.demo || payload?.scenario) return runCheck(demoRecord(payload.scenario), context);
   const { record, error } = await resolveRecord(payload || {});
+  if (!error) {
+    const auth = authorizeRecord(record, principalOf(context), 'inspect');
+    if (!auth.ok) {
+      const rec = { id: record.id, source: 'unavailable', employee: null,
+        employmentStatus: 'unknown', surfaces: {} };
+      const r = await runCheck(rec, context);
+      return { ...r, forbidden: true, explanation: `${auth.error}\n${r.explanation}` };
+    }
+  }
   if (error) {
     const rec = { id: payload?.exitId || 'EXIT-UNKNOWN', source: 'unavailable',
       employee: null, employmentStatus: 'unknown', surfaces: {} };
@@ -93,19 +103,28 @@ async function checkByPayload(payload, context) {
 }
 
 const resolver = new Resolver();
-resolver.define('getState', async ({ payload }) => {
+resolver.define('getState', async ({ payload, context }) => {
   const { record, error } = await resolveRecord(payload || { exitId: baseRecord().id });
-  return error ? { error } : { record };
+  if (error) return { error };
+  const auth = authorizeRecord(record, principalOf(context), 'inspect');
+  return auth.ok ? { record } : { error: auth.error, forbidden: true };
 });
-resolver.define('registerExit', async ({ payload }) => {
+resolver.define('registerExit', async ({ payload, context }) => {
   if (!payload?.exitId || !payload?.employee?.accountId)
     return { ok: false, error: 'exitId and employee.accountId required' };
+  const existing = await kvs.get(`exit:${payload.exitId}`);
+  const reg = authorizeRegistration(existing, principalOf(context), payload.exitId);
+  if (!reg.ok) return { ok: false, error: reg.error, forbidden: true };
   const record = { id: payload.exitId, employee: payload.employee,
+    ownerAccountId: reg.ownerAccountId,
+    authorizedAccountIds: payload.authorizedAccountIds || existing?.authorizedAccountIds || [],
     employmentStatus: payload.employmentStatus || 'ended', lastDay: payload.lastDay,
     attestation: payload.attestation || null, revokedBy: payload.revokedBy || null,
     issueKey: payload.issueKey || null, lineage: payload.lineage || [], scope: payload.scope || null };
   await kvs.set(`exit:${payload.exitId}`, record);
-  return { ok: true, exitId: payload.exitId };
+  const index = (await kvs.get('exit-index')) || [];
+  if (!index.includes(payload.exitId)) await kvs.set('exit-index', [...index, payload.exitId]);
+  return { ok: true, exitId: payload.exitId, ownerAccountId: reg.ownerAccountId };
 });
 resolver.define('runCheck', async ({ payload, context }) => checkByPayload(payload || { exitId: baseRecord().id }, context));
 resolver.define('runDemoScenario', async ({ payload, context }) =>
