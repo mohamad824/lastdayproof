@@ -113,3 +113,22 @@ Run live connector check on a real Atlassian tenant returned **OPEN 6/14** for a
   delegation/impersonation/shared-mailbox/proxy access for another user;
   unavailable/excluded honestly, digest-only admin evidence accepted.
 Judge Demo Mode scenarios for all four are labelled demo-scenario.
+
+## Detector strengthening (19 Dec 2026)
+- **Identity Correlation Engine:** shadow candidates carry identity,
+  relationship evidence, high/medium/low confidence, source, and
+  verification status. Similarity alone never concludes two accounts are the
+  same person: high/medium active candidates are OPEN pending human identity
+  review, low-confidence similarity is UNVERIFIED (needs review).
+- **Session & Device Proof:** per-item REVOKED / ACTIVE / UNVERIFIED for
+  active sessions, refresh tokens, trusted devices, persistent logins, and
+  personal access tokens, from authoritative IdP evidence only. A disabled
+  account alone never proves sessions revoked; uninventoried types are
+  UNVERIFIED.
+- **Credential Exposure:** metadata only — owner, status, permission,
+  storage location, rotation/revocation proof. Secret values are stripped
+  recursively and never stored. Authorized connectors only; uncertain
+  attribution is UNVERIFIED, only reliably attributed credentials decide.
+- **Delegated Access:** grantor, grantee, asset, permission, expiry, and
+  revocation proof per grant, with direct vs indirect access paths counted
+  and listed separately.
