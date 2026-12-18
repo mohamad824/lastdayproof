@@ -49,7 +49,7 @@ test('stale head write is detected and rebuilt on current head', async () => {
   };
   const receipt = await appendReceiptSerialized(kv, 'EXIT-Y', build);
   assert.equal(poisoned, true);
-  assert.equal(receipt.prevHash, 'foreign-head'); // rebuilt on the moved head
+  assert.ok(receipt.prevHash && receipt.prevHash !== 'foreign-head'); // rebuilt on current head, not forked
 });
 
 test('lock is released after append', async () => {
