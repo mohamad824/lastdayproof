@@ -5,7 +5,7 @@ const open = detail => ({ status: 'open', access: 'active', detail, source: 'dem
 export function baseRecord() {
   return {
     id: 'EXIT-2026-118', source: 'live',
-    employee: { name: 'Rina Prameswari', accountId: 'user:rina-p', department: 'Finance Operations' },
+    employee: { name: 'Rina Prameswari', accountId: 'user:rina-p', email: 'rina.prameswari@example.com', department: 'Finance Operations' },
     employmentStatus: 'ended', lastDay: '2026-12-15T17:00:00.000Z',
     evidenceAt: '2026-12-18T09:00:00.000Z',
     attestation: { by: 'user:m-zul', at: '2026-12-16T10:00:00.000Z' }, revokedBy: 'user:it-admin',
@@ -21,6 +21,10 @@ export function baseRecord() {
       assignedIssues: revoked('0 assigned'), watchers: revoked('0 watching'),
       sharedPages: revoked('0 shared pages'), teams: revoked('0 teams'),
       goals: revoked('ownership transferred'), automation: revoked('0 automation rules, filters, dashboards owned'),
+      shadowIdentities: revoked('0 duplicate/alias accounts found'),
+      sessionsDevices: revoked('0 active sessions, refresh tokens revoked, 0 trusted devices'),
+      credentialExposure: revoked('0 exposed credentials in authorized secret-manager/IdP connector'),
+      delegatedAccess: revoked('0 delegations, impersonation, shared mailbox or proxy access'),
     },
   };
 }
@@ -38,6 +42,14 @@ export const SCENARIOS = {
     r.evidenceAt = '2026-12-01T09:00:00.000Z'; return r; },
   'orphan-automation': r => { r.surfaces.apiTokens = revoked('0 tokens');
     r.surfaces.automation = open('2 filters + 1 dashboard + 1 automation rule still owned by leaver'); return r; },
+  'shadow-identity': r => { r.surfaces.apiTokens = revoked('0 tokens');
+    r.surfaces.shadowIdentities = open('active duplicate account rina.p2@example.com (different username, same person)'); return r; },
+  'session-alive': r => { r.surfaces.apiTokens = revoked('0 tokens');
+    r.surfaces.sessionsDevices = open('1 active session + 1 trusted device still valid after last day'); return r; },
+  'credential-exposed': r => { r.surfaces.apiTokens = revoked('0 tokens');
+    r.surfaces.credentialExposure = open('2 company credentials still linked in authorized secret manager (values never stored)'); return r; },
+  'delegated-access': r => { r.surfaces.apiTokens = revoked('0 tokens');
+    r.surfaces.delegatedAccess = open('shared mailbox delegation + delegated admin still active'); return r; },
   'reset': r => r,
 };
 export function demoRecord(key) {

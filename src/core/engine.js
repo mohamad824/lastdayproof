@@ -2,7 +2,7 @@
 // Zero dependencies. The model explains; these rules decide.
 import { createHash } from 'node:crypto';
 
-export const POLICY_VERSION = 'lastdayproof.policy/v3';
+export const POLICY_VERSION = 'lastdayproof.policy/v4';
 export const VERDICTS = ['SEALED','OPEN','UNVERIFIED','RESURRECTED'];
 
 export function canonical(value) {
@@ -24,6 +24,10 @@ const SURFACES = [
   ['team_memberships_removed', 'teams', 'Teamwork Graph teams'],
   ['goal_ownership_transferred', 'goals', 'Goal ownership'],
   ['automation_rules_disabled', 'automation', 'Automation rules owned'],
+  ['shadow_identities_cleared', 'shadowIdentities', 'Shadow identities (duplicate/alias accounts)'],
+  ['sessions_devices_revoked', 'sessionsDevices', 'Sessions, refresh tokens and trusted devices'],
+  ['credential_exposure_cleared', 'credentialExposure', 'Credential exposure (secret manager / IdP)'],
+  ['delegated_access_removed', 'delegatedAccess', 'Delegated / impersonation / shared-mailbox access'],
 ];
 
 export const ALL_SURFACES = SURFACES.map(([, field]) => field);
@@ -142,7 +146,7 @@ export function verifyChain(receipts) {
 
 // --- Differentiation vs offboarding/IGA automation ---
 export const PROOF_TTL_MS = 7 * 864e5;
-export const RISK_WEIGHTS = { apiTokens: 100, jira: 90, groups: 80, automation: 70,
+export const RISK_WEIGHTS = { credentialExposure: 110, sessionsDevices: 105, apiTokens: 100, delegatedAccess: 95, shadowIdentities: 92, jira: 90, groups: 80, automation: 70,
   confluence: 60, teams: 50, sharedPages: 40, goals: 30, assignedIssues: 20, watchers: 10 };
 export function riskRankedOpen(record) {
   const { included } = normalizeScope(record);

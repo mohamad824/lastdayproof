@@ -4,7 +4,7 @@ import { evaluateExit, replayDecision, chainReceipt, verifyChain } from '../src/
 import { baseRecord, demoRecord } from '../src/core/seed.js';
 const T='2026-12-18T12:00:00.000Z';
 test('open token -> OPEN',()=>{const r=evaluateExit(baseRecord(),T);assert.equal(r.verdict,'OPEN');assert.deepEqual(r.failedRules,['api_tokens_revoked']);});
-test('all revoked -> SEALED',()=>{const r=evaluateExit(demoRecord('all-revoked'),T);assert.equal(r.verdict,'SEALED');assert.equal(r.rules.length,16);});
+test('all revoked -> SEALED',()=>{const r=evaluateExit(demoRecord('all-revoked'),T);assert.equal(r.verdict,'SEALED');assert.equal(r.rules.length,20);});
 test('unreadable source fail-closed UNVERIFIED',()=>{const rec=demoRecord('unreadable-source');const r=evaluateExit(rec,T,rec.unavailable);assert.equal(r.verdict,'UNVERIFIED');});
 test('missing check time UNVERIFIED',()=>{assert.equal(evaluateExit(demoRecord('all-revoked'),null).verdict,'UNVERIFIED');});
 test('still employed -> OPEN',()=>{const rec=demoRecord('all-revoked');rec.employmentStatus='active';assert.equal(evaluateExit(rec,T).verdict,'OPEN');});
@@ -27,3 +27,7 @@ test('proof expiry',()=>{const sealed=evaluateExit(demoRecord('all-revoked'),T).
   assert.equal(proofStatus(sealed,'2027-01-20T12:00:00.000Z').status,'PROOF_EXPIRED');});
 test('orphan automation open',()=>{assert.equal(evaluateExit(demoRecord('orphan-automation'),T).verdict,'OPEN');});
 test('proof-expired scenario UNVERIFIED',()=>{const r=evaluateExit(demoRecord('proof-expired'),T);assert.equal(r.verdict,'UNVERIFIED');assert.ok(r.failedRules.includes('evidence_fresh'));});
+test('shadow identity demo -> OPEN',()=>{const r=evaluateExit(demoRecord('shadow-identity'),T);assert.equal(r.verdict,'OPEN');assert.ok(r.failedRules.includes('shadow_identities_cleared'));});
+test('session alive demo -> OPEN',()=>{const r=evaluateExit(demoRecord('session-alive'),T);assert.equal(r.verdict,'OPEN');assert.ok(r.failedRules.includes('sessions_devices_revoked'));});
+test('credential exposed demo -> OPEN',()=>{const r=evaluateExit(demoRecord('credential-exposed'),T);assert.equal(r.verdict,'OPEN');assert.ok(r.failedRules.includes('credential_exposure_cleared'));});
+test('delegated access demo -> OPEN',()=>{const r=evaluateExit(demoRecord('delegated-access'),T);assert.equal(r.verdict,'OPEN');assert.ok(r.failedRules.includes('delegated_access_removed'));});
