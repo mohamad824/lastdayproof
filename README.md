@@ -17,7 +17,7 @@ demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
 Teamwork Graph returns remaining team/goal context as supporting evidence.
 
-Status: development and production v4.6.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4); 81/81 tests passing; forge lint clean.
+Status: development and production v4.7.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4); 85/85 tests passing; forge lint clean.
 
 Honest limits: external MCP tools/list not yet proven (registered + enabled);
 no regulatory compliance claim; demo data is seeded.
@@ -159,3 +159,19 @@ Judge Demo Mode scenarios for all four are labelled demo-scenario.
 - **C. Critical scope baseline:** see "Scoped SEALED + critical baseline"
   above; rule `critical_scope_baseline` (21 rules total) fails whenever a
   critical surface is excluded, and the receipt lists `criticalExcluded`.
+
+## Session / credential / delegated connectors (v4.7.0)
+Official-API findings (19 Dec 2026): the Atlassian Admin API Access REST API
+lists org user API tokens, but Atlassian states Forge/OAuth2 apps cannot
+access it, so `connector/atlassian-admin.mjs` runs as an org admin outside
+Forge and signs metadata-only evidence. No official Forge/Admin API lists
+another user's sessions, refresh tokens, trusted devices, secret-manager
+items, or delegation/shared-mailbox grants; those proofs come from the
+customer's IdP/secret-manager/admin export signed by a registered connector
+(`connector/keygen.mjs`, `connector/sign-evidence.mjs`, docs/CONNECTORS.md).
+The global page's labelled signed-connector demo generates an ephemeral
+Ed25519 keypair server-side, registers the public key, signs demo
+session/credential/delegated/token/automation inventories, and verifies them
+through the production signature + completeness gate on the live check —
+source labelled `demo-reference-connector (labelled demo, not a real IdP)`.
+It proves the signed-evidence path end-to-end; it is not IdP evidence.
