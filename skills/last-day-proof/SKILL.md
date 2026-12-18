@@ -35,3 +35,11 @@ location, rotation proof) — never ask for or repeat secret values, and only
 reliably attributed credentials decide. Delegated access lists grantor,
 grantee, asset, permission, expiry, revocation proof, and direct vs indirect
 path separately.
+
+External-evidence surfaces (sessions/devices, credentials, delegation, API
+tokens, automation) are verified only from a signed original payload by a
+registered connector (digest matching payload, signature verified, subject
+bound, inventory completeness attested). A digest alone, an empty inventory
+alone, or unsigned evidence is UNVERIFIED. Critical-baseline surfaces can
+never be excluded to obtain SEALED; excluding one caps the verdict at
+UNVERIFIED/OPEN.

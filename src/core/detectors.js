@@ -203,7 +203,7 @@ export function sessionSurface(ev, checkedAt, opts = {}) {
   const base = { source: ev.source, checkedAt: ev.checkedAt,
     evidence: { digest: ev.digest, items, missingTypes: missing, audit: v.audit, completeness: v.completeness } };
   if (active.length) return { ...base, status: 'open', access: 'active',
-    detail: `${label} via authoritative ${ev.source}: ACTIVE ${active.map(i => i.type).join(', ')} (digest-only)` };
+    detail: `${label} via authoritative ${ev.source}: ACTIVE ${active.map(i => i.type).join(', ')} (signed evidence, metadata only)` };
   if (unverified.length || missing.length) return { ...base, status: 'unavailable', access: 'unknown',
     detail: `${label} via ${ev.source}: UNVERIFIED ${unverified.map(i => i.type).join(', ') || 'none'}; types not inventoried: ${missing.join(', ') || 'none'} — cannot prove revoked` };
   const cg = completenessGate(v);

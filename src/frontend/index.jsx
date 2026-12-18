@@ -5,7 +5,7 @@ import { invoke, view } from '@forge/bridge';
 const appearance = { SEALED: 'success', OPEN: 'removed', UNVERIFIED: 'moved', RESURRECTED: 'removed' };
 const banner = { SEALED: 'success', OPEN: 'error', UNVERIFIED: 'warning', RESURRECTED: 'error' };
 const meaning = {
-  SEALED: 'Every in-scope access surface reports revoked. Excluded surfaces below were not checked and no claim is made about them.',
+  SEALED: 'Every critical-baseline surface is in scope and reports revoked. Only non-critical excluded surfaces below were not checked; critical surfaces can never be scoped out to obtain SEALED.',
   OPEN: 'Access is still alive after the last day. Revoke the failing surfaces below.',
   UNVERIFIED: 'A required source could not be read, or proof expired, so LastDayProof fails closed — never SEALED on snapshot alone.',
   RESURRECTED: 'Access came back after SEALED. The old proof is void; revoke again and re-proof.',
@@ -49,20 +49,15 @@ const App = () => {
       {!isPanel && (
         <Stack space="space.100">
           <Heading size="medium">Live connector check (real Atlassian account)</Heading>
-          <Text>Registers EXIT-LIVE-CHECK for the real site account and inspects it via official Atlassian APIs. Shadow Identity Correlation Engine searches real Jira users and reports candidates with relationship evidence and high/medium/low confidence — similarity alone never proves same person. Session/device, credential, and delegated surfaces need authoritative structured evidence (REVOKED/ACTIVE/UNVERIFIED, metadata-only credentials, direct vs indirect grants); a disabled account alone never proves sessions revoked. Scope excludes apiTokens/automation/sessionsDevices/credentialExposure/delegatedAccess (no official Forge API for another user, no authorized secret connector); excluded surfaces are listed, never claimed checked. Demo scenarios for those are labelled demo-scenario.</Text>
+          <Text>Registers EXIT-LIVE-CHECK for the real site account and inspects it via official Atlassian APIs. Shadow Identity Correlation Engine searches real Jira users and reports candidates with relationship evidence and high/medium/low confidence — similarity alone never proves same person. Session/device, credential, delegated, API-token, and automation surfaces need signed evidence from a registered connector: original payload, digest matching the payload, Ed25519/HMAC signature verified, and a signed inventory-completeness attestation — a digest alone, an empty inventory alone, or a disabled account alone proves nothing and yields UNVERIFIED. Critical baseline (jira, confluence, groups, apiTokens, automation, shadowIdentities, sessionsDevices, credentialExposure, delegatedAccess) is always in scope; excluding a critical surface caps the verdict at UNVERIFIED/OPEN, never SEALED. Demo scenarios for those are labelled demo-scenario.</Text>
           <Button isDisabled={busy} onClick={async () => { setBusy(true);
             try {
               await invoke('registerExit', { exitId: 'EXIT-LIVE-CHECK',
                 employee: { name: 'M Zul', accountId: '712020:bf4d3ee5-d6e7-4de7-9112-e320cfcf98a0', email: 'mzul7734@gmail.com' },
                 employmentStatus: 'ended', lastDay: '2026-12-15T17:00:00.000Z',
                 attestation: { by: 'user:hr-ops' }, revokedBy: 'user:it-admin',
-                scope: { included: ['jira','confluence','groups','assignedIssues','watchers','sharedPages','teams','goals','shadowIdentities'],
-                  excluded: [
-                    { surface: 'apiTokens', reason: 'no official Forge API for another user tokens; excluded, not checked' },
-                    { surface: 'automation', reason: 'no official Forge API for automation ownership; excluded, not checked' },
-                    { surface: 'sessionsDevices', reason: 'no official Forge API for sessions/devices of another user; excluded, not checked' },
-                    { surface: 'credentialExposure', reason: 'no authorized secret-manager/IdP connector configured; excluded, not checked, secrets never stored' },
-                    { surface: 'delegatedAccess', reason: 'no official Forge API for delegation/impersonation/shared mailbox; excluded, not checked' } ] } });
+                scope: { included: ['jira','confluence','groups','apiTokens','assignedIssues','watchers','sharedPages','teams','goals','automation','shadowIdentities','sessionsDevices','credentialExposure','delegatedAccess'],
+                  excluded: [] } });
               setResult(await invoke('runCheck', { exitId: 'EXIT-LIVE-CHECK' }));
             } finally { setBusy(false); } }}>
             Run live connector check
@@ -122,6 +117,7 @@ const App = () => {
             </Stack>
           ))}
           {result.scope && <Text>Scope included: {result.scope.included.join(', ')}</Text>}
+          {result.scope?.criticalExcluded?.length > 0 && <Text>Critical baseline excluded: {result.scope.criticalExcluded.join(', ')} — SEALED impossible, verdict capped at UNVERIFIED/OPEN.</Text>}
           {result.scope?.excluded?.map(e => (
             <Text key={e.surface}>Excluded (not checked): {e.surface} — {e.reason}</Text>
           ))}

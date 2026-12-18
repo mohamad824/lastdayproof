@@ -3,7 +3,7 @@
 Codegeist 2026, Apps for Business Teams. Bonus: Rovo, Atlassian MCP, Teamwork Graph.
 
 HR offboarding checklists say "done". LastDayProof proves it: a deterministic
-20-rule check that a departed employee's access is revoked across Jira,
+21-rule check that a departed employee's access is revoked across Jira,
 Confluence, groups, API tokens, assigned issues, watchers, shared pages,
 Teamwork Graph teams, goal ownership, automation rules, shadow identities,
 sessions/devices, credential exposure, and delegated access — plus identity
@@ -17,7 +17,7 @@ demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
 Teamwork Graph returns remaining team/goal context as supporting evidence.
 
-Status: development and production v4.5.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4, verified via forge install list); 73/73 tests passing; forge lint clean.
+Status: development and production v4.6.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4); 81/81 tests passing; forge lint clean.
 
 Honest limits: external MCP tools/list not yet proven (registered + enabled);
 no regulatory compliance claim; demo data is seeded.
@@ -62,18 +62,20 @@ automatically and is NOT proof access was revoked.** IT/HR perform the
 actual revocation; only a later LastDayProof re-check returning SEALED
 proves revocation.
 
-## Scoped SEALED (v3.3.0)
-SEALED covers ONLY surfaces explicitly in the exit record's `scope.included`,
-verified in the receipt. Surfaces outside scope (for example apiTokens and
-automation, which have no official Forge API for another user) are listed in
-the receipt and UI as **excluded with reason, not checked, no claim made**.
-If the record scope includes apiTokens/automation, their unavailable status
-forces **UNVERIFIED** — never SEALED. A record with no scope defaults to all
-surfaces in scope (fail-closed). Pagination that hits the 20-page cap with
+## Scoped SEALED + critical baseline (v4.6.0)
+SEALED requires the **mandatory critical baseline** in scope and verified:
+jira, confluence, groups, apiTokens, automation, shadowIdentities,
+sessionsDevices, credentialExposure, delegatedAccess. Excluding any critical
+surface caps the verdict at **UNVERIFIED** (or OPEN/RESURRECTED if in-scope
+access is alive) — an administrator cannot obtain SEALED by scoping out
+critical access. Only non-critical surfaces (assignedIssues, watchers,
+sharedPages, teams, goals) may be excluded, transparently with reason in
+receipt and UI, not checked, no claim made, and still seal. A record with no
+scope defaults to all surfaces in scope (fail-closed). Pagination that hits the 20-page cap with
 data remaining reports the source **unavailable (incomplete)**, never verified.
 An unregistered exit record yields UNVERIFIED identically in response,
 receipt, and hash. The global page's "Live connector check" registers
-EXIT-LIVE-CHECK for the real site account with the scoped definition above and
+EXIT-LIVE-CHECK for the real site account with the full critical baseline in scope and
 inspects it through official Atlassian APIs, reporting per-source status.
 ## Live tenant proof (18 Dec 2026)
 
@@ -104,14 +106,13 @@ Run live connector check on a real Atlassian tenant returned **OPEN 6/14** for a
   name/email or name-token email) report OPEN with exact identities.
 - **Session & Device Revocation Proof — API limit:** no official Forge API
   proves another user's sessions/refresh tokens/trusted devices revoked.
-  Unavailable/excluded honestly; authorized IdP evidence accepted digest-only
-  (sha256 + named source + fresh timestamp), forged/stale rejected.
+  Unavailable honestly without signed IdP evidence (see A/B/C below).
 - **Credential Exposure Detector — authorized connector only:** no secret
   values ever stored or inspected; without an authorized secret-manager/IdP
-  connector it is unavailable/excluded. Digest-only evidence intake as above.
+  connector it is unavailable. Signed evidence intake as below.
 - **Delegated Access Detector — API limit:** no official Forge API lists
   delegation/impersonation/shared-mailbox/proxy access for another user;
-  unavailable/excluded honestly, digest-only admin evidence accepted.
+  unavailable honestly without signed admin evidence (see below).
 Judge Demo Mode scenarios for all four are labelled demo-scenario.
 
 ## Detector strengthening (19 Dec 2026)
@@ -132,3 +133,29 @@ Judge Demo Mode scenarios for all four are labelled demo-scenario.
 - **Delegated Access:** grantor, grantee, asset, permission, expiry, and
   revocation proof per grant, with direct vs indirect access paths counted
   and listed separately.
+
+## A/B/C evidence & scope hardening (19 Dec 2026)
+- **A. External evidence validation:** sessions/devices, credential exposure,
+  delegated access, API tokens, and automation are verified only from a
+  **signed original payload** by an authenticated, registered connector:
+  Ed25519 (public key registered on the exit record) or HMAC-SHA256 (secret
+  supplied only via the `LASTDAYPROOF_HMAC_CONNECTORS` Forge env var, never
+  stored in KVS, records, or receipts). The digest must match the original
+  payload, the signature binds connector + surface + source + checkedAt +
+  digest + payload, the payload subject must match the leaver, the connector
+  must be authorized for that surface, and evidence must be fresh. A digest
+  alone, tampered payload, forged signature, untrusted connector, replayed
+  evidence for another person/surface, or secret values inside the payload
+  are all **UNVERIFIED**. Every accepted surface carries an origin/integrity
+  audit (connectorId, alg, keyId, digestVerified, signatureVerified) into
+  the receipt. The engine also downgrades any unsigned external verified/open
+  claim in a snapshot record to unavailable.
+- **B. Empty-inventory risk:** verified status for credential, delegated,
+  session, token, and automation surfaces requires a **signed completeness
+  attestation** inside the payload (complete, method, inventoryScope,
+  itemCount matching the items, fresh attestedAt). An empty or partial
+  inventory without it is UNVERIFIED and blocks SEALED, even when every
+  listed item is revoked.
+- **C. Critical scope baseline:** see "Scoped SEALED + critical baseline"
+  above; rule `critical_scope_baseline` (21 rules total) fails whenever a
+  critical surface is excluded, and the receipt lists `criticalExcluded`.

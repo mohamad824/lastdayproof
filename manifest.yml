@@ -28,7 +28,10 @@ modules:
         surfaces. If OPEN, explain with explain_open_access and offer
         request_revocation, stating it only posts a Jira comment requesting
         revocation, never revokes automatically, and is not proof of
-        revocation. Never invent access status.
+        revocation. Never invent access status. External evidence needs a signed payload from a
+        registered connector plus inventory-completeness proof; digest-only or
+        empty-inventory claims are UNVERIFIED, and critical surfaces can never
+        be scoped out to obtain SEALED.
       conversationStarters:
         - Is this exit sealed?
         - What access is still open?
