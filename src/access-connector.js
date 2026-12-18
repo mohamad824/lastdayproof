@@ -45,6 +45,37 @@ export async function jiraSearchAll(requestJira, jql, checkedAt) {
   throw Object.assign(new Error('incomplete pagination: page cap reached'),
     { incomplete: true, pages });
 }
+
+// Shadow-identity candidate search MUST be exhaustive: Jira user search
+// paginates with startAt/maxResults and returns a bare array (no total).
+// Walk pages until a short page proves the end. A full page at the page
+// cap, a repeated page (server ignoring startAt), or a non-array response
+// means the inventory is incomplete -> throw, so the surface reports
+// unavailable (UNVERIFIED), never verified on a truncated candidate list
+// where a duplicate could hide beyond page 1.
+export async function jiraUserSearchAll(requestJira, query, { pageSize = 50, maxPages = 20 } = {}) {
+  const users = []; const seenPages = new Set(); let startAt = 0, pages = 0;
+  while (pages < maxPages) {
+    const body = await call(requestJira,
+      `/rest/api/3/user/search?query=${encodeURIComponent(query)}&startAt=${startAt}&maxResults=${pageSize}`);
+    if (!Array.isArray(body))
+      throw Object.assign(new Error('incomplete user search response: not an array'), { incomplete: true });
+    pages++;
+    const fingerprint = body.map(u => u?.accountId || '').join(',');
+    if (body.length && seenPages.has(fingerprint))
+      throw Object.assign(new Error(
+        `incomplete user search pagination: page at startAt=${startAt} repeats an earlier page; candidate inventory not exhaustive`),
+        { incomplete: true, pages });
+    seenPages.add(fingerprint);
+    users.push(...body);
+    if (body.length < pageSize) return { users, pages, complete: true };
+    startAt += body.length;
+  }
+  throw Object.assign(new Error(
+    `incomplete user search pagination: full pages remain after ${maxPages}-page cap (${users.length} candidates); candidate inventory not exhaustive`),
+    { incomplete: true, pages });
+}
+
 export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope, employee, externalEvidence, trustedConnectors }) {
   const surfaces = {}; const unavailable = [];
   const put = (key, value) => { surfaces[key] = value;
@@ -135,16 +166,19 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
     const variants = local ? [local, local.replace(/[._-]/g, ' '), local.replace(/[._-]/g, '')] : [];
     const aliasQueries = (employee?.aliases || []).map(String);
     const queries = [...new Set([email, name, ...variants, ...aliasQueries].filter(Boolean))];
-    const found = new Map();
+    const found = new Map(); let searchPages = 0;
     for (const q of queries) {
-      const body = await call(requestJira,
-        `/rest/api/3/user/search?query=${encodeURIComponent(q)}&maxResults=50`);
-      if (!Array.isArray(body)) throw new Error('incomplete user search response');
-      for (const u of body) if (u?.accountId) found.set(u.accountId, u);
+      // Exhaustive pagination per query; incomplete throws -> unavailable.
+      const { users, pages } = await jiraUserSearchAll(requestJira, q);
+      searchPages += pages;
+      for (const u of users) if (u?.accountId) found.set(u.accountId, u);
     }
-    return correlateShadowIdentities(
+    const result = correlateShadowIdentities(
       { name, email, accountId, aliases: employee?.aliases || [] },
       [...found.values()], { source: 'atlassian-api', checkedAt, searched: queries });
+    result.evidence = { ...result.evidence, searchPages, candidatesExamined: found.size,
+      pagination: 'exhaustive startAt walk until short page; incomplete would be unavailable' };
+    return result;
   });
   // No official Forge/Atlassian API exposes another user's sessions, refresh
   // tokens, trusted devices, secret-manager exposure, or delegation state.

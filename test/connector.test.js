@@ -218,3 +218,55 @@ test('external evidence: signed payload verified; digest-only/forged/stale rejec
   assert.equal(surfaces.credentialExposure.status, 'unavailable'); // digest-only rejected
   assert.equal(surfaces.delegatedAccess.status, 'unavailable'); // stale/replayed rejected
 });
+
+test('shadow pagination: duplicate beyond first 50 is found (page 2)', async () => {
+  const { jiraUserSearchAll } = await import('../src/access-connector.js');
+  const filler = Array.from({ length: 50 }, (_, i) =>
+    ({ accountId: `712020:f${i}`, displayName: `Other ${i}`, active: true }));
+  const dup = { accountId: '712020:xyz', displayName: 'Rina Prameswari',
+    emailAddress: 'rina.p2@example.com', active: true };
+  const paged = async path => {
+    const startAt = Number(path.match(/startAt=(\d+)/)[1]);
+    return { status: 200, body: startAt === 0 ? filler : startAt === 50 ? [dup] : [] };
+  };
+  const { users, pages, complete } = await jiraUserSearchAll(paged, 'Rina');
+  assert.equal(users.length, 51); assert.equal(pages, 2); assert.equal(complete, true);
+  const jira = async path => path.includes('/user/search') ? paged(path) : jiraOk(path);
+  const { surfaces } = await inspectAccess({ requestJira: jira, requestConfluence: confOk,
+    requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T,
+    employee: { name: 'Rina Prameswari', email: 'rina.prameswari@example.com' } });
+  assert.equal(surfaces.shadowIdentities.status, 'open');
+  assert.match(surfaces.shadowIdentities.detail, /rina\.p2@example\.com/);
+  assert.ok(surfaces.shadowIdentities.evidence.searchPages >= 2);
+});
+test('shadow pagination: endless full pages -> unavailable, never verified', async () => {
+  const jira = async path => {
+    if (!path.includes('/user/search')) return jiraOk(path);
+    const startAt = Number(path.match(/startAt=(\d+)/)[1]);
+    return { status: 200, body: Array.from({ length: 50 }, (_, i) =>
+      ({ accountId: `712020:u${startAt + i}`, displayName: `User ${startAt + i}`, active: true })) };
+  };
+  const { surfaces, unavailable } = await inspectAccess({ requestJira: jira,
+    requestConfluence: confOk, requestGraph: graphEmpty, accountId: '712020:abc',
+    checkedAt: T, employee: { name: 'Rina Prameswari', email: 'rina.prameswari@example.com' } });
+  assert.equal(surfaces.shadowIdentities.status, 'unavailable');
+  assert.match(surfaces.shadowIdentities.detail, /incomplete user search pagination/);
+  assert.ok(unavailable.includes('shadowIdentities'));
+});
+test('shadow pagination: repeated page (startAt ignored) -> unavailable', async () => {
+  const { jiraUserSearchAll } = await import('../src/access-connector.js');
+  const same = async () => ({ status: 200, body: Array.from({ length: 50 }, (_, i) =>
+    ({ accountId: `712020:s${i}`, displayName: `Same ${i}`, active: true })) });
+  await assert.rejects(() => jiraUserSearchAll(same, 'x'), /repeats an earlier page/);
+});
+test('shadow pagination: exact page multiple ends on empty page, complete', async () => {
+  const { jiraUserSearchAll } = await import('../src/access-connector.js');
+  const exact = async path => {
+    const startAt = Number(path.match(/startAt=(\d+)/)[1]);
+    return { status: 200, body: startAt < 100
+      ? Array.from({ length: 50 }, (_, i) => ({ accountId: `712020:e${startAt + i}`, active: true }))
+      : [] };
+  };
+  const { users, pages, complete } = await jiraUserSearchAll(exact, 'x');
+  assert.equal(users.length, 100); assert.equal(pages, 3); assert.equal(complete, true);
+});
