@@ -16,7 +16,7 @@ demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
 Teamwork Graph returns remaining team/goal context as supporting evidence.
 
-Status: development and production v3.0.0 deployed; 31/31 tests passing; forge lint clean.
+Status: development and production v3.2.0 deployed (installations up-to-date, verified via forge install list); 35/35 tests passing; forge lint clean.
 
 Honest limits: external MCP tools/list not yet proven (registered + enabled);
 no regulatory compliance claim; demo data is seeded.
@@ -42,7 +42,7 @@ Mode: six labelled DEMO-SCENARIO conditions (token open, all revoked,
 team member, unreadable source, resurrected, proof expired) plus orphan
 automation. No publish/submit before Zul approves.
 
-## Real access connector (v3.0.0)
+## Real access connector (v3.2.0)
 
 Live checks inspect the exit record named by `exitId` (or the EXIT- id carried
 by `issueKey`) against official Atlassian APIs: Jira user active state and
@@ -55,3 +55,17 @@ ownership have no official Forge API for another user, so they report
 unavailable and fail closed rather than claiming revoked. Hash chain proves
 integrity, not source truth; the connector is the independent verification.
 Revocation requests confirm success or explicit failure per surface.
+
+## Scoped SEALED (v3.2.0)
+SEALED covers ONLY surfaces explicitly in the exit record's `scope.included`,
+verified in the receipt. Surfaces outside scope (for example apiTokens and
+automation, which have no official Forge API for another user) are listed in
+the receipt and UI as **excluded with reason, not checked, no claim made**.
+If the record scope includes apiTokens/automation, their unavailable status
+forces **UNVERIFIED** — never SEALED. A record with no scope defaults to all
+surfaces in scope (fail-closed). Pagination that hits the 20-page cap with
+data remaining reports the source **unavailable (incomplete)**, never verified.
+An unregistered exit record yields UNVERIFIED identically in response,
+receipt, and hash. The global page's "Live connector check" registers
+EXIT-LIVE-CHECK for the real site account with the scoped definition above and
+inspects it through official Atlassian APIs, reporting per-source status.
