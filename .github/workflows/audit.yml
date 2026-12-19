@@ -1,8 +1,13 @@
 name: Independent Audit Pipeline
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   audit:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
