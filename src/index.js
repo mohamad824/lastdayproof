@@ -15,6 +15,7 @@ import { appendReceiptSerialized } from './receipt-store.js';
 import { principalOf, authorizeRecord, authorizeRegistration } from './core/auth.js';
 import { stripSecrets, SESSION_TYPES } from './core/detectors.js';
 import { generateConnectorKeyPair, buildSignedEvidence, completenessFor } from './core/signed-evidence.js';
+import { runTestGroupProof } from './test-group-proof.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -252,6 +253,16 @@ resolver.define('runLiveCheck', async ({ context }) => {
 });
 resolver.define('runDemoScenario', async ({ payload, context }) =>
   runCheck(demoRecord(payload?.scenario), context));
+// Live revoked-access proof (not demo): throwaway test group on this tenant,
+// principal added (OPEN), removed (verified), group deleted. Payload input
+// is ignored by design; only the calling principal is ever touched.
+resolver.define('runTestGroupProof', async ({ context }) => {
+  const requestJira = async (path, options) => {
+    const res = await api.asUser().requestJira(buildRoute(route, path), options);
+    return { status: res.status, body: await res.json().catch(() => null) };
+  };
+  return runTestGroupProof({ requestJira, principal: principalOf(context) });
+});
 // Live Resurrection Watch: rechecks registered REAL exit records through the
 // connector (not only the demo chain). A record previously SEALED whose
 // access is alive again alarms RESURRECTED and appends a fresh receipt.

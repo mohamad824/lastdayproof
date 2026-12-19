@@ -1,6 +1,6 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-- Tests: 140/140 (`npm test`), including P0 unauthorized-receipt-injection
+- Tests: 146/146 (`npm test`), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
@@ -24,3 +24,20 @@
   ready for an org admin to run with their own credentials.
 
 Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/
+
+- Connector run attempt 19 Dec 2026 (evening): `forge whoami` shows the
+  owner's Atlassian account logged in; `forge install list` shows
+  production + development installations up-to-date (Jira+Confluence).
+  `node connector/atlassian-admin.mjs --check` exit 2: ATLASSIAN_ADMIN_API_KEY,
+  SUBJECT_ACCOUNT_ID, CONNECTOR_PRIVATE_KEY_PEM, ATLASSIAN_ORG_ID all absent
+  in this environment — so the Admin API connector was run as far as
+  credentials allow (preflight) and no token inventory is claimed. The
+  connector was corrected to Atlassian's documented response shape
+  (data[]/links.next/user{id,email}/ALLOWED) with regression tests, because
+  the old shape would have produced a false-empty signed inventory.
+- Revoked-access case: live OPEN already proven on the real tenant (above).
+  The revoked counterpart is the new live test-group proof button
+  (create lastdayproof-test-* group, add principal -> OPEN read-back,
+  remove -> verified read-back, delete group); its sequence is unit-tested
+  with a stateful mock (146/146) and it must be clicked once in the
+  signed-in UI to produce the tenant receipt — not claimed until then.

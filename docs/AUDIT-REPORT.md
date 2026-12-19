@@ -32,13 +32,13 @@ unbound identity, SoD breach, forged status, unsigned external claim, empty
 inventory without completeness, bogus/empty scope, tamper, replay, forgery,
 secret stripping, resurrection. Audit found and fixed one real bug: a surface
 claiming status=verified while access=active could seal; engine now fails it.
-Full suite: 140/140 tests pass.
+Full suite: 146/146 tests pass.
 
 ## Reproducibility Audit
 Fresh clone of the public repo: code tests pass. package-lock.json committed
 19 Dec 2026; CI runs npm ci for exact-version reproducibility.
 Forge build/deploy is not in CI (needs Atlassian credentials); app deployed
-v4.9.0 dev+prod, installations up-to-date (docs/EVIDENCE.md).
+v4.10.0 dev+prod, installations up-to-date (docs/EVIDENCE.md).
 
 ## Honest limits
 MCP authenticated tools/list unproven; no real IdP connector run (no
@@ -47,6 +47,14 @@ evidence; revocation is a Jira comment request, not automatic revocation.
 
 ## Sync 19 Dec 2026
 
-Production v4.9.0; 140/140 tests. Three distinct screenshot state cards
+Production v4.10.0; 146/146 tests. Three distinct screenshot state cards
 in docs/screenshots/ (hash-distinct, DEMO-SCENARIO labelled); docs
 consistency guard `npm run check:docs` runs blocking in CI.
+
+## Sync 19 Dec 2026 (evening, v4.10.0)
+Admin API connector fixed to documented data[]/links.next/user{}/ALLOWED
+shape (old mapper dropped real tokens: false-empty risk), --check mode,
+org discovery, malformed-page refusal; live test-group revocation proof
+added (site-admin, principal-only, cleanup always); session/device API
+boundary stated in UI/README/CONNECTORS. No org API key or IdP credentials
+in this environment: no real Admin/IdP run claimed.

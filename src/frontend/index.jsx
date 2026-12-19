@@ -29,6 +29,7 @@ const SCENARIOS = [
 const App = () => {
   const [moduleKey, setModuleKey] = useState('');
   const [result, setResult] = useState(null);
+  const [proof, setProof] = useState(null);
   const [chain, setChain] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { view.getContext().then(c => setModuleKey(c.moduleKey || '')); }, []);
@@ -58,6 +59,21 @@ const App = () => {
           <Button isDisabled={busy} onClick={() => run('runSignedConnectorDemo')}>
             Run signed-connector demo (labelled)
           </Button>
+          <Heading size="medium">Live revoked-access proof (real tenant, not demo)</Heading>
+          <Text>Creates a throwaway group named lastdayproof-test-* on this site, adds only you (the signed-in principal), reads membership back (groups surface OPEN for that group), removes you, reads back again (verified: membership revoked), then deletes the group. Needs site administration; a 403 is reported honestly. Surface-level proof only — it does not seal any person's overall exit, and no account is deleted.</Text>
+          <Button isDisabled={busy} onClick={async () => { setBusy(true);
+            try { setProof(await invoke('runTestGroupProof')); } finally { setBusy(false); } }}>
+            Run live test-group revocation proof
+          </Button>
+          {proof && (
+            <Stack space="space.050">
+              <Text>Test group {proof.groupName}: before={proof.before} after={proof.after}</Text>
+              <Text>{proof.verdict}{proof.error ? ` — ${proof.error}` : ''}</Text>
+              {proof.steps?.map((s, n) => <Text key={n}>{s.at} {s.action}: {s.detail}</Text>)}
+              <Text>{proof.note}</Text>
+            </Stack>)}
+          <Heading size="medium">Session/device API boundary (official Atlassian APIs)</Heading>
+          <Text>No official Forge or Admin API lists another user's active sessions, refresh tokens, or trusted devices, and none proves they were revoked. Atlassian Administration can log out devices for managed accounts in its UI, but that action has no API read-back LastDayProof can verify, a device logout is not permanent (the account can sign in again), and a disabled account alone never proves sessions ended. The Admin API Access API lists org API tokens (read:tokens:admin, organization API key) but Atlassian states Forge and OAuth2 apps cannot access it, so connector/atlassian-admin.mjs runs outside Forge as an org admin and signs metadata-only evidence. Session/device, credential, and delegation proof therefore requires signed evidence from your IdP/admin connector (Okta/Entra/Google/secret-manager export) through the signature + completeness gate; without it those surfaces stay UNVERIFIED and SEALED is impossible.</Text>
         </Stack>
       )}
       {!isPanel && (

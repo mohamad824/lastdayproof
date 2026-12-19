@@ -17,7 +17,7 @@ demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
 Teamwork Graph returns remaining team/goal context as supporting evidence.
 
-Status: development and production v4.9.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4); 140/140 tests passing (incl. 44 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
+Status: development and production v4.10.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date); 146/146 tests passing (incl. 44 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
 Honest limits: external MCP tools/list not yet proven (registered + enabled);
 no regulatory compliance claim; demo data is seeded.
@@ -195,3 +195,30 @@ Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/
 Three distinct DEMO-SCENARIO state cards: `docs/screenshots/screenshot-1.png` (OPEN), `docs/screenshots/screenshot-2.png` (SEALED), `docs/screenshots/screenshot-3.png` (UNVERIFIED). Distinctness and
 README/audit version + test-claim consistency are enforced in CI by
 `npm run check:docs` (blocking).
+
+## External connector + revoked-access proof (v4.10.0, 19 Dec 2026)
+- **Admin API connector corrected to the documented shape:** the API Access
+  list returns `data[]` + `links.next`, owner under `user{id,email}`, live
+  status `ALLOWED`. The previous mapper read top-level fields and would have
+  dropped every real token before signing completeness — fixed, with
+  regression tests; malformed/repeating pages now refuse to attest.
+  `node connector/atlassian-admin.mjs --check` reports env presence (never
+  values). Run 19 Dec 2026 in this environment: **not ready** — no
+  organization API key / org id / connector private key is present, and no
+  Okta/Entra/Google credentials exist here, so no real-IdP/Admin run is
+  claimed. What is real here: the Forge CLI is logged in to the owner's
+  Atlassian account and both installations report up-to-date; the live
+  tenant check already returned OPEN for a still-active account.
+- **Live revoked-access proof (button, not demo):** "Run live test-group
+  revocation proof" creates a throwaway `lastdayproof-test-*` group on the
+  site, adds only the signed-in principal, reads membership back (groups
+  OPEN), removes the principal, reads back verified, deletes the group.
+  Needs site administration + `manage:jira-configuration` (added for this
+  only; payload input ignored, no account deleted). Surface-level proof;
+  it does not seal a person's exit.
+- **Session/device boundary:** no official Forge/Admin API lists another
+  user's sessions, refresh tokens, or trusted devices or proves them
+  revoked. Atlassian Administration's device logout (managed accounts) is
+  UI-only, not permanent, and has no API read-back; a disabled account
+  alone never proves sessions ended. Proof needs signed IdP/admin
+  connector evidence, else UNVERIFIED. Stated in UI, docs/CONNECTORS.md.

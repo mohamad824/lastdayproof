@@ -37,3 +37,17 @@ EXIT-SIGNED-DEMO, signs demo inventories for sessions/credential/delegated/
 apiTokens/automation, and runs the live check. Source is labelled
 `demo-reference-connector (labelled demo, not a real IdP)` in UI and receipt.
 It proves the signed-evidence path end-to-end; it is NOT IdP evidence.
+
+## Session/device boundary in detail (official APIs, checked 19 Dec 2026)
+| Surface | Official API? | What LastDayProof does |
+|---|---|---|
+| Org user API tokens | Yes: Admin API Access `GET /admin/api-access/v1/orgs/{orgId}/api-tokens`, scope `read:tokens:admin`, organization API key. Atlassian: "Forge and OAuth2 apps cannot access this REST resource." Response `data[]` + `links.next`, owner `user{id,email}`, live status `ALLOWED`. | `connector/atlassian-admin.mjs` outside Forge; `--check` preflight; org auto-discovered via `GET /admin/v1/orgs` when the key sees one org; malformed/repeating pages refuse completeness. |
+| Another user's sessions / refresh tokens / trusted devices | No official Forge/Admin API found that lists or proves revocation. Atlassian Administration UI can log out devices for managed accounts; it is immediate, not permanent (sign-in again possible; mobile can lag), API tokens keep working until revoked, and there is no API read-back. | UNVERIFIED without signed IdP evidence (Okta/Entra/Google export via `connector/sign-evidence.mjs`). Disabled account alone never proves sessions revoked. |
+| Secret-manager items, delegation/shared mailbox | No official Forge API for another user. | Signed authorized export only; metadata only, secret values rejected. |
+| Groups (live revoked proof) | Jira `POST/DELETE /rest/api/3/group`, `POST/DELETE /rest/api/3/group/user`, `GET /rest/api/3/user/groups`; site administration + `manage:jira-configuration`. | UI button creates `lastdayproof-test-*`, adds only the caller, OPEN read-back, removes, verified read-back, deletes group. Surface-level, not a person SEALED. |
+
+A personal Jira API token cannot replace the organization API key for the
+Admin APIs. Create the key in Atlassian Administration > Organization
+settings > API keys (org admin), keep it in your secret manager, and run
+the connector in your own environment; LastDayProof only receives the
+signed, metadata-only evidence.

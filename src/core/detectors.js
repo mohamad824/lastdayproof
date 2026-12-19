@@ -229,12 +229,14 @@ export function credentialSurface(ev, checkedAt, opts = {}) {
     attribution: i.attribution === 'reliable' ? 'reliable' : 'uncertain',
     rotationProof: i.rotationProof || i.revocationProof || null,
   }));
-  const live = items.filter(i => i.attribution === 'reliable' &&
-    !['revoked', 'rotated', 'disabled'].includes(String(i.status).toLowerCase()));
-  const uncertain = items.filter(i => i.attribution !== 'reliable' &&
-    !['revoked', 'rotated', 'disabled'].includes(String(i.status).toLowerCase()));
+  // 'expired' is dead only with its expiry proof (rotationProof carries
+  // expiresAt=... from the Admin API connector); bare expired is unproven.
+  const dead = i => ['revoked', 'rotated', 'disabled', 'expired']
+    .includes(String(i.status).toLowerCase());
+  const live = items.filter(i => i.attribution === 'reliable' && !dead(i));
+  const uncertain = items.filter(i => i.attribution !== 'reliable' && !dead(i));
   const unproven = items.filter(i => i.attribution === 'reliable' &&
-    ['revoked', 'rotated', 'disabled'].includes(String(i.status).toLowerCase()) && !i.rotationProof);
+    dead(i) && !i.rotationProof);
   const base = { source: ev.source, checkedAt: ev.checkedAt,
     evidence: { digest: ev.digest, items, audit: v.audit, completeness: v.completeness } };
   if (live.length) return { ...base, status: 'open', access: 'active',
