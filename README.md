@@ -17,7 +17,7 @@ demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
 Teamwork Graph returns remaining team/goal context as supporting evidence.
 
-Status: development and production v4.8.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4); 92/92 tests passing (`npm test` run in full in the repo; a fresh public clone passed 88/88 across 10 test files, with the 4 connector-script tests blocked only by sandbox temp-file restrictions); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively; incomplete pagination is unavailable, never verified.
+Status: development and production v4.9.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date v4); 96/96 tests passing (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
 Honest limits: external MCP tools/list not yet proven (registered + enabled);
 no regulatory compliance claim; demo data is seeded.
