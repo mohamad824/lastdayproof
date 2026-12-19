@@ -72,17 +72,38 @@ failure is reported in the UI, never hidden and never upgrades a verdict.
 
 ### Tenant receipt — recorded live run (19 Dec 2026)
 ```
+group: lastdayproof-test-20261219124615 (throwaway test group, caller only)
+before revocation: OPEN — membership read back present via BOTH
+  GET /rest/api/3/user/groups AND GET /rest/api/3/group/member
+after revocation: verified — membership read back absent via BOTH APIs,
+  group deleted, final absent read confirms the group name is gone
 verdict: VERIFIED-REVOKED (groups surface, test group only; never SEALED)
 receipt chain: EXIT-TEST-GROUP-PROOF
 receipt hash: ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac
 ```
-This is a surface-level revoked-access proof on a throwaway test group
-(principal added, membership read back OPEN via both APIs, principal
-removed, membership read back verified via both APIs, group deleted,
-final absent read). It does not seal a person's exit and does not prove
-sessions/devices, API tokens, or any IdP/Admin surface — those remain
-unproven without org/IdP credentials (below). Authenticated external
-MCP tools/list likewise remains unproven (above).
+This is a surface-level revoked-access proof on a throwaway test group:
+OPEN before the removal is what makes the after-state meaningful — the
+same two independent APIs that saw the membership present then saw it
+absent. It does not seal a person's exit.
+
+Explicitly UNVERIFIED after this run (unavailable, fail-closed, no claim
+made): sessionsDevices, apiTokens, automation, credentialExposure, and
+delegatedAccess. The receipt proves the groups surface only; those five
+critical surfaces still require signed external evidence (registered
+connector, signature + digest + subject binding + signed completeness
+attestation) and remain UNVERIFIED without org/IdP credentials (below).
+Authenticated external MCP tools/list likewise remains unproven (above).
+
+Session/device boundary, stated plainly: removing a principal from a
+group does not terminate that person's existing browser/mobile sessions,
+refresh tokens, trusted devices, persistent logins, or personal access
+tokens, and a disabled account alone never proves any of those ended.
+Atlassian Administration device logout (managed accounts) is UI-only,
+immediate rather than permanent (sign-in again is possible, mobile can
+lag), leaves API tokens working until separately revoked, and has no API
+read-back. Session/device proof therefore exists only as per-item
+REVOKED/ACTIVE/UNVERIFIED from authoritative signed IdP evidence;
+anything uninventoried is UNVERIFIED and blocks SEALED.
 
 Demo video: https://youtu.be/rO4c173HZu4
 

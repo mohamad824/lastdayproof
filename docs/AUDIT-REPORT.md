@@ -89,10 +89,16 @@ Tenant test-group receipt was pending at that deploy sync; superseded
 by the live-run sync below.
 
 ## Sync 19 Dec 2026 (live test-group receipt recorded)
-Live test-group revocation proof run on the tenant: verdict
-VERIFIED-REVOKED (groups surface, test group only, never a person
-SEALED), receipt hash `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` on the
-`EXIT-TEST-GROUP-PROOF` chain (docs/EVIDENCE.md). Production v4.11.0
+Live test-group revocation proof run on the tenant (group
+`lastdayproof-test-20261219124615`): membership OPEN before removal
+(both group APIs), verified absent after removal + group deleted;
+verdict VERIFIED-REVOKED (groups surface, test group only, never a
+person SEALED), receipt hash `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` on the
+`EXIT-TEST-GROUP-PROOF` chain (docs/EVIDENCE.md). Explicitly still
+UNVERIFIED (fail-closed, no claim): sessionsDevices, apiTokens,
+automation, credentialExposure, delegatedAccess — group removal does
+not terminate existing sessions/refresh tokens/trusted devices, and
+session/device proof requires signed IdP evidence. Production v4.11.0
 (Forge app version 5.1.0) deployed, Jira+Confluence installations
 up-to-date; 150/150 tests; `npm run check:docs` ok. Demo video:
 https://youtu.be/rO4c173HZu4. Still unproven: real IdP/Admin API run

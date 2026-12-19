@@ -34,6 +34,17 @@ export function checkConsistency(root = process.cwd()) {
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit], ['CONNECTORS', connectors]])
     if (!text.includes(receipt) || !text.includes('VERIFIED-REVOKED'))
       problems.push(`${name} missing live VERIFIED-REVOKED receipt ${receipt}`);
+  // The recorded run must stay fully specified everywhere: exact throwaway
+  // group, OPEN-before/verified-after sequence, and the surfaces that
+  // remain UNVERIFIED (the receipt proves groups only).
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit], ['CONNECTORS', connectors]]) {
+    if (!text.includes('lastdayproof-test-20261219124615'))
+      problems.push(`${name} missing live test group name`);
+    for (const surface of ['sessionsDevices', 'apiTokens', 'automation', 'credentialExposure', 'delegatedAccess'])
+      if (!text.includes(surface)) problems.push(`${name} missing UNVERIFIED surface ${surface}`);
+  }
+  if (!/before[^.]*OPEN/i.test(evidence) || !/after[^.]*verified/i.test(evidence))
+    problems.push('EVIDENCE missing before=OPEN / after=verified sequence');
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence]])
     if (!text.includes('https://youtu.be/rO4c173HZu4')) problems.push(`${name} missing demo video link`);
   const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click'];

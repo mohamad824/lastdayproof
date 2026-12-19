@@ -11,7 +11,8 @@ binding, manager attestation, evidence freshness, and supplied check time.
 
 Verdicts: **SEALED** (every surface revoked), **OPEN** (access still alive,
 exact surfaces named), **UNVERIFIED** (fail-closed: an unreadable source can
-never justify SEALED). Every check issues a hash-chained receipt with a
+never justify SEALED), **RESURRECTED** (access returned after SEALED; old
+receipt void). Every check issues a hash-chained receipt with a
 replay bundle anyone can re-verify. Judge Demo Mode scenarios are labelled
 demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
@@ -19,7 +20,7 @@ Teamwork Graph returns remaining team/goal context as supporting evidence.
 
 Status: production v4.11.0 deployed 19 Dec 2026 19:41 WIB (Forge app version 5.1.0, major 5), development deployed 19:39 WIB; installed in Jira+Confluence on both sites (installations up-to-date, upgrade check: already at latest); repo v4.11.0 (test-group proof receipt chain, below); 150/150 tests passing (incl. 44 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
-Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof: VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; docs/EVIDENCE.md).
+Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
 Honest limits: authenticated external MCP tools/list not yet proven (registered + enabled); real IdP/Admin API run not proven without org/IdP credentials;
 no regulatory compliance claim; demo data is seeded.
@@ -43,7 +44,8 @@ previous-hash chain — the chain proves integrity, not source truth. SEALED
 covers only the verified inventory scope named in the receipt. Judge Demo
 Mode: six labelled DEMO-SCENARIO conditions (token open, all revoked,
 team member, unreadable source, resurrected, proof expired) plus orphan
-automation. No publish/submit before the project owner approves.
+automation. (Submitted on Devpost 19 Dec 2026 after owner approval:
+https://devpost.com/software/lastdayproof.)
 
 ## Real access connector (v3.3.0)
 
@@ -81,7 +83,7 @@ EXIT-LIVE-CHECK for the real site account with the full critical baseline in sco
 inspects it through official Atlassian APIs, reporting per-source status.
 ## Live tenant proof (18 Dec 2026)
 
-Run live connector check on a real Atlassian tenant returned **OPEN** for a still-active account: in-scope surfaces read from official APIs (Jira active, Confluence resolvable, groups, assigned issues, watchers, shared pages, team, goal). OPEN is correct here: access is still alive, so LastDayProof never claims SEALED.
+Run live connector check on a real Atlassian tenant returned **OPEN** for a still-active account: in-scope surfaces read from official APIs (Jira active, Confluence resolvable, groups, assigned issues, watchers, shared pages, team, goal). OPEN is correct here: access is still alive, so LastDayProof never claims SEALED. Later tenant re-check likewise OPEN 8/21 rules passing, with sessionsDevices, apiTokens, automation, credentialExposure, and delegatedAccess unavailable/UNVERIFIED without signed external evidence (docs/EVIDENCE.md).
 
 ## Hardening (19 Dec 2026)
 - **Revocation honesty:** request_revocation only posts a Jira comment
@@ -218,10 +220,17 @@ README/audit version + test-claim consistency are enforced in CI by
   OPEN), removes the principal, reads back verified, deletes the group.
   Needs site administration + `manage:jira-configuration` (added for this
   only; payload input ignored, no account deleted). Surface-level proof;
-  it does not seal a person's exit. Run live on the tenant 19 Dec 2026:
-  verdict **VERIFIED-REVOKED**, receipt hash
+  it does not seal a person's exit. Run live on the tenant 19 Dec 2026
+  (group `lastdayproof-test-20261219124615`): before removal membership
+  read back **OPEN** via both APIs; after removal read back **verified**
+  absent via both APIs, group deleted, final absent read; verdict
+  **VERIFIED-REVOKED**, receipt hash
   `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` on the
-  `EXIT-TEST-GROUP-PROOF` chain (docs/EVIDENCE.md).
+  `EXIT-TEST-GROUP-PROOF` chain (docs/EVIDENCE.md). This proves the
+  groups surface only: sessionsDevices, apiTokens, automation,
+  credentialExposure, and delegatedAccess remain explicitly
+  **UNVERIFIED** (unavailable, fail-closed) without signed external
+  evidence — the receipt makes no claim about them.
 - **Test-group proof receipt chain (v4.11.0, deployed dev+prod 19 Dec 2026):** the
   proof now reads membership back two independent ways (principal's group
   list AND the group's member list, before and after), deletes the group
@@ -235,7 +244,14 @@ README/audit version + test-claim consistency are enforced in CI by
   (fail-closed, unit-tested). 150/150 tests.
 - **Session/device boundary:** no official Forge/Admin API lists another
   user's sessions, refresh tokens, or trusted devices or proves them
-  revoked. Atlassian Administration's device logout (managed accounts) is
-  UI-only, not permanent, and has no API read-back; a disabled account
-  alone never proves sessions ended. Proof needs signed IdP/admin
-  connector evidence, else UNVERIFIED. Stated in UI, docs/CONNECTORS.md.
+  revoked. Removing group membership (as in the live proof above) does
+  not terminate existing browser/mobile sessions, refresh tokens, trusted
+  devices, persistent logins, or personal access tokens. Atlassian
+  Administration's device logout (managed accounts) is UI-only, immediate
+  rather than permanent (sign-in again possible, mobile can lag), leaves
+  API tokens working until separately revoked, and has no API read-back;
+  a disabled account alone never proves sessions ended. Proof exists only
+  as per-item REVOKED/ACTIVE/UNVERIFIED from authoritative signed
+  IdP/admin connector evidence with a signed completeness attestation;
+  uninventoried item types are UNVERIFIED and block SEALED. Stated in UI,
+  docs/CONNECTORS.md, docs/EVIDENCE.md.
