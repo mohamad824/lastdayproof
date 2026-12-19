@@ -27,6 +27,20 @@ export function checkConsistency(root = process.cwd()) {
   const claims = [...readme.matchAll(/(\d+)\/(\d+) tests/g)].map(m => m[1]);
   if (!claims.length || new Set(claims).size !== 1) problems.push(`README test claims inconsistent: ${claims.join(',')}`);
   if (!readme.includes('check:docs')) problems.push('README missing check:docs guard mention');
+  // Current-state claims must not regress to pre-receipt / pre-video wording,
+  // and the recorded live receipt + demo video must stay in sync everywhere.
+  const connectors = read('docs/CONNECTORS.md');
+  const receipt = 'ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac';
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit], ['CONNECTORS', connectors]])
+    if (!text.includes(receipt) || !text.includes('VERIFIED-REVOKED'))
+      problems.push(`${name} missing live VERIFIED-REVOKED receipt ${receipt}`);
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence]])
+    if (!text.includes('https://youtu.be/rO4c173HZu4')) problems.push(`${name} missing demo video link`);
+  const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click'];
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit], ['CONNECTORS', connectors]])
+    for (const s of stale) if (text.includes(s)) problems.push(`${name} stale claim: ${s}`);
+  const allClaims = [readme, audit, evidence].flatMap(t => [...t.matchAll(/(\d+)\/(\d+) tests/g)].map(m => m[1]));
+  if (new Set(allClaims).size !== 1) problems.push(`test claims inconsistent across docs: ${allClaims.join(',')}`);
   const shots = readdirSync(join(root, 'docs/screenshots')).filter(f => f.endsWith('.png')).sort();
   const hashes = shots.map(f => createHash('sha256').update(readFileSync(join(root, 'docs/screenshots', f))).digest('hex'));
   if (shots.length < 3 || new Set(hashes).size !== shots.length) problems.push('screenshots missing or duplicate');

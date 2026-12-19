@@ -19,7 +19,9 @@ Teamwork Graph returns remaining team/goal context as supporting evidence.
 
 Status: production v4.11.0 deployed 19 Dec 2026 19:41 WIB (Forge app version 5.1.0, major 5), development deployed 19:39 WIB; installed in Jira+Confluence on both sites (installations up-to-date, upgrade check: already at latest); repo v4.11.0 (test-group proof receipt chain, below); 150/150 tests passing (incl. 44 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
-Honest limits: external MCP tools/list not yet proven (registered + enabled);
+Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof: VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; docs/EVIDENCE.md).
+
+Honest limits: authenticated external MCP tools/list not yet proven (registered + enabled); real IdP/Admin API run not proven without org/IdP credentials;
 no regulatory compliance claim; demo data is seeded.
 
 Differentiation: the Marketplace is crowded with offboarding/IGA
@@ -88,8 +90,9 @@ Run live connector check on a real Atlassian tenant returned **OPEN** for a stil
   Stated in UI, manifest, skill, and every action response.
 - **Hash-chain concurrency:** receipt appends serialize per exit record
   (promise queue + cross-instance KVS lock + head re-read/verify/rebuild),
-  so concurrent checks cannot fork the chain. Tested with 12 concurrent
-  appends. Honest limit: KVS has no compare-and-set, so the lock narrows
+  so concurrent checks cannot fork the chain. Tested with 12 concurrent appends and 16 concurrent cross-instance
+  appends (two independent appenders, one chain). Honest limit: KVS has
+  no compare-and-set, so the lock narrows
   the race window; head-verify/rebuild is the last defence.
 - **Live Resurrection Watch:** monitors every registered real exit record
   the caller owns, rechecking through official APIs; access alive again
@@ -215,10 +218,10 @@ README/audit version + test-claim consistency are enforced in CI by
   OPEN), removes the principal, reads back verified, deletes the group.
   Needs site administration + `manage:jira-configuration` (added for this
   only; payload input ignored, no account deleted). Surface-level proof;
-  it does not seal a person's exit. This button is live in production
-  v4.11.0; its tenant receipt is documented in docs/EVIDENCE.md once
-  clicked in the signed-in UI (not claimed before that click — the
-  deploy itself is not a tenant receipt).
+  it does not seal a person's exit. Run live on the tenant 19 Dec 2026:
+  verdict **VERIFIED-REVOKED**, receipt hash
+  `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` on the
+  `EXIT-TEST-GROUP-PROOF` chain (docs/EVIDENCE.md).
 - **Test-group proof receipt chain (v4.11.0, deployed dev+prod 19 Dec 2026):** the
   proof now reads membership back two independent ways (principal's group
   list AND the group's member list, before and after), deletes the group

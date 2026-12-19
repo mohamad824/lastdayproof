@@ -85,6 +85,16 @@ Up-to-date on both. Pre-deploy: 150/150 tests, check:docs ok, forge
 lint clean. The earlier "no Forge login credential" note was a
 config-home issue: the owner's CLI credential lives under
 codegeist-2026/.forge-home and `forge whoami` succeeds with that HOME.
-Tenant test-group receipt is still NOT claimed: it requires one click
-of "Run live test-group revocation proof" in the signed-in production
-Jira global page; template + runbook in docs/EVIDENCE.md.
+Tenant test-group receipt was pending at that deploy sync; superseded
+by the live-run sync below.
+
+## Sync 19 Dec 2026 (live test-group receipt recorded)
+Live test-group revocation proof run on the tenant: verdict
+VERIFIED-REVOKED (groups surface, test group only, never a person
+SEALED), receipt hash `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` on the
+`EXIT-TEST-GROUP-PROOF` chain (docs/EVIDENCE.md). Production v4.11.0
+(Forge app version 5.1.0) deployed, Jira+Confluence installations
+up-to-date; 150/150 tests; `npm run check:docs` ok. Demo video:
+https://youtu.be/rO4c173HZu4. Still unproven: real IdP/Admin API run
+(no org/IdP credentials in this environment) and authenticated
+external MCP tools/list.

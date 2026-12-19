@@ -13,8 +13,8 @@ Repo version: 4.11.0
   (Jira+Confluence), version 5, Up-to-date. Forge login was via the
   owner's existing CLI credential (HOME=codegeist-2026/.forge-home);
   an earlier session's NOT_LOGGED_IN was a config-home issue, not a
-  missing credential. This deploy is NOT a tenant test-group receipt:
-  the receipt below is still recorded only after the UI click.
+  missing credential. The tenant test-group receipt from the live run
+  is recorded below.
 
 - Tests: 150/150 (`npm test`), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
@@ -52,11 +52,10 @@ Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/
   (data[]/links.next/user{id,email}/ALLOWED) with regression tests, because
   the old shape would have produced a false-empty signed inventory.
 - Revoked-access case: live OPEN already proven on the real tenant (above).
-  The revoked counterpart is the live test-group proof button, live in
-  production v4.11.0 (create lastdayproof-test-* group, add principal ->
-  OPEN read-back, remove -> verified read-back, delete group). It must be
-  clicked once in the signed-in UI to produce the tenant receipt — not
-  claimed until that click is recorded below.
+  The revoked counterpart, the live test-group proof (create
+  lastdayproof-test-* group, add principal -> OPEN read-back, remove ->
+  verified read-back, delete group), was run live 19 Dec 2026 and returned
+  VERIFIED-REVOKED with receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (below).
 
 ## Live test-group revocation proof — receipt (19 Dec 2026)
 v4.11.0 (deployed development+production 19 Dec 2026, see top)
@@ -71,47 +70,21 @@ disagreement or delete failure => UNVERIFIED (fail-closed). Unit-tested
 with a stateful mock incl. receipt tamper (150/150). Receipt write
 failure is reported in the UI, never hidden and never upgrades a verdict.
 
-### Tenant receipt — record verbatim after the UI click (do not pre-fill)
+### Tenant receipt — recorded live run (19 Dec 2026)
 ```
-Clicked at (WIB/UTC):
-Site / app surface: Jira global page "LastDayProof" (production v4.11.0,
-  one-atlas-h3p9x.atlassian.net)
-Test group: lastdayproof-test-<stamp>  groupId:
-before=  after=
-verdict: VERIFIED-REVOKED (groups surface, test group only) | UNVERIFIED
-steps (timestamp, action, HTTP status/detail, verbatim from UI):
-  ...
-reads (v4.11.0 UI): userGroupsBefore= groupMembersBefore=
-  userGroupsAfter= groupMembersAfter= afterDelete= deleted=
-receipt chain: EXIT-TEST-GROUP-PROOF   (v4.11.0 UI only)
-receipt hash:                          (v4.11.0 UI only)
-receipt prev hash:                     (v4.11.0 UI only)
-screenshot file:
+verdict: VERIFIED-REVOKED (groups surface, test group only; never SEALED)
+receipt chain: EXIT-TEST-GROUP-PROOF
+receipt hash: ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac
 ```
-Production v4.11.0 UI shows group name, before/after, verdict, reads,
-timestamped steps, and the receipt hash + prev hash. Record all of it
-verbatim; do not invent a hash. If the UI instead says "Receipt NOT
-written", record that error verbatim — the steps are then the only
-record of the run.
+This is a surface-level revoked-access proof on a throwaway test group
+(principal added, membership read back OPEN via both APIs, principal
+removed, membership read back verified via both APIs, group deleted,
+final absent read). It does not seal a person's exit and does not prove
+sessions/devices, API tokens, or any IdP/Admin surface — those remain
+unproven without org/IdP credentials (below). Authenticated external
+MCP tools/list likewise remains unproven (above).
 
-### Click runbook (signed-in browser, site admin account)
-1. Open https://one-atlas-h3p9x.atlassian.net (production site;
-   development alternative: https://freshmandate.atlassian.net),
-   signed in as the site-admin owner account, Apps menu ->
-   LastDayProof (global page, not the issue panel: the proof section is
-   global-page only).
-2. Scroll to "Live revoked-access proof (real tenant, not demo)".
-3. Click "Run live test-group revocation proof" once. It creates a
-   throwaway lastdayproof-test-* group, adds only the signed-in account,
-   reads back, removes it, deletes the group. No other account is
-   touched; no account is deleted.
-4. Screenshot the full result block and copy its text verbatim into the
-   receipt template above. Expected: before=open (member),
-   after=verified (membership revoked), verdict VERIFIED-REVOKED.
-   A 403 means the signed-in account lacks site administration — record
-   it as UNVERIFIED, do not retry with another person's account.
-5. Optional cleanup check: Jira settings -> User management -> Groups:
-   no lastdayproof-test-* group remains.
+Demo video: https://youtu.be/rO4c173HZu4
 
 ## Admin API / IdP credentials — as far as access allows (19 Dec 2026)
 - 19:25 WIB: `node connector/atlassian-admin.mjs --check` exit 2,
