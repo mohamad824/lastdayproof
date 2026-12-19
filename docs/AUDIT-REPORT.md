@@ -44,3 +44,9 @@ v4.9.0 dev+prod, installations up-to-date (docs/EVIDENCE.md).
 MCP authenticated tools/list unproven; no real IdP connector run (no
 credentials); session/credential/delegated proof needs signed connector
 evidence; revocation is a Jira comment request, not automatic revocation.
+
+## Sync 19 Dec 2026
+
+Production v4.9.0; 140/140 tests. Three distinct screenshot state cards
+in docs/screenshots/ (hash-distinct, DEMO-SCENARIO labelled); docs
+consistency guard `npm run check:docs` runs blocking in CI.

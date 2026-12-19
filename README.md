@@ -189,3 +189,9 @@ evidence — which is why live checks re-inspect sources instead of trusting
 stored snapshots or receipts.
 
 Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/
+
+## Screenshots (verified live UI states, 19 Dec 2026)
+
+Three distinct DEMO-SCENARIO state cards: `docs/screenshots/screenshot-1.png` (OPEN), `docs/screenshots/screenshot-2.png` (SEALED), `docs/screenshots/screenshot-3.png` (UNVERIFIED). Distinctness and
+README/audit version + test-claim consistency are enforced in CI by
+`npm run check:docs` (blocking).
