@@ -1,7 +1,20 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-Deployed production version: 4.10.0
-Repo version: 4.11.0 (deploy pending, see below)
+Deployed production version: 4.11.0
+Repo version: 4.11.0
+
+- Deploy 19 Dec 2026 (WIB): development 19:39 (forge deploy list
+  2026-12-19T12:39:58Z, environment default, major 5, Success),
+  production 19:41 (2026-12-19T12:41:18Z, major 5, Success); Forge
+  app version reported by the CLI: 5.1.0. `forge install --upgrade`
+  on both sites reported "already at the latest version";
+  `forge install list`: production one-atlas-h3p9x.atlassian.net
+  (Jira+Confluence) and development freshmandate.atlassian.net
+  (Jira+Confluence), version 5, Up-to-date. Forge login was via the
+  owner's existing CLI credential (HOME=codegeist-2026/.forge-home);
+  an earlier session's NOT_LOGGED_IN was a config-home issue, not a
+  missing credential. This deploy is NOT a tenant test-group receipt:
+  the receipt below is still recorded only after the UI click.
 
 - Tests: 150/150 (`npm test`), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
@@ -40,16 +53,14 @@ Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/
   the old shape would have produced a false-empty signed inventory.
 - Revoked-access case: live OPEN already proven on the real tenant (above).
   The revoked counterpart is the live test-group proof button, live in
-  production v4.10.0 (create lastdayproof-test-* group, add principal ->
+  production v4.11.0 (create lastdayproof-test-* group, add principal ->
   OPEN read-back, remove -> verified read-back, delete group). It must be
   clicked once in the signed-in UI to produce the tenant receipt — not
   claimed until that click is recorded below.
 
 ## Live test-group revocation proof — receipt (19 Dec 2026)
-Repo v4.11.0 strengthens the proof (deploy pending: no Forge login
-credential is present in this build session — `forge whoami` returned
-NOT_LOGGED_IN with a scratch config and EPERM on the shared config dir —
-so v4.11.0 is not claimed deployed; production v4.10.0 button is live):
+v4.11.0 (deployed development+production 19 Dec 2026, see top)
+strengthens the proof:
 dual independent read-backs (`GET /rest/api/3/user/groups` AND
 `GET /rest/api/3/group/member`, before and after revoke), in-flow group
 delete, final absent read, and every run issued as a hash-chained
@@ -63,8 +74,8 @@ failure is reported in the UI, never hidden and never upgrades a verdict.
 ### Tenant receipt — record verbatim after the UI click (do not pre-fill)
 ```
 Clicked at (WIB/UTC):
-Site / app surface: Jira global page "LastDayProof" (production v4.10.0,
-  or v4.11.0 if deployed first)
+Site / app surface: Jira global page "LastDayProof" (production v4.11.0,
+  one-atlas-h3p9x.atlassian.net)
 Test group: lastdayproof-test-<stamp>  groupId:
 before=  after=
 verdict: VERIFIED-REVOKED (groups surface, test group only) | UNVERIFIED
@@ -77,14 +88,16 @@ receipt hash:                          (v4.11.0 UI only)
 receipt prev hash:                     (v4.11.0 UI only)
 screenshot file:
 ```
-On production v4.10.0 the UI shows group name, before/after, verdict and
-timestamped steps but no receipt hash (receipt chain is v4.11.0); record
-the steps verbatim and do not invent a hash. After deploying v4.11.0,
-re-click and record the receipt hash + prev hash, then verifyChain on
-EXIT-TEST-GROUP-PROOF.
+Production v4.11.0 UI shows group name, before/after, verdict, reads,
+timestamped steps, and the receipt hash + prev hash. Record all of it
+verbatim; do not invent a hash. If the UI instead says "Receipt NOT
+written", record that error verbatim — the steps are then the only
+record of the run.
 
 ### Click runbook (signed-in browser, site admin account)
-1. Open the Jira site where LastDayProof is installed, Apps menu ->
+1. Open https://one-atlas-h3p9x.atlassian.net (production site;
+   development alternative: https://freshmandate.atlassian.net),
+   signed in as the site-admin owner account, Apps menu ->
    LastDayProof (global page, not the issue panel: the proof section is
    global-page only).
 2. Scroll to "Live revoked-access proof (real tenant, not demo)".

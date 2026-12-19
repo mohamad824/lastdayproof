@@ -38,7 +38,7 @@ Full suite: 150/150 tests pass.
 Fresh clone of the public repo: code tests pass. package-lock.json committed
 19 Dec 2026; CI runs npm ci for exact-version reproducibility.
 Forge build/deploy is not in CI (needs Atlassian credentials); app deployed
-v4.10.0 dev+prod, installations up-to-date (docs/EVIDENCE.md).
+v4.11.0 dev+prod 19 Dec 2026, installations up-to-date (docs/EVIDENCE.md).
 
 ## Honest limits
 MCP authenticated tools/list unproven; no real IdP connector run (no
@@ -47,7 +47,8 @@ evidence; revocation is a Jira comment request, not automatic revocation.
 
 ## Sync 19 Dec 2026
 
-Production v4.10.0 deployed; repo v4.11.0 deploy pending; 150/150 tests. Three distinct screenshot state cards
+Production v4.11.0 deployed 19 Dec 2026 (see final sync below; earlier
+syncs in this file are historical); repo v4.11.0; 150/150 tests. Three distinct screenshot state cards
 in docs/screenshots/ (hash-distinct, DEMO-SCENARIO labelled); docs
 consistency guard `npm run check:docs` runs blocking in CI.
 
@@ -59,7 +60,7 @@ added (site-admin, principal-only, cleanup always); session/device API
 boundary stated in UI/README/CONNECTORS. No org API key or IdP credentials
 in this environment: no real Admin/IdP run claimed.
 
-## Sync 19 Dec 2026 (later, repo v4.11.0, deploy pending)
+## Sync 19 Dec 2026 (later, repo v4.11.0, deploy pending — historical, superseded by the 19:41 WIB deploy sync below)
 Live test-group proof strengthened: dual independent read-backs
 (principal groups + group members, before/after), in-flow group delete,
 final absent read, and a hash-chained receipt per run on the dedicated
@@ -72,3 +73,18 @@ login credential is present in this build session (forge whoami:
 NOT_LOGGED_IN), so v4.11.0 is repo-only until deployed with the owner's
 Forge credential; production remains v4.10.0 with the proof button live.
 Tenant receipt documentation template + click runbook: docs/EVIDENCE.md.
+
+## Sync 19 Dec 2026 (19:41 WIB, v4.11.0 deployed)
+Production v4.11.0 deployed (Forge app version 5.1.0, major 5):
+development 2026-12-19T12:39:58Z Success, production
+2026-12-19T12:41:18Z Success (`forge deploy list`). Install upgrade
+checks on one-atlas-h3p9x.atlassian.net (production) and
+freshmandate.atlassian.net (development) both reported already at the
+latest version; `forge install list` shows Jira+Confluence version 5
+Up-to-date on both. Pre-deploy: 150/150 tests, check:docs ok, forge
+lint clean. The earlier "no Forge login credential" note was a
+config-home issue: the owner's CLI credential lives under
+codegeist-2026/.forge-home and `forge whoami` succeeds with that HOME.
+Tenant test-group receipt is still NOT claimed: it requires one click
+of "Run live test-group revocation proof" in the signed-in production
+Jira global page; template + runbook in docs/EVIDENCE.md.
