@@ -14,7 +14,7 @@
   "name": "lastdayproof",
   "private": true,
   "scripts": {
-    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js"
+    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js test/adversarial.test.js"
   },
   "type": "module",
   "version": "0.1.0",

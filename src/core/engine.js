@@ -103,7 +103,7 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
   for (const [key, field, label] of SURFACES.filter(([, f]) => scope.included.includes(f))) {
     const s = effectiveSurface(record, field);
     const status = s?.status || (s?.access === 'revoked' ? 'verified' : s ? 'open' : 'unavailable');
-    add(key, status === 'verified',
+    add(key, status === 'verified' && s?.access !== 'active', // inconsistent verified+active never passes
       s ? `${label}: ${status}${s.detail ? ' — ' + s.detail : ''} [${s.source || 'snapshot'}${s.checkedAt ? ' @ ' + s.checkedAt : ''}]`
         : `${label}: unavailable — no evidence`);
   }
@@ -121,7 +121,7 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
   const inScope = SURFACES.filter(([, f]) => scope.included.includes(f));
   const eff = field => effectiveSurface(record, field);
   const surfaceFailed = inScope.some(([k, field]) =>
-    eff(field)?.status === 'open' ||
+    eff(field)?.status === 'open' || eff(field)?.access === 'active' ||
     (eff(field) && !eff(field).status && eff(field).access !== 'revoked'));
   const surfaceUnavailable = inScope.some(([, field]) =>
     !eff(field) || eff(field).status === 'unavailable')
