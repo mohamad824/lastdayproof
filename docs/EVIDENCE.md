@@ -1,6 +1,6 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-- Tests: 96/96 (`npm test`), including P0 unauthorized-receipt-injection
+- Tests: 140/140 (`npm test`), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
