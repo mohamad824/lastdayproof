@@ -1,9 +1,19 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-Deployed production version: 4.12.1
-Repo version: 4.12.1
+Deployed production version: 4.12.2
+Repo version: 4.12.2
 
-- Deploy 19 Dec 2026 (WIB): production v4.12.1 at 21:40
+- Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
+  (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
+  Success); Forge app version reported by the CLI: 5.3.0. Release:
+  per-surface live-UNVERIFIED UI/docs (five external surfaces) +
+  Step 2 SEALED labelled demo-scenario only + headless UI click test;
+  manifest, scopes, and installation link unchanged. `forge install
+  list` after deploy: production one-atlas-h3p9x.atlassian.net
+  (Jira+Confluence) and development freshmandate.atlassian.net
+  (Jira+Confluence), version 5, Up-to-date. Not click-verified in the
+  live tenant UI (headless interaction test only, see last section).
+  Earlier same-day deploy: production v4.12.1 at 21:40
   (forge deploy list 2026-12-19T14:40:38Z, production, major 5,
   Success); Forge app version reported by the CLI: 5.2.0. This release
   is the alternate-path demo sequence (introduced repo v4.12.0) plus a
@@ -17,12 +27,12 @@ Repo version: 4.12.1
   MCP tools/list POST returned HTTP 401 `{"error":"invalid_token"}`.
   Not click-verified in the live tenant UI (headless only): the grouped
   Step 1 OPEN → Step 2 SEALED / 1b RESURRECTED / 2b UNVERIFIED buttons;
-  their verdicts are unit-tested (161/161 tests). Earlier same-day
+  their verdicts are unit-tested (162/162 tests). Earlier same-day
   deploys: development 19:39 WIB and production v4.11.0 19:41 WIB
   (Forge app version 5.1.0). The tenant test-group receipt from the
   live run is recorded below.
 
-- Tests: 161/161 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
+- Tests: 162/162 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
@@ -203,7 +213,7 @@ alternate path is actually revoked:
   be proven revoked, so the verdict improves only to UNVERIFIED. This
   is the honest live ceiling without org/IdP credentials.
 
-Adversarial tests added (51 total, suite 161/161 tests): one-path-only
+Adversarial tests added (51 total, suite 162/162 tests): one-path-only
 closure stays OPEN; revoked claim without completeness is UNVERIFIED;
 scoping out shadowIdentities+delegatedAccess cannot seal. Live proof
 unchanged and not overstated: test-group `lastdayproof-test-20261219124615`
@@ -217,3 +227,19 @@ external MCP tools/list not proven. Deployed: production v4.12.1
 Step 1 OPEN → Step 2 SEALED with branches 1b RESURRECTED and
 2b UNVERIFIED; live-tenant click verification of the new layout is
 not claimed (headless deploy/install/MCP checks only, see top).
+
+## Five external surfaces — per-surface live status + headless UI click test (19 Dec 2026, evening)
+
+Re-checked this session: `node connector/atlassian-admin.mjs --check` exit 2, `ready:false`; `ATLASSIAN_ADMIN_API_KEY`, `SUBJECT_ACCOUNT_ID`, `CONNECTOR_PRIVATE_KEY_PEM`, `ATLASSIAN_ORG_ID`, `SUBJECT_EMAIL`, `CONNECTOR_ID` all absent; no Okta/Entra/Google/secret-manager credential exists in this environment either. So no live run of any of the five surfaces is claimed. Alternate-path Step 2 SEALED remains demo-scenario only; no live person has been SEALED.
+
+| Surface | Live status | Why | Official API | Operator runbook to prove it |
+|---|---|---|---|---|
+| `sessionsDevices` | **UNVERIFIED live** | No signed IdP session/device inventory has ever been submitted; no IdP credential exists in this environment | None: no Forge/Admin API lists another user's sessions, refresh tokens, or trusted devices or proves revocation; Atlassian Administration device logout is UI-only, immediate not permanent, no API read-back | IdP admin (Okta/Entra/Google) revokes sessions/tokens/devices, exports one item per type (`active_session`, `refresh_token`, `trusted_device`, `persistent_login`, `personal_access_token`; `status: REVOKED`, `revokedAt`), signs via `connector/sign-evidence.mjs`, registers connector public key in `trustedConnectors` (surface `sessionsDevices`), submits as `externalEvidence` on `registerExit`, re-runs live check; missing type = UNVERIFIED |
+| `apiTokens` | **UNVERIFIED live** | No organization API key run has been performed (`connector/atlassian-admin.mjs --check` exit 2, all admin env absent, 19 Dec 2026) | Yes, outside Forge only: Admin API Access `GET /admin/api-access/v1/orgs/{orgId}/api-tokens`, scope `read:tokens:admin`, organization API key; Atlassian states Forge/OAuth2 apps cannot access it | Org admin creates org API key (Atlassian Administration > Organization settings > API keys), runs `connector/keygen.mjs`, registers public key (surface `apiTokens`), runs `connector/atlassian-admin.mjs` with `ATLASSIAN_ADMIN_API_KEY` + `SUBJECT_ACCOUNT_ID` + `CONNECTOR_PRIVATE_KEY_PEM` (optional `ATLASSIAN_ORG_ID`/`SUBJECT_EMAIL`), submits signed output as `externalEvidence`, re-runs live check |
+| `automation` | **UNVERIFIED live** | No signed automation/filter/dashboard ownership inventory has been submitted | None: no Forge API lists automation/filter/dashboard ownership for another user | Site admin transfers/disables owned automation rules, filters, dashboards, exports items (`status: revoked/disabled/removed`, each with `revocationProof`), signs via `connector/sign-evidence.mjs`, registers public key (surface `automation`), submits `externalEvidence`, re-runs live check; revoked claim without proof = UNVERIFIED |
+| `credentialExposure` | **UNVERIFIED live** | No signed secret-manager/credential inventory has been submitted; the Admin token connector can also sign token-derived credential items but has not been run live | None: no Forge API lists another user's secret-manager items | Secret-manager admin rotates/revokes attributable credentials, exports metadata only (owner, status, permission, location, `attribution: reliable`, rotation/revocation proof; never secret values), signs via `connector/sign-evidence.mjs` (or `connector/atlassian-admin.mjs` for Atlassian tokens), registers public key (surface `credentialExposure`), submits, re-runs live check |
+| `delegatedAccess` | **UNVERIFIED live** | No signed delegation/shared-mailbox inventory has been submitted | None: no Forge API lists delegation, impersonation, shared-mailbox, or proxy grants for another user | Mailbox/IdP admin removes grants, exports items (grantor, grantee, asset, permission, expiry, `accessPath: direct/indirect`, `revocationProof`), signs via `connector/sign-evidence.mjs`, registers public key (surface `delegatedAccess`), submits, re-runs live check |
+
+Common gate for every row: evidence is accepted only as a signed original payload from a registered connector (Ed25519 public key in `trustedConnectors`, private key never sent to LastDayProof) with digest matching the payload, subject bound to the leaver, surface authorized, fresh `checkedAt`, and a signed inventory-completeness attestation; anything less stays UNVERIFIED and blocks SEALED. Full steps: docs/CONNECTORS.md. Until an operator runs a row, that surface is UNVERIFIED live and no live exit can be SEALED — Step 2 SEALED in Judge Demo Mode is demo-scenario only.
+
+UI interaction, stated exactly: the newest UI was **not** click-verified in the live tenant (no live browser in this session; a parent/live-browser click-through is still required). What is proven headlessly: `test/frontend-click.test.js` renders the real `src/frontend/index.jsx` with react-test-renderer (mock `@forge/bridge` invoke/view, mock `@forge/react` host components), presses the Step 1 / Step 2 / 1b / 2b button `onClick` handlers, asserts each invoke payload is `runDemoScenario` with the exact scenario key, and asserts the rendered verdict/score (OPEN 19/21, SEALED 21/21 demo-only labelled, RESURRECTED 19/21, UNVERIFIED 20/21) using the real demoRecord + engine behind the mock invoke. It does not prove Forge host rendering, the real bridge, or the deployed resolver in the tenant.

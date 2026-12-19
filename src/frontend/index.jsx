@@ -33,8 +33,8 @@ const ALTERNATE_PATH = [
     'Step 1 — Main account revoked, alternate path alive',
     'Primary Jira/Confluence/groups/tokens verified revoked, but a shadow identity (still in finance-approvers) plus delegated/shared-mailbox grants are still live. The recorded revocation request proves nothing. Expect OPEN (19/21).'],
   ['alternate-path-revoked', '2', 'SEALED',
-    'Step 2 — Alternate path revoked, then re-checked',
-    'Shadow candidate disabled and removed, delegated grants revoked with proof, every critical surface proven in the demo. Expect SEALED (21/21, demo only).'],
+    'Step 2 — Alternate path revoked, then re-checked (demo-scenario only)',
+    'DEMO ONLY — not a live SEALED. No live person has been sealed: live, sessionsDevices/apiTokens/automation/credentialExposure/delegatedAccess are UNVERIFIED without signed external evidence, so the live ceiling is UNVERIFIED (branch 2b). In this labelled demo, shadow candidate disabled and removed, delegated grants revoked with proof, every critical surface proven. Expect SEALED (21/21, demo only).'],
   ['alternate-path-resurrected', '1b', 'RESURRECTED',
     'Branch 1b — Same alternate path returns after SEALED',
     'Access came back after a previous SEALED, so the old proof is void. Expect RESURRECTED (19/21).'],
@@ -95,6 +95,13 @@ const App = () => {
             </Stack>)}
           <Heading size="medium">Session/device API boundary (official Atlassian APIs)</Heading>
           <Text>No official Forge or Admin API lists another user's active sessions, refresh tokens, or trusted devices, and none proves they were revoked. Atlassian Administration can log out devices for managed accounts in its UI, but that action has no API read-back LastDayProof can verify, a device logout is not permanent (the account can sign in again), and a disabled account alone never proves sessions ended. The Admin API Access API lists org API tokens (read:tokens:admin, organization API key) but Atlassian states Forge and OAuth2 apps cannot access it, so connector/atlassian-admin.mjs runs outside Forge as an org admin and signs metadata-only evidence. Session/device, credential, and delegation proof therefore requires signed evidence from your IdP/admin connector (Okta/Entra/Google/secret-manager export) through the signature + completeness gate; without it those surfaces stay UNVERIFIED and SEALED is impossible.</Text>
+          <Heading size="medium">Five external surfaces — live status: UNVERIFIED (all five)</Heading>
+          <Text>No live SEALED exists. Each surface below is UNVERIFIED live today because no org-admin/IdP credential has been run against it (connector preflight: all admin env absent). Demo SEALED states below are labelled demo-scenario only. Operator runbook per surface: docs/CONNECTORS.md.</Text>
+          <Text>sessionsDevices — live UNVERIFIED. Why: no signed IdP session/device inventory has been submitted. Official API: none in Forge/Admin lists another user's sessions, refresh tokens, or trusted devices or proves revocation (Admin device logout is UI-only, no read-back). Prove it: IdP admin exports per-type inventory (active_session, refresh_token, trusted_device, persistent_login, personal_access_token; status REVOKED + revokedAt), signs with connector/sign-evidence.mjs, registers connector public key, submits externalEvidence, re-checks.</Text>
+          <Text>apiTokens — live UNVERIFIED. Why: no organization API key run has been performed. Official API: yes, outside Forge only — Admin API Access GET /admin/api-access/v1/orgs/&#123;orgId&#125;/api-tokens (read:tokens:admin); Atlassian states Forge/OAuth2 cannot access it. Prove it: org admin runs connector/atlassian-admin.mjs with ATLASSIAN_ADMIN_API_KEY + SUBJECT_ACCOUNT_ID + CONNECTOR_PRIVATE_KEY_PEM, submits its signed output as externalEvidence, re-checks.</Text>
+          <Text>automation — live UNVERIFIED. Why: no signed automation/filter/dashboard ownership inventory has been submitted. Official API: none in Forge lists automation/filter/dashboard ownership for another user. Prove it: site admin exports owned rules/filters/dashboards (status revoked/disabled/removed + revocationProof each), signs via connector/sign-evidence.mjs, submits externalEvidence, re-checks.</Text>
+          <Text>credentialExposure — live UNVERIFIED. Why: no signed secret-manager/credential inventory has been submitted (the Admin token connector can also sign token-derived credential items, but it has not been run live). Official API: none in Forge lists another user's secret-manager items. Prove it: secret-manager admin exports metadata only (owner, status, permission, location, attribution, rotation/revocation proof — never secret values), signs, submits, re-checks.</Text>
+          <Text>delegatedAccess — live UNVERIFIED. Why: no signed delegation/shared-mailbox inventory has been submitted. Official API: none in Forge lists delegation, impersonation, shared-mailbox, or proxy grants for another user. Prove it: mailbox/IdP admin exports grants (grantor, grantee, asset, permission, expiry, accessPath direct/indirect, revocationProof), signs, submits, re-checks.</Text>
         </Stack>
       )}
       {!isPanel && (
@@ -104,8 +111,8 @@ const App = () => {
           <Heading size="medium">Hash-chain: integrity, not source truth</Heading>
           <Text>A VERIFIED receipt chain proves receipts were not altered or reordered after issuance. It does NOT prove the source data inside a receipt was true: a receipt built on wrong source data still verifies, and its verdict is still wrong. Source truth comes from independent re-checks against official APIs and signed connector evidence. Try "Valid receipt, wrong source" below: the labelled demo source lies, the verdict seals wrongly, and Verify receipt chain still says VERIFIED.</Text>
           <Heading size="medium">Judge Demo Mode</Heading>
-          <Text>Labelled demo-scenario in UI and receipt. Start with the alternate-path sequence below: Step 1 (OPEN) → Step 2 (SEALED) is the main story; branches 1b (RESURRECTED) and 2b (UNVERIFIED) show what happens when access returns or proof is missing. A revocation request is never proof of revocation; only the re-check evidence decides.</Text>
-          <Heading size="small">Alternate-path sequence — start here</Heading>
+          <Text>Labelled demo-scenario in UI and receipt — every verdict in this section, including Step 2 SEALED, is demo-scenario only and is NOT live proof. No live person has been SEALED; live, the five external surfaces above are UNVERIFIED, so branch 2b (UNVERIFIED) is the honest live ceiling today. Start with the alternate-path sequence below: Step 1 (OPEN) → Step 2 (SEALED, demo only) is the main story; branches 1b (RESURRECTED) and 2b (UNVERIFIED) show what happens when access returns or proof is missing. A revocation request is never proof of revocation; only the re-check evidence decides.</Text>
+          <Heading size="small">Alternate-path sequence — start here (demo-scenario only)</Heading>
           {ALTERNATE_PATH.map(([key, step, verdict, label, detail]) => (
             <Stack key={key} space="space.050">
               <Inline space="space.100">
@@ -147,7 +154,9 @@ const App = () => {
             <Text>{result.passed}/{result.total} rules passed
               {result.failedRules.length ? ` — failing: ${result.failedRules.join(', ')}` : ''}</Text>
             {result.record?.source === 'demo-scenario' &&
-              <Lozenge appearance="moved">DEMO-SCENARIO: {result.record.scenario}</Lozenge>}
+              <Lozenge appearance="moved">DEMO-SCENARIO ONLY — not live proof: {result.record.scenario}</Lozenge>}
+            {result.record?.source === 'demo-scenario' && result.verdict === 'SEALED' &&
+              <Text>This SEALED is a labelled demo-scenario. Live, sessionsDevices, apiTokens, automation, credentialExposure, and delegatedAccess are UNVERIFIED without signed external evidence, so no live exit is SEALED and the live ceiling is UNVERIFIED.</Text>}
           </SectionMessage>
           {result.record?.revocationRequest && (
             <SectionMessage appearance="warning" title="Revocation request ≠ proof of revocation">

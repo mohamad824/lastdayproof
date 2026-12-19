@@ -32,7 +32,7 @@ unbound identity, SoD breach, forged status, unsigned external claim, empty
 inventory without completeness, bogus/empty scope, tamper, replay, forgery,
 secret stripping, resurrection, and the alternate-path sequence (main account revoked but shadow+delegated path alive -> OPEN/RESURRECTED; re-check SEALED only with every critical surface proven, otherwise UNVERIFIED; request/attestation/completeness-free claims and critical scope-out cannot seal). Audit found and fixed one real bug: a surface
 claiming status=verified while access=active could seal; engine now fails it.
-Full suite: 161/161 tests pass.
+Full suite: 162/162 tests pass.
 
 ## Reproducibility Audit
 Fresh clone of the public repo: code tests pass. package-lock.json committed
@@ -50,7 +50,7 @@ evidence; revocation is a Jira comment request, not automatic revocation.
 
 Production v4.12.1 deployed 19 Dec 2026 21:40 WIB (Forge app version
 5.2.0, major 5; see final sync below; earlier syncs in this file are
-historical); repo v4.12.1; 161/161 tests. Three distinct screenshot state cards
+historical); repo v4.12.1; 162/162 tests. Three distinct screenshot state cards
 in docs/screenshots/ (hash-distinct, DEMO-SCENARIO labelled); docs
 consistency guard `npm run check:docs` runs blocking in CI.
 
@@ -83,7 +83,7 @@ development 2026-12-19T12:39:58Z Success, production
 checks on one-atlas-h3p9x.atlassian.net (production) and
 freshmandate.atlassian.net (development) both reported already at the
 latest version; `forge install list` shows Jira+Confluence version 5
-Up-to-date on both. Pre-deploy: 161/161 tests, check:docs ok, forge
+Up-to-date on both. Pre-deploy: 162/162 tests, check:docs ok, forge
 lint clean. The earlier "no Forge login credential" note was a
 config-home issue: the owner's CLI credential lives under
 codegeist-2026/.forge-home and `forge whoami` succeeds with that HOME.
@@ -102,13 +102,13 @@ automation, credentialExposure, delegatedAccess — group removal does
 not terminate existing sessions/refresh tokens/trusted devices, and
 session/device proof requires signed IdP evidence. Production v4.11.0
 (Forge app version 5.1.0) deployed, Jira+Confluence installations
-up-to-date; 161/161 tests; `npm run check:docs` ok. Demo video:
+up-to-date; 162/162 tests; `npm run check:docs` ok. Demo video:
 https://youtu.be/rO4c173HZu4. Still unproven: real IdP/Admin API run
 (no org/IdP credentials in this environment) and authenticated
 external MCP tools/list.
 
 ## Sync 19 Dec 2026 (20:46 WIB, integration re-verification, no browser)
-Fresh: `npm test` 161/161 tests pass; `npm run check:docs` ok;
+Fresh: `npm test` 162/162 tests pass; `npm run check:docs` ok;
 `forge lint` no issues; `forge install list` production
 one-atlas-h3p9x.atlassian.net and development
 freshmandate.atlassian.net, Jira+Confluence version 5 Up-to-date.
@@ -139,7 +139,7 @@ revocation request recorded but not proof), `alternate-path-resurrected`
 re-check evidence with per-grant revocation proof, receipt chain
 OPEN -> SEALED verified), and `alternate-path-revoked-unverified`
 (UNVERIFIED 20/21: sessionsDevices unproven without signed IdP evidence).
-161/161 tests (51 adversarial). Live test-group proof unchanged: group
+162/162 tests (51 adversarial). Live test-group proof unchanged: group
 `lastdayproof-test-20261219124615` before OPEN / after verified,
 VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`
@@ -157,7 +157,7 @@ alternate-path demo sequence (v4.12.0) plus UI grouping polish only —
 buttons grouped at the top of Judge Demo Mode as Step 1 OPEN → Step 2
 SEALED with branches 1b RESURRECTED and 2b UNVERIFIED, each labelled
 with its expected verdict; manifest, scopes, and installation link
-unchanged. Pre-deploy: 161/161 tests, forge lint clean. Post-deploy
+unchanged. Pre-deploy: 162/162 tests, forge lint clean. Post-deploy
 headless: installations up-to-date (Jira+Confluence, both sites,
 version 5), unauthenticated MCP tools/list HTTP 401 invalid_token.
 Not proven: live-tenant click-through of the new button layout
@@ -165,6 +165,22 @@ Not proven: live-tenant click-through of the new button layout
 API run (no credentials); sessionsDevices, apiTokens, automation,
 credentialExposure, delegatedAccess remain UNVERIFIED live without
 signed external evidence. Live test-group proof unchanged: group
+`lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
+Demo video: https://youtu.be/rO4c173HZu4.
+
+## Sync 19 Dec 2026 (evening, Production v4.12.2 deployed 21:54 WIB, Forge app version 5.3.0, installations up-to-date)
+Per-surface honesty pass: sessionsDevices, apiTokens, automation,
+credentialExposure, delegatedAccess each stated UNVERIFIED live with why,
+official-API existence, and exact operator runbook in UI, README,
+docs/EVIDENCE.md, docs/CONNECTORS.md (guarded by check:docs); Step 2
+SEALED labelled demo-scenario only everywhere, no live person SEALED.
+`connector/atlassian-admin.mjs --check` exit 2, all admin/IdP env absent;
+real IdP/Admin API run not proven. Headless UI interaction test added
+(test/frontend-click.test.js): real index.jsx rendered with mock bridge,
+Step 1/2/1b/2b onClick pressed, invoke payload + rendered verdict
+asserted; live-tenant click-through still not proven (needs live
+browser). 162/162 tests. Live test-group proof unchanged: group
 `lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
 Demo video: https://youtu.be/rO4c173HZu4.

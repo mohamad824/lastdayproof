@@ -53,6 +53,23 @@ export function checkConsistency(root = process.cwd()) {
       if (!text.includes(key)) problems.push(`${name} missing alternate-path scenario ${key}`);
   if (!/request is not proof/i.test(readme))
     problems.push('README missing revocation-request-is-not-proof statement');
+  // Per-surface honesty: each of the five external surfaces must be stated
+  // UNVERIFIED live (not just collectively) in README/EVIDENCE/CONNECTORS/UI,
+  // and alternate-path Step 2 SEALED must stay labelled demo-scenario only.
+  const frontend = read('src/frontend/index.jsx');
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
+      ['CONNECTORS', connectors], ['frontend', frontend]])
+    for (const surface of ['sessionsDevices', 'apiTokens', 'automation',
+        'credentialExposure', 'delegatedAccess'])
+      if (!new RegExp(`${surface}[^\\n]*UNVERIFIED live|${surface} — live UNVERIFIED`).test(text))
+        problems.push(`${name} missing per-surface live UNVERIFIED for ${surface}`);
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['frontend', frontend]])
+    if (!/Step 2 SEALED[^.]*demo-scenario only|SEALED \(21\/21, demo only\)|demo-scenario only\)/.test(text) ||
+        !/no live person has been SEALED/i.test(text))
+      problems.push(`${name} missing Step-2-SEALED-is-demo-only / no-live-SEALED statement`);
+  if (!evidence.includes('test/frontend-click.test.js') ||
+      !/not.*click-verified in the\s+live tenant/i.test(evidence))
+    problems.push('EVIDENCE missing headless-click-test scope / live-click-not-verified statement');
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit]])
     if (!text.includes('https://youtu.be/rO4c173HZu4')) problems.push(`${name} missing demo video link`);
   // Real IdP/Admin run must stay explicitly unproven until credentials exist.

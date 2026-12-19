@@ -14,12 +14,15 @@
   "name": "lastdayproof",
   "private": true,
   "scripts": {
-    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js test/adversarial.test.js test/test-group-proof.test.js",
+    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js test/adversarial.test.js test/test-group-proof.test.js test/frontend-click.test.js",
     "check:docs": "node connector/check-consistency.mjs"
   },
   "type": "module",
-  "version": "4.12.1",
+  "version": "4.12.2",
   "devDependencies": {
-    "@forge/cli": "^16.2.0"
+    "@babel/core": "^7.29.7",
+    "@babel/plugin-transform-react-jsx": "^7.29.7",
+    "@forge/cli": "^16.2.0",
+    "react-test-renderer": "^18.3.1"
   }
 }
