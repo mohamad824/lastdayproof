@@ -1,4 +1,4 @@
-// Independent adversarial audit suite: 40 attack scenarios, automated.
+// Independent adversarial audit suite: 44 attack scenarios, automated.
 // Every scenario starts from the SEALED demo record and applies one attack;
 // the engine must never return SEALED unless the attack is genuinely harmless.
 import { test } from 'node:test';

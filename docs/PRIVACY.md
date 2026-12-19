@@ -1,4 +1,6 @@
-# LastDayProof Privacy Policy (draft for distribution)
+# LastDayProof Privacy Policy
+
+Public policy: https://mohamad824.github.io/lastdayproof-privacy/
 
 LastDayProof runs on Atlassian Forge. It reads Jira, Confluence, group,
 team and goal data through official Atlassian APIs to verify that a

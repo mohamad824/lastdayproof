@@ -16,7 +16,9 @@ receipt void). Every check issues a hash-chained receipt with a
 replay bundle anyone can re-verify. Judge Demo Mode scenarios are labelled
 demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
-Teamwork Graph returns remaining team/goal context as supporting evidence.
+Teamwork Graph team/goal linkage is a decision source, not decoration:
+readable-empty is verified, missing fields are unavailable, and the two
+are distinguished.
 
 Status: production v4.11.0 deployed 19 Dec 2026 19:41 WIB (Forge app version 5.1.0, major 5), development deployed 19:39 WIB; installed in Jira+Confluence on both sites (installations up-to-date, upgrade check: already at latest); repo v4.11.0 (test-group proof receipt chain, below); 150/150 tests passing (incl. 44 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
@@ -195,7 +197,7 @@ stored snapshots or receipts.
 
 Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/
 
-## Screenshots (verified live UI states, 19 Dec 2026)
+## Screenshots (labelled DEMO-SCENARIO UI states, 19 Dec 2026)
 
 Three distinct DEMO-SCENARIO state cards: `docs/screenshots/screenshot-1.png` (OPEN), `docs/screenshots/screenshot-2.png` (SEALED), `docs/screenshots/screenshot-3.png` (UNVERIFIED). Distinctness and
 README/audit version + test-claim consistency are enforced in CI by

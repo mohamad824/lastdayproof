@@ -45,10 +45,19 @@ export function checkConsistency(root = process.cwd()) {
   }
   if (!/before[^.]*OPEN/i.test(evidence) || !/after[^.]*verified/i.test(evidence))
     problems.push('EVIDENCE missing before=OPEN / after=verified sequence');
-  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence]])
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit]])
     if (!text.includes('https://youtu.be/rO4c173HZu4')) problems.push(`${name} missing demo video link`);
-  const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click'];
-  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit], ['CONNECTORS', connectors]])
+  // Real IdP/Admin run must stay explicitly unproven until credentials exist.
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit]])
+    if (!/real IdP[^\n]*(not proven|unproven|no real-IdP|not claimed|no real IdP)/i.test(text) &&
+        !/no real IdP connector run/i.test(text) &&
+        !/no real-IdP run/i.test(text))
+      problems.push(`${name} missing explicit real-IdP-unproven statement`);
+  const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click',
+    'as supporting evidence', 'verified live UI states', 'draft for distribution', '40 attack scenarios'];
+  const privacy = read('docs/PRIVACY.md');
+  const adversarial = read('test/adversarial.test.js');
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit], ['CONNECTORS', connectors], ['PRIVACY', privacy], ['adversarial.test.js', adversarial]])
     for (const s of stale) if (text.includes(s)) problems.push(`${name} stale claim: ${s}`);
   const allClaims = [readme, audit, evidence].flatMap(t => [...t.matchAll(/(\d+)\/(\d+) tests/g)].map(m => m[1]));
   if (new Set(allClaims).size !== 1) problems.push(`test claims inconsistent across docs: ${allClaims.join(',')}`);
