@@ -17,7 +17,7 @@ demo-scenario in UI and receipt. Rovo agent + skill + MCP expose
 check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation.
 Teamwork Graph returns remaining team/goal context as supporting evidence.
 
-Status: development and production v4.10.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date); 146/146 tests passing (incl. 44 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
+Status: production v4.10.0 deployed, installed in Jira+Confluence on both sites (installations up-to-date); repo v4.11.0 (test-group proof receipt chain, below) deploy pending — no Forge login credential is present in the current build environment, so v4.11.0 is not claimed deployed; 150/150 tests passing (incl. 44 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
 Honest limits: external MCP tools/list not yet proven (registered + enabled);
 no regulatory compliance claim; demo data is seeded.
@@ -196,7 +196,7 @@ Three distinct DEMO-SCENARIO state cards: `docs/screenshots/screenshot-1.png` (O
 README/audit version + test-claim consistency are enforced in CI by
 `npm run check:docs` (blocking).
 
-## External connector + revoked-access proof (v4.10.0, 19 Dec 2026)
+## External connector + revoked-access proof (v4.10.0 deployed; v4.11.0 repo, 19 Dec 2026)
 - **Admin API connector corrected to the documented shape:** the API Access
   list returns `data[]` + `links.next`, owner under `user{id,email}`, live
   status `ALLOWED`. The previous mapper read top-level fields and would have
@@ -215,7 +215,20 @@ README/audit version + test-claim consistency are enforced in CI by
   OPEN), removes the principal, reads back verified, deletes the group.
   Needs site administration + `manage:jira-configuration` (added for this
   only; payload input ignored, no account deleted). Surface-level proof;
-  it does not seal a person's exit.
+  it does not seal a person's exit. This button is live in production
+  v4.10.0; its tenant receipt is documented in docs/EVIDENCE.md once
+  clicked in the signed-in UI (not claimed before that click).
+- **Test-group proof receipt chain (repo v4.11.0, deploy pending):** the
+  proof now reads membership back two independent ways (principal's group
+  list AND the group's member list, before and after), deletes the group
+  in-flow, reads the principal's groups once more (name absent), and
+  issues every run — verified or not — as a hash-chained receipt on the
+  dedicated `EXIT-TEST-GROUP-PROOF` chain (verdict VERIFIED-REVOKED /
+  UNVERIFIED, never SEALED; principal recorded only as a SHA-256 hash;
+  steps carry action + HTTP status + timestamp). The UI shows the receipt
+  hash + prev hash to document; `verifyChain` on that chain re-verifies
+  it. Any read-back disagreement or delete failure is UNVERIFIED
+  (fail-closed, unit-tested). 150/150 tests.
 - **Session/device boundary:** no official Forge/Admin API lists another
   user's sessions, refresh tokens, or trusted devices or proves them
   revoked. Atlassian Administration's device logout (managed accounts) is

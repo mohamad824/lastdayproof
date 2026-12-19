@@ -6,7 +6,7 @@ import apiModule, { route } from '@forge/api';
 const Resolver = ResolverModule?.default ?? ResolverModule;
 const api = apiModule?.default ?? apiModule;
 import { kvs } from '@forge/kvs';
-import { evaluateExit, replayDecision, chainReceipt, verifyChain, riskRankedOpen, resurrectionWatch, proofStatus } from './core/engine.js';
+import { evaluateExit, replayDecision, chainReceipt, verifyChain, receiptHashValid, riskRankedOpen, resurrectionWatch, proofStatus } from './core/engine.js';
 import { baseRecord, demoRecord } from './core/seed.js';
 import { inspectAccess } from './access-connector.js';
 import { fetchExitContext, formatGraphContext, GRAPH_QUERY } from './teamwork-graph.js';
@@ -15,7 +15,7 @@ import { appendReceiptSerialized } from './receipt-store.js';
 import { principalOf, authorizeRecord, authorizeRegistration } from './core/auth.js';
 import { stripSecrets, SESSION_TYPES } from './core/detectors.js';
 import { generateConnectorKeyPair, buildSignedEvidence, completenessFor } from './core/signed-evidence.js';
-import { runTestGroupProof } from './test-group-proof.js';
+import { runTestGroupProof, buildTestGroupReceipt, TEST_GROUP_CHAIN_ID } from './test-group-proof.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -257,11 +257,27 @@ resolver.define('runDemoScenario', async ({ payload, context }) =>
 // principal added (OPEN), removed (verified), group deleted. Payload input
 // is ignored by design; only the calling principal is ever touched.
 resolver.define('runTestGroupProof', async ({ context }) => {
+  const principal = principalOf(context);
   const requestJira = async (path, options) => {
     const res = await api.asUser().requestJira(buildRoute(route, path), options);
     return { status: res.status, body: await res.json().catch(() => null) };
   };
-  return runTestGroupProof({ requestJira, principal: principalOf(context) });
+  const proof = await runTestGroupProof({ requestJira, principal });
+  if (!principal) return { ...proof, receiptWritten: false, receiptHash: null };
+  // Issue a hash-chained receipt for the run (verified or not) on the
+  // dedicated test-group chain. A receipt-write failure is reported, never
+  // hidden, and never upgrades the verdict.
+  try {
+    const receipt = await appendReceiptSerialized(kvs, TEST_GROUP_CHAIN_ID,
+      prevHash => ({ receipt: chainReceipt(
+        buildTestGroupReceipt(proof, principal, nowIso()), prevHash), bundle: null }));
+    return { ...proof, receiptWritten: true, receiptHash: receipt.hash,
+      receiptPrevHash: receipt.prevHash, receiptChainId: TEST_GROUP_CHAIN_ID,
+      receiptVerdict: receipt.verdict };
+  } catch (e) {
+    return { ...proof, receiptWritten: false, receiptHash: null,
+      receiptChainId: TEST_GROUP_CHAIN_ID, receiptError: e.message };
+  }
 });
 // Live Resurrection Watch: rechecks registered REAL exit records through the
 // connector (not only the demo chain). A record previously SEALED whose
@@ -317,6 +333,11 @@ resolver.define('proofStatus', async ({ payload, context }) => {
 });
 resolver.define('verifyChain', async ({ payload, context }) => {
   const exitId = payload?.exitId || 'EXIT-DEMO-JUDGE';
+  if (exitId === TEST_GROUP_CHAIN_ID) {
+    if (!principalOf(context)) return { ok: false, count: 0, forbidden: true,
+      error: 'Signed-in principal required to verify the test-group receipt chain.' };
+    return { exitId, ...verifyChain(await loadChain(exitId)) };
+  }
   if (exitId !== 'EXIT-DEMO-JUDGE') {
     const { record, error } = await resolveRecord({ exitId });
     if (error) return { error };
@@ -328,16 +349,24 @@ resolver.define('verifyChain', async ({ payload, context }) => {
 resolver.define('replayReceipt', async ({ payload, context }) => {
   const bundle = await kvs.get(`replay:${payload?.hash}`);
   const receipt = await kvs.get(`receipt:${payload?.hash}`);
-  if (!bundle || !receipt) return { match: false, note: 'Replay bundle not stored for this receipt.' };
+  if (!receipt) return { match: false, note: 'Receipt not stored for this hash.' };
   // Same authorization as inspect: a receipt for an owned real record may
   // only be replayed by its owner/authorized principals. Demo receipts
   // (no owner) stay readable.
+  if (receipt.exitId === TEST_GROUP_CHAIN_ID) {
+    if (!principalOf(context)) return { match: false, forbidden: true,
+      note: 'Signed-in principal required to replay a test-group receipt.' };
+    return { match: receiptHashValid(receipt), verdict: receipt.verdict,
+      note: 'Test-group receipt: hash integrity re-verified; steps/reads are ' +
+        'in the receipt. Surface-level groups proof, not a person SEALED.' };
+  }
   if (receipt.exitId && receipt.exitId !== 'EXIT-DEMO-JUDGE') {
     const { record, error } = await resolveRecord({ exitId: receipt.exitId });
     if (error) return { match: false, forbidden: true, note: error };
     const auth = authorizeRecord(record, principalOf(context), 'inspect');
     if (!auth.ok) return { match: false, forbidden: true, note: auth.error };
   }
+  if (!bundle) return { match: false, note: 'Replay bundle not stored for this receipt.' };
   return replayDecision(bundle, receipt);
 });
 export const handler = resolver.getDefinitions();

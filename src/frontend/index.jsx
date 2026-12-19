@@ -60,7 +60,7 @@ const App = () => {
             Run signed-connector demo (labelled)
           </Button>
           <Heading size="medium">Live revoked-access proof (real tenant, not demo)</Heading>
-          <Text>Creates a throwaway group named lastdayproof-test-* on this site, adds only you (the signed-in principal), reads membership back (groups surface OPEN for that group), removes you, reads back again (verified: membership revoked), then deletes the group. Needs site administration; a 403 is reported honestly. Surface-level proof only — it does not seal any person's overall exit, and no account is deleted.</Text>
+          <Text>Creates a throwaway group named lastdayproof-test-* on this site, adds only you (the signed-in principal), reads membership back two ways (your group list and the group's member list; groups surface OPEN), removes you, reads back both ways again (verified: membership revoked), deletes the group, and reads your groups once more (name absent). Every run issues a hash-chained receipt on the EXIT-TEST-GROUP-PROOF chain — document the receipt hash below. Needs site administration; a 403 is reported honestly. Surface-level proof only — it does not seal any person's overall exit, no account is deleted, and no Admin API or IdP credential is used or claimed.</Text>
           <Button isDisabled={busy} onClick={async () => { setBusy(true);
             try { setProof(await invoke('runTestGroupProof')); } finally { setBusy(false); } }}>
             Run live test-group revocation proof
@@ -69,7 +69,11 @@ const App = () => {
             <Stack space="space.050">
               <Text>Test group {proof.groupName}: before={proof.before} after={proof.after}</Text>
               <Text>{proof.verdict}{proof.error ? ` — ${proof.error}` : ''}</Text>
+              {proof.reads && <Text>Reads: userGroupsBefore={String(proof.reads.userGroupsBefore)} groupMembersBefore={String(proof.reads.groupMembersBefore)} userGroupsAfter={String(proof.reads.userGroupsAfter)} groupMembersAfter={String(proof.reads.groupMembersAfter)} afterDelete={String(proof.reads.userGroupsAfterDelete)} deleted={String(proof.deleted)}</Text>}
               {proof.steps?.map((s, n) => <Text key={n}>{s.at} {s.action}: {s.detail}</Text>)}
+              {proof.receiptWritten
+                ? <Text>Receipt chain {proof.receiptChainId} receipt <Code>{proof.receiptHash}</Code> prev <Code>{proof.receiptPrevHash || 'null (first receipt)'}</Code> verdict {proof.receiptVerdict}. Document this hash; verifyChain on {proof.receiptChainId} re-verifies the chain.</Text>
+                : <Text>Receipt NOT written{proof.receiptError ? `: ${proof.receiptError}` : ''} — the steps above are the only record of this run.</Text>}
               <Text>{proof.note}</Text>
             </Stack>)}
           <Heading size="medium">Session/device API boundary (official Atlassian APIs)</Heading>

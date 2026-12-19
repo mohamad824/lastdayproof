@@ -32,7 +32,7 @@ unbound identity, SoD breach, forged status, unsigned external claim, empty
 inventory without completeness, bogus/empty scope, tamper, replay, forgery,
 secret stripping, resurrection. Audit found and fixed one real bug: a surface
 claiming status=verified while access=active could seal; engine now fails it.
-Full suite: 146/146 tests pass.
+Full suite: 150/150 tests pass.
 
 ## Reproducibility Audit
 Fresh clone of the public repo: code tests pass. package-lock.json committed
@@ -47,7 +47,7 @@ evidence; revocation is a Jira comment request, not automatic revocation.
 
 ## Sync 19 Dec 2026
 
-Production v4.10.0; 146/146 tests. Three distinct screenshot state cards
+Production v4.10.0 deployed; repo v4.11.0 deploy pending; 150/150 tests. Three distinct screenshot state cards
 in docs/screenshots/ (hash-distinct, DEMO-SCENARIO labelled); docs
 consistency guard `npm run check:docs` runs blocking in CI.
 
@@ -58,3 +58,17 @@ org discovery, malformed-page refusal; live test-group revocation proof
 added (site-admin, principal-only, cleanup always); session/device API
 boundary stated in UI/README/CONNECTORS. No org API key or IdP credentials
 in this environment: no real Admin/IdP run claimed.
+
+## Sync 19 Dec 2026 (later, repo v4.11.0, deploy pending)
+Live test-group proof strengthened: dual independent read-backs
+(principal groups + group members, before/after), in-flow group delete,
+final absent read, and a hash-chained receipt per run on the dedicated
+EXIT-TEST-GROUP-PROOF chain (VERIFIED-REVOKED/UNVERIFIED, never SEALED,
+principal hashed, tamper breaks the chain — unit-tested). Admin API
+preflight re-run 19 Dec 2026 19:25 WIB: connector --check exit 2, all
+org-admin env absent; unauthenticated GET /admin/v1/orgs returned HTTP
+401 Unauthorized (no data, no credential used or claimed). No Forge
+login credential is present in this build session (forge whoami:
+NOT_LOGGED_IN), so v4.11.0 is repo-only until deployed with the owner's
+Forge credential; production remains v4.10.0 with the proof button live.
+Tenant receipt documentation template + click runbook: docs/EVIDENCE.md.
