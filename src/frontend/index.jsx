@@ -22,12 +22,25 @@ const SCENARIOS = [
   ['session-alive', 'Session/device alive → OPEN'],
   ['credential-exposed', 'Credential exposed → OPEN'],
   ['delegated-access', 'Delegated access → OPEN'],
-  ['alternate-path-open', 'Main account revoked, alternate path alive (shadow + delegated) → OPEN'],
-  ['alternate-path-resurrected', 'Alternate path back after SEALED → RESURRECTED'],
-  ['alternate-path-revoked', 'Alternate path revoked + re-check → SEALED (demo)'],
-  ['alternate-path-revoked-unverified', 'Alternate revoked, sessions unverified → UNVERIFIED'],
   ['receipt-valid-source-wrong', 'Valid receipt, wrong source → chain VERIFIED, verdict wrong'],
   ['reset', 'Reset demo'],
+];
+// Alternate-path story, kept apart from the flat scenario list so the order
+// and the expected verdict are obvious at a glance. Main story: 1 → 2.
+// Branches: 1b (path returns after SEALED) and 2b (honest UNVERIFIED ceiling).
+const ALTERNATE_PATH = [
+  ['alternate-path-open', '1', 'OPEN',
+    'Step 1 — Main account revoked, alternate path alive',
+    'Primary Jira/Confluence/groups/tokens verified revoked, but a shadow identity (still in finance-approvers) plus delegated/shared-mailbox grants are still live. The recorded revocation request proves nothing. Expect OPEN (19/21).'],
+  ['alternate-path-revoked', '2', 'SEALED',
+    'Step 2 — Alternate path revoked, then re-checked',
+    'Shadow candidate disabled and removed, delegated grants revoked with proof, every critical surface proven in the demo. Expect SEALED (21/21, demo only).'],
+  ['alternate-path-resurrected', '1b', 'RESURRECTED',
+    'Branch 1b — Same alternate path returns after SEALED',
+    'Access came back after a previous SEALED, so the old proof is void. Expect RESURRECTED (19/21).'],
+  ['alternate-path-revoked-unverified', '2b', 'UNVERIFIED',
+    'Branch 2b — Alternate path revoked, sessions unproven',
+    'Alternate path revoked as in Step 2, but no signed session/device evidence, so the honest verdict stops short. Expect UNVERIFIED (20/21) — never SEALED.'],
 ];
 
 const App = () => {
@@ -91,7 +104,19 @@ const App = () => {
           <Heading size="medium">Hash-chain: integrity, not source truth</Heading>
           <Text>A VERIFIED receipt chain proves receipts were not altered or reordered after issuance. It does NOT prove the source data inside a receipt was true: a receipt built on wrong source data still verifies, and its verdict is still wrong. Source truth comes from independent re-checks against official APIs and signed connector evidence. Try "Valid receipt, wrong source" below: the labelled demo source lies, the verdict seals wrongly, and Verify receipt chain still says VERIFIED.</Text>
           <Heading size="medium">Judge Demo Mode</Heading>
-          <Text>Labelled demo-scenario in UI and receipt. Click in any order. Screenshot sequence: "Main account revoked, alternate path alive" (primary Jira/Confluence/groups/tokens verified revoked, but a shadow identity still in finance-approvers plus delegated/shared-mailbox grants keep the verdict OPEN — the recorded revocation request proves nothing), then "Alternate path revoked + re-check" (SEALED only because every critical surface is proven in the demo), or "Alternate revoked, sessions unverified" (honest UNVERIFIED when session/device proof is missing). A revocation request is never proof of revocation; only the re-check evidence decides.</Text>
+          <Text>Labelled demo-scenario in UI and receipt. Start with the alternate-path sequence below: Step 1 (OPEN) → Step 2 (SEALED) is the main story; branches 1b (RESURRECTED) and 2b (UNVERIFIED) show what happens when access returns or proof is missing. A revocation request is never proof of revocation; only the re-check evidence decides.</Text>
+          <Heading size="small">Alternate-path sequence — start here</Heading>
+          {ALTERNATE_PATH.map(([key, step, verdict, label, detail]) => (
+            <Stack key={key} space="space.050">
+              <Inline space="space.100">
+                <Lozenge appearance={appearance[verdict]}>{`Step ${step} · expect ${verdict}`}</Lozenge>
+                <Button appearance={step === '1' || step === '2' ? 'primary' : 'default'} isDisabled={busy}
+                  onClick={() => run('runDemoScenario', { scenario: key })}>{label}</Button>
+              </Inline>
+              <Text>{detail}</Text>
+            </Stack>
+          ))}
+          <Heading size="small">More demo scenarios</Heading>
           <Inline space="space.100">
             {SCENARIOS.map(([key, label]) => (
               <Button key={key} isDisabled={busy}
@@ -114,7 +139,7 @@ const App = () => {
             </Stack>)}
         </Stack>
       )}
-      {busy && <Spinner />}
+      {busy && <Inline space="space.100"><Spinner /><Text>Running check…</Text></Inline>}
       {result && (
         <Stack space="space.100">
           <SectionMessage appearance={banner[result.verdict]} title={`Verdict: ${result.verdict}`}>

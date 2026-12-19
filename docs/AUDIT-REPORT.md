@@ -38,7 +38,8 @@ Full suite: 161/161 tests pass.
 Fresh clone of the public repo: code tests pass. package-lock.json committed
 19 Dec 2026; CI runs npm ci for exact-version reproducibility.
 Forge build/deploy is not in CI (needs Atlassian credentials); app deployed
-v4.11.0 dev+prod 19 Dec 2026, installations up-to-date (docs/EVIDENCE.md).
+v4.12.1 production 19 Dec 2026 21:40 WIB (Forge app version 5.2.0,
+major 5), installations up-to-date (docs/EVIDENCE.md).
 
 ## Honest limits
 MCP authenticated tools/list unproven; no real IdP connector run (no
@@ -47,8 +48,9 @@ evidence; revocation is a Jira comment request, not automatic revocation.
 
 ## Sync 19 Dec 2026
 
-Production v4.11.0 deployed 19 Dec 2026 (see final sync below; earlier
-syncs in this file are historical); repo v4.12.0 (deploy pending, production v4.11.0); 161/161 tests. Three distinct screenshot state cards
+Production v4.12.1 deployed 19 Dec 2026 21:40 WIB (Forge app version
+5.2.0, major 5; see final sync below; earlier syncs in this file are
+historical); repo v4.12.1; 161/161 tests. Three distinct screenshot state cards
 in docs/screenshots/ (hash-distinct, DEMO-SCENARIO labelled); docs
 consistency guard `npm run check:docs` runs blocking in CI.
 
@@ -145,5 +147,24 @@ VERIFIED-REVOKED receipt
 credentialExposure, delegatedAccess UNVERIFIED live without signed
 external evidence. Real IdP/Admin API run not proven (no credentials);
 authenticated external MCP tools/list not proven. Demo video:
-https://youtu.be/rO4c173HZu4. Deploy pending: v4.12.0 demo buttons are
-repo-only until the owner deploys.
+https://youtu.be/rO4c173HZu4. (Superseded by the 21:40 WIB production
+deploy sync below.)
+
+## Sync 19 Dec 2026 (21:40 WIB, production v4.12.1 deployed)
+Production v4.12.1 deployed (forge deploy list 2026-12-19T14:40:38Z,
+production, major 5, Success; Forge app version 5.2.0). Release content:
+alternate-path demo sequence (v4.12.0) plus UI grouping polish only —
+buttons grouped at the top of Judge Demo Mode as Step 1 OPEN → Step 2
+SEALED with branches 1b RESURRECTED and 2b UNVERIFIED, each labelled
+with its expected verdict; manifest, scopes, and installation link
+unchanged. Pre-deploy: 161/161 tests, forge lint clean. Post-deploy
+headless: installations up-to-date (Jira+Confluence, both sites,
+version 5), unauthenticated MCP tools/list HTTP 401 invalid_token.
+Not proven: live-tenant click-through of the new button layout
+(headless only), authenticated external MCP tools/list, real IdP/Admin
+API run (no credentials); sessionsDevices, apiTokens, automation,
+credentialExposure, delegatedAccess remain UNVERIFIED live without
+signed external evidence. Live test-group proof unchanged: group
+`lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
+Demo video: https://youtu.be/rO4c173HZu4.

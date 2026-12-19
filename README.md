@@ -20,7 +20,7 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v4.11.0 deployed 19 Dec 2026 19:41 WIB (Forge app version 5.1.0, major 5), development deployed 19:39 WIB; installed in Jira+Confluence on both sites (installations up-to-date, upgrade check: already at latest); repo v4.12.0 (alternate-path demo sequence below; deploy pending — production remains v4.11.0 until the owner deploys v4.12.0); 161/161 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
+Status: production v4.12.1 deployed 19 Dec 2026 21:40 WIB (Forge app version 5.2.0, major 5, deploy list 2026-12-19T14:40:38Z Success); installed in Jira+Confluence on both sites (installations up-to-date at major 5; manifest/scopes/installation link unchanged in this release); repo v4.12.1 (alternate-path demo sequence below, grouped in the UI as Step 1 OPEN → Step 2 SEALED with branches 1b RESURRECTED and 2b UNVERIFIED); 161/161 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
 Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
@@ -197,7 +197,7 @@ stored snapshots or receipts.
 
 Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/
 
-## Main account revoked, alternate path still alive (Judge Demo, labelled; repo v4.12.0, deploy pending)
+## Main account revoked, alternate path still alive (Judge Demo, labelled; production v4.12.1 deployed)
 
 The screenshot sequence for "revoked but still able to access": the primary
 account is proven revoked, yet access survives through an alternate path.
@@ -223,8 +223,14 @@ VERIFIED-REVOKED, never a person SEALED); sessionsDevices, apiTokens,
 automation, credentialExposure and delegatedAccess remain UNVERIFIED live
 without signed external evidence, real IdP/Admin API run not proven without
 org/IdP credentials, and authenticated external MCP tools/list not proven.
-The v4.12.0 demo buttons are in the repo; deploy pending (production
-v4.11.0 does not have them yet).
+The alternate-path buttons are deployed in production v4.12.1 (21:40 WIB,
+Forge app version 5.2.0), grouped at the top of Judge Demo Mode as
+"Alternate-path sequence — start here": Step 1 OPEN → Step 2 SEALED is
+the main story, branches 1b RESURRECTED and 2b UNVERIFIED beside it, each
+labelled with its expected verdict. Headless verification: forge deploy
+list Success, installations up-to-date, unauthenticated MCP tools/list
+HTTP 401 invalid_token. The new button layout has not been click-verified
+in the live tenant UI (headless only); verdicts are unit-tested.
 
 ## Screenshots (labelled DEMO-SCENARIO UI states, 19 Dec 2026)
 

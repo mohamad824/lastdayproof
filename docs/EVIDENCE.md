@@ -1,20 +1,26 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-Deployed production version: 4.11.0
-Repo version: 4.12.0 (deploy pending — production remains 4.11.0; the alternate-path demo sequence below is repo-only until the owner deploys v4.12.0)
+Deployed production version: 4.12.1
+Repo version: 4.12.1
 
-- Deploy 19 Dec 2026 (WIB): development 19:39 (forge deploy list
-  2026-12-19T12:39:58Z, environment default, major 5, Success),
-  production 19:41 (2026-12-19T12:41:18Z, major 5, Success); Forge
-  app version reported by the CLI: 5.1.0. `forge install --upgrade`
-  on both sites reported "already at the latest version";
-  `forge install list`: production one-atlas-h3p9x.atlassian.net
-  (Jira+Confluence) and development freshmandate.atlassian.net
-  (Jira+Confluence), version 5, Up-to-date. Forge login was via the
-  owner's existing CLI credential (HOME=codegeist-2026/.forge-home);
-  an earlier session's NOT_LOGGED_IN was a config-home issue, not a
-  missing credential. The tenant test-group receipt from the live run
-  is recorded below.
+- Deploy 19 Dec 2026 (WIB): production v4.12.1 at 21:40
+  (forge deploy list 2026-12-19T14:40:38Z, production, major 5,
+  Success); Forge app version reported by the CLI: 5.2.0. This release
+  is the alternate-path demo sequence (introduced repo v4.12.0) plus a
+  UI grouping polish only — manifest, scopes, and installation link
+  unchanged, no new feature. `forge install list` after deploy:
+  production one-atlas-h3p9x.atlassian.net (Jira+Confluence) and
+  development freshmandate.atlassian.net (Jira+Confluence), version 5,
+  Up-to-date. Forge login via the owner's existing CLI credential
+  (HOME=codegeist-2026/.forge-home). Headless live checks after deploy:
+  deploy list Success (above), installations up-to-date, unauthenticated
+  MCP tools/list POST returned HTTP 401 `{"error":"invalid_token"}`.
+  Not click-verified in the live tenant UI (headless only): the grouped
+  Step 1 OPEN → Step 2 SEALED / 1b RESURRECTED / 2b UNVERIFIED buttons;
+  their verdicts are unit-tested (161/161 tests). Earlier same-day
+  deploys: development 19:39 WIB and production v4.11.0 19:41 WIB
+  (Forge app version 5.1.0). The tenant test-group receipt from the
+  live run is recorded below.
 
 - Tests: 161/161 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
@@ -170,7 +176,7 @@ and automation surfaces stay UNVERIFIED without signed connector
 evidence with completeness attestation; request_revocation only posts
 a Jira comment requesting revocation and never revokes automatically.
 
-## Alternate-path demo sequence — revoked main account, alternate path alive (19 Dec 2026, repo v4.12.0, deploy pending)
+## Alternate-path demo sequence — revoked main account, alternate path alive (19 Dec 2026, production v4.12.1 deployed 21:40 WIB)
 
 Labelled Judge Demo scenarios on the existing 21-rule engine (no new
 verdict logic), for the screenshot demonstration "identity revoked but
@@ -206,5 +212,8 @@ before OPEN / after verified, VERIFIED-REVOKED receipt
 (groups surface only); sessionsDevices, apiTokens, automation,
 credentialExposure, delegatedAccess remain UNVERIFIED live without signed
 external evidence; real IdP/Admin API run not proven; authenticated
-external MCP tools/list not proven. Deploy pending: production v4.11.0
-does not yet contain these demo buttons.
+external MCP tools/list not proven. Deployed: production v4.12.1
+(Forge app version 5.2.0) contains these demo buttons, grouped as
+Step 1 OPEN → Step 2 SEALED with branches 1b RESURRECTED and
+2b UNVERIFIED; live-tenant click verification of the new layout is
+not claimed (headless deploy/install/MCP checks only, see top).
