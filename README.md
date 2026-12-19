@@ -20,7 +20,7 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v4.11.0 deployed 19 Dec 2026 19:41 WIB (Forge app version 5.1.0, major 5), development deployed 19:39 WIB; installed in Jira+Confluence on both sites (installations up-to-date, upgrade check: already at latest); repo v4.11.0 (test-group proof receipt chain, below); 150/150 tests passing (incl. 44 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
+Status: production v4.11.0 deployed 19 Dec 2026 19:41 WIB (Forge app version 5.1.0, major 5), development deployed 19:39 WIB; installed in Jira+Confluence on both sites (installations up-to-date, upgrade check: already at latest); repo v4.12.0 (alternate-path demo sequence below; deploy pending — production remains v4.11.0 until the owner deploys v4.12.0); 161/161 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
 Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
@@ -197,6 +197,35 @@ stored snapshots or receipts.
 
 Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/
 
+## Main account revoked, alternate path still alive (Judge Demo, labelled; repo v4.12.0, deploy pending)
+
+The screenshot sequence for "revoked but still able to access": the primary
+account is proven revoked, yet access survives through an alternate path.
+All four states are labelled demo-scenario in UI and receipt and run on the
+same 21-rule engine, shadow-identity and delegated-access detectors,
+resurrection watch, and receipt chain — no separate demo verdict logic.
+
+| Step | Scenario | Evidence | Verdict |
+|---|---|---|---|
+| 1 | `alternate-path-open` | Primary Jira, Confluence, groups (0 groups) and API tokens verified revoked; a shadow-identity candidate is still active and still in group `finance-approvers`, and shared-mailbox send-as [indirect] + delegated-admin [direct] grants are still live. A revocation request (Jira comment, status requested) is recorded on the record. | **OPEN**, 19/21 — failing exactly `shadow_identities_cleared` + `delegated_access_removed`. The request and the manager attestation seal nothing: a request is not proof of revocation. |
+| 1b | `alternate-path-resurrected` | Same alternate path, back after a previous SEALED. | **RESURRECTED**, 19/21 — old receipt void; resurrection watch alarms with both alternate surfaces risk-ranked. |
+| 2 | `alternate-path-revoked` | Alternate path actually revoked and re-read verified: shadow candidate disabled and removed from `finance-approvers` (0 active candidates), both delegated grants revoked with per-grant revocation proof and completeness attestation; every critical-baseline surface proven. | **SEALED**, 21/21 (demo). Receipt chain OPEN -> SEALED verifies (`prevHash` linked). |
+| 2b | `alternate-path-revoked-unverified` | Alternate path revoked as in step 2, but `sessionsDevices` has no signed IdP evidence, so existing sessions/refresh tokens/trusted devices cannot be proven revoked. | **UNVERIFIED**, 20/21 — the honest improvement stops here. SEALED only when every critical surface is proven; without IdP credentials this is also the live ceiling. |
+
+Adversarial coverage (51 scenarios total): closing only one alternate path
+stays OPEN; an alternate-revoked claim without inventory-completeness proof
+is UNVERIFIED; scoping `shadowIdentities`+`delegatedAccess` out of the check
+can never seal (critical baseline). Live boundary unchanged: the real
+tenant proof is the test-group groups-surface receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`
+(group `lastdayproof-test-20261219124615`, before OPEN / after verified,
+VERIFIED-REVOKED, never a person SEALED); sessionsDevices, apiTokens,
+automation, credentialExposure and delegatedAccess remain UNVERIFIED live
+without signed external evidence, real IdP/Admin API run not proven without
+org/IdP credentials, and authenticated external MCP tools/list not proven.
+The v4.12.0 demo buttons are in the repo; deploy pending (production
+v4.11.0 does not have them yet).
+
 ## Screenshots (labelled DEMO-SCENARIO UI states, 19 Dec 2026)
 
 Three distinct DEMO-SCENARIO state cards: `docs/screenshots/screenshot-1.png` (OPEN), `docs/screenshots/screenshot-2.png` (SEALED), `docs/screenshots/screenshot-3.png` (UNVERIFIED). Distinctness and
@@ -243,7 +272,7 @@ README/audit version + test-claim consistency are enforced in CI by
   steps carry action + HTTP status + timestamp). The UI shows the receipt
   hash + prev hash to document; `verifyChain` on that chain re-verifies
   it. Any read-back disagreement or delete failure is UNVERIFIED
-  (fail-closed, unit-tested). 150/150 tests.
+  (fail-closed, unit-tested). 161/161 tests.
 - **Session/device boundary:** no official Forge/Admin API lists another
   user's sessions, refresh tokens, or trusted devices or proves them
   revoked. Removing group membership (as in the live proof above) does

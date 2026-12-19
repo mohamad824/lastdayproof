@@ -1,7 +1,7 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
 Deployed production version: 4.11.0
-Repo version: 4.11.0
+Repo version: 4.12.0 (deploy pending — production remains 4.11.0; the alternate-path demo sequence below is repo-only until the owner deploys v4.12.0)
 
 - Deploy 19 Dec 2026 (WIB): development 19:39 (forge deploy list
   2026-12-19T12:39:58Z, environment default, major 5, Success),
@@ -16,7 +16,7 @@ Repo version: 4.11.0
   missing credential. The tenant test-group receipt from the live run
   is recorded below.
 
-- Tests: 150/150 (`npm test`), including P0 unauthorized-receipt-injection
+- Tests: 161/161 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
@@ -67,7 +67,7 @@ receipt on the dedicated `EXIT-TEST-GROUP-PROOF` chain (verdict
 VERIFIED-REVOKED / UNVERIFIED, never SEALED; principal only as SHA-256
 hash; steps carry action + HTTP status + timestamp). Read-back
 disagreement or delete failure => UNVERIFIED (fail-closed). Unit-tested
-with a stateful mock incl. receipt tamper (150/150). Receipt write
+with a stateful mock incl. receipt tamper. Receipt write
 failure is reported in the UI, never hidden and never upgrades a verdict.
 
 ### Tenant receipt — recorded live run (19 Dec 2026)
@@ -169,3 +169,42 @@ this environment); session/device, credential, delegated, API-token,
 and automation surfaces stay UNVERIFIED without signed connector
 evidence with completeness attestation; request_revocation only posts
 a Jira comment requesting revocation and never revokes automatically.
+
+## Alternate-path demo sequence — revoked main account, alternate path alive (19 Dec 2026, repo v4.12.0, deploy pending)
+
+Labelled Judge Demo scenarios on the existing 21-rule engine (no new
+verdict logic), for the screenshot demonstration "identity revoked but
+still able to access through an alternate path", then re-check after the
+alternate path is actually revoked:
+
+- `alternate-path-open` -> **OPEN 19/21**: primary Jira/Confluence/groups/
+  apiTokens verified revoked; shadow-identity candidate still active and
+  still in group `finance-approvers` plus shared-mailbox [indirect] and
+  delegated-admin [direct] grants still live. Failing exactly
+  `shadow_identities_cleared` + `delegated_access_removed`. The record
+  carries a revocation request (Jira comment, status requested) and a
+  manager attestation; neither seals anything — a request is not proof
+  of revocation, only re-check evidence decides.
+- `alternate-path-resurrected` -> **RESURRECTED 19/21**: same alternate
+  path back after SEALED; resurrection watch alarms, old receipt void.
+- `alternate-path-revoked` -> **SEALED 21/21 (demo)**: shadow candidate
+  disabled/removed and re-read verified absent, both delegated grants
+  revoked with per-grant revocation proof + completeness attestation,
+  every critical-baseline surface proven. Receipt chain OPEN -> SEALED
+  hash-linked and verified in tests.
+- `alternate-path-revoked-unverified` -> **UNVERIFIED 20/21**: alternate
+  path revoked, but sessionsDevices without signed IdP evidence cannot
+  be proven revoked, so the verdict improves only to UNVERIFIED. This
+  is the honest live ceiling without org/IdP credentials.
+
+Adversarial tests added (51 total, suite 161/161 tests): one-path-only
+closure stays OPEN; revoked claim without completeness is UNVERIFIED;
+scoping out shadowIdentities+delegatedAccess cannot seal. Live proof
+unchanged and not overstated: test-group `lastdayproof-test-20261219124615`
+before OPEN / after verified, VERIFIED-REVOKED receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`
+(groups surface only); sessionsDevices, apiTokens, automation,
+credentialExposure, delegatedAccess remain UNVERIFIED live without signed
+external evidence; real IdP/Admin API run not proven; authenticated
+external MCP tools/list not proven. Deploy pending: production v4.11.0
+does not yet contain these demo buttons.

@@ -22,6 +22,10 @@ const SCENARIOS = [
   ['session-alive', 'Session/device alive → OPEN'],
   ['credential-exposed', 'Credential exposed → OPEN'],
   ['delegated-access', 'Delegated access → OPEN'],
+  ['alternate-path-open', 'Main account revoked, alternate path alive (shadow + delegated) → OPEN'],
+  ['alternate-path-resurrected', 'Alternate path back after SEALED → RESURRECTED'],
+  ['alternate-path-revoked', 'Alternate path revoked + re-check → SEALED (demo)'],
+  ['alternate-path-revoked-unverified', 'Alternate revoked, sessions unverified → UNVERIFIED'],
   ['receipt-valid-source-wrong', 'Valid receipt, wrong source → chain VERIFIED, verdict wrong'],
   ['reset', 'Reset demo'],
 ];
@@ -87,7 +91,7 @@ const App = () => {
           <Heading size="medium">Hash-chain: integrity, not source truth</Heading>
           <Text>A VERIFIED receipt chain proves receipts were not altered or reordered after issuance. It does NOT prove the source data inside a receipt was true: a receipt built on wrong source data still verifies, and its verdict is still wrong. Source truth comes from independent re-checks against official APIs and signed connector evidence. Try "Valid receipt, wrong source" below: the labelled demo source lies, the verdict seals wrongly, and Verify receipt chain still says VERIFIED.</Text>
           <Heading size="medium">Judge Demo Mode</Heading>
-          <Text>Labelled demo-scenario in UI and receipt. Click in any order.</Text>
+          <Text>Labelled demo-scenario in UI and receipt. Click in any order. Screenshot sequence: "Main account revoked, alternate path alive" (primary Jira/Confluence/groups/tokens verified revoked, but a shadow identity still in finance-approvers plus delegated/shared-mailbox grants keep the verdict OPEN — the recorded revocation request proves nothing), then "Alternate path revoked + re-check" (SEALED only because every critical surface is proven in the demo), or "Alternate revoked, sessions unverified" (honest UNVERIFIED when session/device proof is missing). A revocation request is never proof of revocation; only the re-check evidence decides.</Text>
           <Inline space="space.100">
             {SCENARIOS.map(([key, label]) => (
               <Button key={key} isDisabled={busy}
@@ -120,6 +124,10 @@ const App = () => {
             {result.record?.source === 'demo-scenario' &&
               <Lozenge appearance="moved">DEMO-SCENARIO: {result.record.scenario}</Lozenge>}
           </SectionMessage>
+          {result.record?.revocationRequest && (
+            <SectionMessage appearance="warning" title="Revocation request ≠ proof of revocation">
+              <Text>Request status: {result.record.revocationRequest.status} via {result.record.revocationRequest.via}. {result.record.revocationRequest.note}</Text>
+            </SectionMessage>)}
           {result.rules.map(r => (
             <Text key={r.key}>{r.pass ? '✓' : '✗'} {r.key}: {r.detail}</Text>
           ))}

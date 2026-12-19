@@ -1,4 +1,4 @@
-// Independent adversarial audit suite: 44 attack scenarios, automated.
+// Independent adversarial audit suite: 51 attack scenarios, automated.
 // Every scenario starts from the SEALED demo record and applies one attack;
 // the engine must never return SEALED unless the attack is genuinely harmless.
 import { test } from 'node:test';
@@ -101,4 +101,76 @@ test('adv: resurrection after sealed', async () => {
   const back = sealed();
   back.surfaces.jira = { status: 'open', access: 'active', source: 'demo-scenario' };
   assert.equal(resurrectionWatch(chainReceipt(receipt, null), back, T).verdict, 'RESURRECTED');
+});
+
+// --- Alternate-path sequence: main account revoked is not enough ---
+test('adv: main revoked but shadow+delegated alternate path alive -> OPEN 19/21, request is not proof', () => {
+  const r = demoRecord('alternate-path-open', T);
+  assert.equal(r.source, 'demo-scenario');
+  assert.equal(r.revocationRequest.status, 'requested');
+  for (const f of ['jira', 'confluence', 'groups', 'apiTokens'])
+    assert.equal(r.surfaces[f].status, 'verified', f);
+  const out = evaluateExit(r, T);
+  assert.equal(out.verdict, 'OPEN');
+  assert.equal(out.rules.length, 21);
+  assert.equal(out.rules.filter(x => x.pass).length, 19);
+  assert.deepEqual([...out.failedRules].sort(),
+    ['delegated_access_removed', 'shadow_identities_cleared']);
+  // Manager attestation + revocation request already on the record seal nothing.
+  assert.ok(r.attestation.by && r.revocationRequest.note.includes('not proof'));
+});
+test('adv: alternate path back after SEALED -> RESURRECTED, watch alarms', async () => {
+  const { resurrectionWatch } = await import('../src/core/engine.js');
+  const sealedReceipt = evaluateExit(sealed(), T).receipt;
+  const back = demoRecord('alternate-path-resurrected', T);
+  assert.equal(evaluateExit(back, T).verdict, 'RESURRECTED');
+  const w = resurrectionWatch(chainReceipt(sealedReceipt, null), back, T);
+  assert.equal(w.verdict, 'RESURRECTED');
+  assert.deepEqual(w.riskRanked.map(x => x.surface).sort(),
+    ['delegatedAccess', 'shadowIdentities']);
+});
+test('adv: alternate path revoked + re-check -> SEALED 21/21, receipt chain OPEN->SEALED verifies', () => {
+  const before = evaluateExit(demoRecord('alternate-path-open', T), T);
+  const afterRec = demoRecord('alternate-path-revoked', T);
+  const after = evaluateExit(afterRec, T);
+  assert.equal(before.verdict, 'OPEN');
+  assert.equal(after.verdict, 'SEALED');
+  assert.equal(after.rules.filter(x => x.pass).length, 21);
+  assert.deepEqual(after.failedRules, []);
+  for (const item of afterRec.surfaces.delegatedAccess.evidence.items)
+    assert.ok(item.revocationProof, 'revoked grant carries revocation proof');
+  const c1 = chainReceipt(before.receipt, null);
+  const c2 = chainReceipt(after.receipt, c1.hash);
+  assert.equal(c2.prevHash, c1.hash);
+  assert.equal(verifyChain([c1, c2]).ok, true);
+});
+test('adv: alternate revoked but sessionsDevices unproven -> UNVERIFIED 20/21, never SEALED', () => {
+  const r = demoRecord('alternate-path-revoked-unverified', T);
+  const out = evaluateExit(r, T, r.unavailable || []);
+  assert.equal(out.verdict, 'UNVERIFIED');
+  assert.equal(out.rules.filter(x => x.pass).length, 20);
+  assert.deepEqual(out.failedRules, ['sessions_devices_revoked']);
+});
+test('adv: closing only one alternate path still OPEN (both must die)', () => {
+  const shadowOnly = demoRecord('alternate-path-revoked', T);
+  shadowOnly.surfaces.delegatedAccess =
+    demoRecord('alternate-path-open', T).surfaces.delegatedAccess;
+  assert.equal(verdict(shadowOnly), 'OPEN');
+  const delegatedOnly = demoRecord('alternate-path-revoked', T);
+  delegatedOnly.surfaces.shadowIdentities =
+    demoRecord('alternate-path-open', T).surfaces.shadowIdentities;
+  assert.equal(verdict(delegatedOnly), 'OPEN');
+});
+test('adv: alternate-revoked claim without completeness proof -> UNVERIFIED', () => {
+  const r = demoRecord('alternate-path-revoked', T);
+  delete r.surfaces.delegatedAccess.evidence.completeness;
+  assert.equal(verdict(r), 'UNVERIFIED');
+});
+test('adv: scoping out shadow+delegated cannot seal the alternate path', () => {
+  const r = demoRecord('alternate-path-open', T);
+  r.scope = { included: ALL_SURFACES.filter(f => !['shadowIdentities', 'delegatedAccess'].includes(f)) };
+  const out = evaluateExit(r, T);
+  assert.notEqual(out.verdict, 'SEALED');
+  assert.deepEqual([...out.receipt.scope.criticalExcluded].sort(),
+    ['delegatedAccess', 'shadowIdentities']);
 });

@@ -45,6 +45,14 @@ export function checkConsistency(root = process.cwd()) {
   }
   if (!/before[^.]*OPEN/i.test(evidence) || !/after[^.]*verified/i.test(evidence))
     problems.push('EVIDENCE missing before=OPEN / after=verified sequence');
+  // Alternate-path demo sequence must stay documented with its honest
+  // UNVERIFIED ceiling; a revocation request is never proof of revocation.
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence]])
+    for (const key of ['alternate-path-open', 'alternate-path-resurrected',
+        'alternate-path-revoked', 'alternate-path-revoked-unverified'])
+      if (!text.includes(key)) problems.push(`${name} missing alternate-path scenario ${key}`);
+  if (!/request is not proof/i.test(readme))
+    problems.push('README missing revocation-request-is-not-proof statement');
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit]])
     if (!text.includes('https://youtu.be/rO4c173HZu4')) problems.push(`${name} missing demo video link`);
   // Real IdP/Admin run must stay explicitly unproven until credentials exist.

@@ -26,13 +26,13 @@ Hash-chain proves receipt integrity/order, NOT source truth (demo scenario
 receipt-valid-source-wrong).
 
 ## Adversarial Audit
-44 automated scenarios (test/adversarial.test.js): every surface reopening,
+51 automated scenarios (test/adversarial.test.js): every surface reopening,
 every critical-surface exclusion, missing/invalid/future/stale evidence,
 unbound identity, SoD breach, forged status, unsigned external claim, empty
 inventory without completeness, bogus/empty scope, tamper, replay, forgery,
-secret stripping, resurrection. Audit found and fixed one real bug: a surface
+secret stripping, resurrection, and the alternate-path sequence (main account revoked but shadow+delegated path alive -> OPEN/RESURRECTED; re-check SEALED only with every critical surface proven, otherwise UNVERIFIED; request/attestation/completeness-free claims and critical scope-out cannot seal). Audit found and fixed one real bug: a surface
 claiming status=verified while access=active could seal; engine now fails it.
-Full suite: 150/150 tests pass.
+Full suite: 161/161 tests pass.
 
 ## Reproducibility Audit
 Fresh clone of the public repo: code tests pass. package-lock.json committed
@@ -48,7 +48,7 @@ evidence; revocation is a Jira comment request, not automatic revocation.
 ## Sync 19 Dec 2026
 
 Production v4.11.0 deployed 19 Dec 2026 (see final sync below; earlier
-syncs in this file are historical); repo v4.11.0; 150/150 tests. Three distinct screenshot state cards
+syncs in this file are historical); repo v4.12.0 (deploy pending, production v4.11.0); 161/161 tests. Three distinct screenshot state cards
 in docs/screenshots/ (hash-distinct, DEMO-SCENARIO labelled); docs
 consistency guard `npm run check:docs` runs blocking in CI.
 
@@ -81,7 +81,7 @@ development 2026-12-19T12:39:58Z Success, production
 checks on one-atlas-h3p9x.atlassian.net (production) and
 freshmandate.atlassian.net (development) both reported already at the
 latest version; `forge install list` shows Jira+Confluence version 5
-Up-to-date on both. Pre-deploy: 150/150 tests, check:docs ok, forge
+Up-to-date on both. Pre-deploy: 161/161 tests, check:docs ok, forge
 lint clean. The earlier "no Forge login credential" note was a
 config-home issue: the owner's CLI credential lives under
 codegeist-2026/.forge-home and `forge whoami` succeeds with that HOME.
@@ -100,13 +100,13 @@ automation, credentialExposure, delegatedAccess — group removal does
 not terminate existing sessions/refresh tokens/trusted devices, and
 session/device proof requires signed IdP evidence. Production v4.11.0
 (Forge app version 5.1.0) deployed, Jira+Confluence installations
-up-to-date; 150/150 tests; `npm run check:docs` ok. Demo video:
+up-to-date; 161/161 tests; `npm run check:docs` ok. Demo video:
 https://youtu.be/rO4c173HZu4. Still unproven: real IdP/Admin API run
 (no org/IdP credentials in this environment) and authenticated
 external MCP tools/list.
 
 ## Sync 19 Dec 2026 (20:46 WIB, integration re-verification, no browser)
-Fresh: `npm test` 150/150 tests pass; `npm run check:docs` ok;
+Fresh: `npm test` 161/161 tests pass; `npm run check:docs` ok;
 `forge lint` no issues; `forge install list` production
 one-atlas-h3p9x.atlassian.net and development
 freshmandate.atlassian.net, Jira+Confluence version 5 Up-to-date.
@@ -126,3 +126,24 @@ external MCP tools/list; real IdP/Admin API run (no credentials);
 sessionsDevices, apiTokens, automation, credentialExposure,
 delegatedAccess remain UNVERIFIED without signed external evidence.
 Production v4.11.0 unchanged; docs-only sync, no redeploy needed.
+
+## Sync 19 Dec 2026 (alternate-path demo sequence, repo v4.12.0, deploy pending)
+Production v4.11.0 unchanged (Forge app version 5.1.0, installations
+up-to-date); repo v4.12.0 adds labelled Judge Demo scenarios
+`alternate-path-open` (OPEN 19/21: primary account verified revoked,
+shadow identity still in finance-approvers + delegated grants live;
+revocation request recorded but not proof), `alternate-path-resurrected`
+(RESURRECTED 19/21), `alternate-path-revoked` (SEALED 21/21 demo,
+re-check evidence with per-grant revocation proof, receipt chain
+OPEN -> SEALED verified), and `alternate-path-revoked-unverified`
+(UNVERIFIED 20/21: sessionsDevices unproven without signed IdP evidence).
+161/161 tests (51 adversarial). Live test-group proof unchanged: group
+`lastdayproof-test-20261219124615` before OPEN / after verified,
+VERIFIED-REVOKED receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`
+(groups only); sessionsDevices, apiTokens, automation,
+credentialExposure, delegatedAccess UNVERIFIED live without signed
+external evidence. Real IdP/Admin API run not proven (no credentials);
+authenticated external MCP tools/list not proven. Demo video:
+https://youtu.be/rO4c173HZu4. Deploy pending: v4.12.0 demo buttons are
+repo-only until the owner deploys.
