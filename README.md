@@ -187,3 +187,5 @@ chain; a wrong source does not. Source truth is established only by
 independent re-checks against official Atlassian APIs and signed connector
 evidence — which is why live checks re-inspect sources instead of trusting
 stored snapshots or receipts.
+
+Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/

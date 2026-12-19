@@ -22,3 +22,5 @@
   was performed or claimed. The reference connectors
   (connector/atlassian-admin.mjs, connector/sign-evidence.mjs) are
   ready for an org admin to run with their own credentials.
+
+Privacy policy (public): https://mohamad824.github.io/lastdayproof-privacy/
