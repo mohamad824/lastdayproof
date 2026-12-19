@@ -104,3 +104,25 @@ up-to-date; 150/150 tests; `npm run check:docs` ok. Demo video:
 https://youtu.be/rO4c173HZu4. Still unproven: real IdP/Admin API run
 (no org/IdP credentials in this environment) and authenticated
 external MCP tools/list.
+
+## Sync 19 Dec 2026 (20:46 WIB, integration re-verification, no browser)
+Fresh: `npm test` 150/150 tests pass; `npm run check:docs` ok;
+`forge lint` no issues; `forge install list` production
+one-atlas-h3p9x.atlassian.net and development
+freshmandate.atlassian.net, Jira+Confluence version 5 Up-to-date.
+Unauthenticated `tools/list` POST to the per-app Forge MCP endpoint
+`https://mcp.atlassian.com/forge/f4f9b85e-e38a-4f7b-ab65-26359c5602da`
+returned HTTP 401 `invalid_token` (OAuth-protected, correct).
+`connector/atlassian-admin.mjs --check` exit 2, ready=false, all
+org-admin env absent. Live evidence consolidated in
+docs/EVIDENCE.md: Jira/Confluence live connector OPEN 8/21,
+Teamwork Graph as decision source, test-group
+`lastdayproof-test-20261219124615` before OPEN / after verified,
+VERIFIED-REVOKED receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`,
+Rovo agent+skill+MCP 4 tools on the same engine, native UI
+globalPage+issuePanel. Still unproven and not claimed: authenticated
+external MCP tools/list; real IdP/Admin API run (no credentials);
+sessionsDevices, apiTokens, automation, credentialExposure,
+delegatedAccess remain UNVERIFIED without signed external evidence.
+Production v4.11.0 unchanged; docs-only sync, no redeploy needed.

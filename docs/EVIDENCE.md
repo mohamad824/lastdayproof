@@ -124,3 +124,48 @@ Demo video: https://youtu.be/rO4c173HZu4
   delegated/token proof requires the org admin to run
   connector/atlassian-admin.mjs / connector/sign-evidence.mjs with their
   own credentials (docs/CONNECTORS.md).
+
+## Atlassian integration proof — re-verified 19 Dec 2026 20:46 WIB (no browser)
+
+Fresh checks run this session (repo v4.11.0, production v4.11.0):
+
+- Tests: `npm test` 150/150 pass, 0 fail. `npm run check:docs` ok
+  (version 4.11.0, deployed 4.11.0, testClaim 150, 3 screenshots).
+  `forge lint`: "No issues found." `forge whoami`: logged in as the
+  owner. `forge install list`: production
+  one-atlas-h3p9x.atlassian.net Jira+Confluence version 5 Up-to-date;
+  development freshmandate.atlassian.net Jira+Confluence version 5
+  Up-to-date.
+- MCP endpoint boundary (fresh probe, no credential sent):
+  unauthenticated `tools/list` POST to
+  `https://mcp.atlassian.com/forge/f4f9b85e-e38a-4f7b-ab65-26359c5602da`
+  returned HTTP 401 `{"error":"invalid_token"}` with
+  `WWW-Authenticate: Bearer ... oauth-protected-resource/forge/...`
+  — the per-app Forge MCP endpoint exists and is OAuth-protected.
+  Authenticated external MCP `tools/list` is still **not proven**
+  and is not claimed.
+- Admin/IdP preflight (fresh): `node connector/atlassian-admin.mjs
+  --check` exit 2, `ready:false`; ATLASSIAN_ADMIN_API_KEY,
+  ATLASSIAN_ORG_ID, SUBJECT_ACCOUNT_ID, SUBJECT_EMAIL, CONNECTOR_ID,
+  CONNECTOR_PRIVATE_KEY_PEM all absent. Real IdP/Admin API run is
+  **not proven** without org/IdP credentials; no token/session
+  inventory is claimed.
+
+Live surfaces, and what proves each:
+
+| Surface | Live evidence | Boundary |
+|---|---|---|
+| Jira | Installed Up-to-date (prod+dev); live tenant check OPEN 8/21 reading Jira user active state/roles, groups, assigned/watcher issues via official REST (`src/access-connector.js`, `api.asUser().requestJira`); identity resolved server-side via `/rest/api/3/myself` | OPEN is correct for a still-active account; never SEALED on snapshot |
+| Confluence | Installed Up-to-date alongside Jira on both sites; connector reads `/wiki/rest/api/user` and page search (`api.asApp().requestConfluence`) in the same live check | Resolvable + not proven inactive = open, fail-closed |
+| Teamwork Graph | `api.asUser().requestTeamworkGraph` with echo self-check (`src/teamwork-graph.js`); team/goal linkage is a decision source in the live check: readable-empty = verified, missing edges = unavailable, distinguished | Unreadable graph = UNVERIFIED, never verified-empty |
+| Groups (revoked proof) | Live test-group run, group `lastdayproof-test-20261219124615`: before removal membership OPEN via both `GET /rest/api/3/user/groups` and `GET /rest/api/3/group/member`; after removal verified absent via both, group deleted, final absent read; verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` on `EXIT-TEST-GROUP-PROOF` | Groups surface only, test group only, never a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence |
+| Rovo | `manifest.yml` declares `rovo:agent` + `rovo:skill` + 4 actions (check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation) wired to the same core engine handlers in `src/index.js`; agent prompt forbids inventing verdicts and states request_revocation only posts a Jira comment | No fresh Rovo chat run is claimed in this no-browser re-verification |
+| MCP | `rovo:mcp` module exposes the same 4 tools; endpoint probe above returned 401 invalid_token unauthenticated | Authenticated external tools/list not proven |
+| UI | Native Forge UI: `jira:globalPage` + `jira:issuePanel` (`src/frontend/index.jsx`) with live connector check, signed-connector demo (labelled), live test-group proof button, Judge Demo Mode scenarios labelled demo-scenario; demo video https://youtu.be/rO4c173HZu4 | Demo states are labelled; they are not live proof |
+
+Honest limits, unchanged: authenticated external MCP tools/list not
+proven; real IdP/Admin API run not proven (no org/IdP credentials in
+this environment); session/device, credential, delegated, API-token,
+and automation surfaces stay UNVERIFIED without signed connector
+evidence with completeness attestation; request_revocation only posts
+a Jira comment requesting revocation and never revokes automatically.
