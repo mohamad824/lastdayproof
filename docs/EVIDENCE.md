@@ -243,3 +243,62 @@ Re-checked this session: `node connector/atlassian-admin.mjs --check` exit 2, `r
 Common gate for every row: evidence is accepted only as a signed original payload from a registered connector (Ed25519 public key in `trustedConnectors`, private key never sent to LastDayProof) with digest matching the payload, subject bound to the leaver, surface authorized, fresh `checkedAt`, and a signed inventory-completeness attestation; anything less stays UNVERIFIED and blocks SEALED. Full steps: docs/CONNECTORS.md. Until an operator runs a row, that surface is UNVERIFIED live and no live exit can be SEALED — Step 2 SEALED in Judge Demo Mode is demo-scenario only.
 
 UI interaction, stated exactly: the newest UI was **not** click-verified in the live tenant (no live browser in this session; a parent/live-browser click-through is still required). What is proven headlessly: `test/frontend-click.test.js` renders the real `src/frontend/index.jsx` with react-test-renderer (mock `@forge/bridge` invoke/view, mock `@forge/react` host components), presses the Step 1 / Step 2 / 1b / 2b button `onClick` handlers, asserts each invoke payload is `runDemoScenario` with the exact scenario key, and asserts the rendered verdict/score (OPEN 19/21, SEALED 21/21 demo-only labelled, RESURRECTED 19/21, UNVERIFIED 20/21) using the real demoRecord + engine behind the mock invoke. It does not prove Forge host rendering, the real bridge, or the deployed resolver in the tenant.
+
+## MCP OAuth variant flow + clean-site install + demo video v3 (19 Dec 2026, evening, no browser)
+
+- MCP boundary re-probed this session: unauthenticated `tools/list` POST to
+  `https://mcp.atlassian.com/forge/f4f9b85e-e38a-4f7b-ab65-26359c5602da`
+  returned HTTP 401 `{"error":"invalid_token"}`; protected-resource metadata
+  returned HTTP 200 with resource = that endpoint and scopes including
+  `read:jira-work`, `write:jira-work`, `search:confluence`,
+  `read:confluence-user`, `read:space:confluence`, `read:all:twg`.
+- Variant flow prepared: `connector/mcp-oauth-flow.mjs` (one clean
+  prepare/exchange flow, state file 0600 outside the repo, code single-use,
+  state verified before exchange, token never printed/persisted). Default
+  variant `bb-scopes` replicates the BackupBlindspot-proven consent request
+  (confluence user+space scopes included), DCR profile `ai.dcr3p`, PKCE
+  S256, RFC 8707 `resource=` byte-identical on authorize and token
+  exchange, no `audience`. Other variants isolate one variable each:
+  `no-resource-token`, `secret-post`, `no-resource-authorize`. `prepare`
+  was run live 19 Dec 2026: discovery + DCR accepted, one authorize URL
+  issued and handed to the parent/live-browser operator for consent on a
+  site where the app is installed and "Expose tools to MCP-compatible
+  apps" is Enabled. Authenticated external MCP `tools/list` remains
+  **not proven** until that consent + `exchange '<callback_url>'`
+  completes; it is not claimed. Exchange calls initialize + tools/list +
+  the three read tools; `request_revocation` is skipped unless explicitly
+  included (it posts a Jira comment).
+- Five external surfaces re-checked this session:
+  `node connector/atlassian-admin.mjs --check` exit 2, `ready:false`;
+  ATLASSIAN_ADMIN_API_KEY, ATLASSIAN_ORG_ID, SUBJECT_ACCOUNT_ID,
+  SUBJECT_EMAIL, CONNECTOR_ID, CONNECTOR_PRIVATE_KEY_PEM all absent; no
+  Okta/Entra/Google/secret-manager env present either. So
+  sessionsDevices — **UNVERIFIED live**; apiTokens — **UNVERIFIED live**;
+  automation — **UNVERIFIED live**; credentialExposure — **UNVERIFIED
+  live**; delegatedAccess — **UNVERIFIED live**. Operator runbook per
+  surface: the table above / docs/CONNECTORS.md. No live SEALED exists;
+  Step 2 SEALED is demo-scenario only, and no live person has been SEALED.
+- Clean-site installation: **not proven**. `forge whoami` shows the owner
+  logged in; `forge install list` shows exactly two sites, both already
+  installed Up-to-date at major 5 (production
+  one-atlas-h3p9x.atlassian.net Jira+Confluence; development
+  freshmandate.atlassian.net Jira+Confluence). No third/clean site is
+  available to this headless session, and creating one needs a browser
+  signup; the installation link was not touched. Headless-ready once a
+  clean site URL where the operator is admin exists:
+  `forge install --non-interactive --confirm-scopes -e production -s <site>.atlassian.net -p Jira`
+  (repeat `-p Confluence`), then `forge install list` to verify.
+- Demo video v3 (under 5 minutes) built from the real production frontend
+  component rendered headlessly (Babel-compiled `src/frontend/index.jsx`,
+  Forge host components mapped to styled HTML, invoke backed by the real
+  demoRecord + evaluateExit engine): alternate-path Step 1 OPEN 19/21 →
+  Step 2 SEALED 21/21 labelled demo-scenario only → branch 2b UNVERIFIED
+  20/21 → recorded live test-group receipt
+  `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`
+  (group `lastdayproof-test-20261219124615`, before OPEN / after verified,
+  VERIFIED-REVOKED, groups surface only; sessionsDevices, apiTokens,
+  automation, credentialExposure, delegatedAccess remain UNVERIFIED) →
+  branch 1b RESURRECTED → honest limits. The video itself labels the
+  headless render and the recorded receipt replay; it is not a
+  live-tenant screen recording. Published demo video remains
+  https://youtu.be/rO4c173HZu4 until the owner uploads v3.

@@ -24,7 +24,12 @@ Status: production v4.12.2 deployed 19 Dec 2026 21:54 WIB (Forge app version 5.3
 
 Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
-Honest limits: authenticated external MCP tools/list not yet proven (registered + enabled); real IdP/Admin API run not proven without org/IdP credentials;
+Honest limits: authenticated external MCP tools/list not yet proven
+(endpoint live, OAuth 401 unauthenticated; one clean variant flow —
+`connector/mcp-oauth-flow.mjs`, default `bb-scopes` — prepared 19 Dec 2026
+and awaiting browser consent, docs/EVIDENCE.md); real IdP/Admin API run
+not proven without org/IdP credentials; clean-site installation not
+proven (only the two already-installed sites are available headlessly);
 no regulatory compliance claim; demo data is seeded.
 
 Differentiation: the Marketplace is crowded with offboarding/IGA
