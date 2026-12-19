@@ -107,10 +107,10 @@ async function liveRecord(record) {
   return { ...record, surfaces, unavailable, evidenceAt: checkedAt, previouslySealed,
     source: 'atlassian-api' };
 }
-async function runCheck(record, context) {
+async function runCheck(record, context, deps = {}) {
   const unavailable = record.unavailable || [];
   const result = evaluateExit(record, nowIso(), unavailable);
-  const receipt = await appendReceipt(record.id, result.receipt, result.replayBundle);
+  const receipt = await (deps.appendReceipt || appendReceipt)(record.id, result.receipt, result.replayBundle);
   const graph = await fetchExitContext((q, v) => api.asUser().requestTeamworkGraph(q, v),
     record.employee?.accountId)
     .catch(e => ({ status: 'unreachable', teams: [], goals: [], note: e.message }));
@@ -120,26 +120,29 @@ async function runCheck(record, context) {
     scope: receipt.scope, receiptVerdict: receipt.verdict,
     graphContext: formatGraphContext(graph), graph, record, riskRanked: riskRankedOpen(record) };
 }
-async function checkByPayload(payload, context) {
-  if (payload?.demo || payload?.scenario) return runCheck(demoRecord(payload.scenario), context);
-  const { record, error } = await resolveRecord(payload || {});
-  if (!error) {
-    const auth = authorizeRecord(record, principalOf(context), 'inspect');
-    if (!auth.ok) {
-      const rec = { id: record.id, source: 'unavailable', employee: null,
-        employmentStatus: 'unknown', surfaces: {} };
-      const r = await runCheck(rec, context);
-      return { ...r, forbidden: true, explanation: `${auth.error}\n${r.explanation}` };
-    }
-  }
-  if (error) {
-    const rec = { id: payload?.exitId || 'EXIT-UNKNOWN', source: 'unavailable',
-      employee: null, employmentStatus: 'unknown', surfaces: {} };
-    const r = await runCheck(rec, context);
-    // No verdict override: engine, response, receipt and hash all say UNVERIFIED.
-    return { ...r, explanation: `${error}\n${r.explanation}` };
-  }
-  return runCheck(await liveRecord(record), context);
+// P0: a refused check (unauthorized or unregistered record) must NEVER
+// write to that exitId's receipt chain. Evaluating in memory only: no
+// appendReceipt, no head move, no replay bundle — an unauthorized caller
+// cannot inject receipts into, or pre-poison, another record's chain.
+export function refusedCheck(exitId, message, forbidden = false) {
+  const record = { id: exitId || 'EXIT-UNKNOWN', source: 'unavailable',
+    employee: null, employmentStatus: 'unknown', surfaces: {} };
+  const result = evaluateExit(record, nowIso(), []);
+  return { verdict: 'UNVERIFIED', rules: result.rules, failedRules: result.failedRules,
+    passed: result.rules.filter(r => r.pass).length, total: result.rules.length,
+    receiptHash: null, receiptWritten: false, forbidden,
+    explanation: `${message}\nNo receipt was written: refused checks never touch the receipt chain.\n${explain(result)}`,
+    sources: {}, scope: null, receiptVerdict: null,
+    graphContext: 'Teamwork Graph: not queried for a refused check.', graph: null,
+    record, riskRanked: [] };
+}
+export async function checkByPayload(payload, context, deps = {}) {
+  if (payload?.demo || payload?.scenario) return runCheck(demoRecord(payload.scenario), context, deps);
+  const { record, error } = await (deps.resolveRecord || resolveRecord)(payload || {});
+  if (error) return refusedCheck(payload?.exitId, error);
+  const auth = authorizeRecord(record, principalOf(context), 'inspect');
+  if (!auth.ok) return refusedCheck(record.id, auth.error, true);
+  return runCheck(await (deps.liveRecord || liveRecord)(record), context, deps);
 }
 
 const resolver = new Resolver();
@@ -337,6 +340,9 @@ export const checkLastDayProof = (payload, context) => actionCheck(payload || {}
 export const explainOpenAccess = (payload, context) => actionCheck(payload || {}, context);
 export async function getExitLineage(payload, context) {
   const r = await checkByPayload(payload || {}, context);
+  if (r.forbidden || !r.receiptHash) return { verdict: r.verdict,
+    failedRules: r.failedRules.join(',') || 'none', receiptHash: null,
+    graphContext: r.graphContext, explanation: r.explanation };
   const chain = await loadChain(r.record.id);
   const v = verifyChain(chain);
   return { verdict: r.verdict, failedRules: r.failedRules.join(',') || 'none',
@@ -347,6 +353,10 @@ export async function getExitLineage(payload, context) {
 }
 export async function requestRevocation(payload, context) {
   const r = await checkByPayload(payload || {}, context);
+  if (r.forbidden || !r.receiptHash) return { verdict: r.verdict,
+    revocationStatus: 'blocked-unverified', failedRules: r.failedRules.join(',') || 'none',
+    receiptHash: null, graphContext: r.graphContext,
+    explanation: `${r.explanation}\n${REVOCATION_DISCLAIMER}` };
   const issueKey = payload?.issueKey || r.record.issueKey || null;
   const perSurface = r.riskRanked.map(x => ({ surface: x.surface, risk: x.risk,
     action: 'revocation REQUESTED via Jira comment only; not revoked, not proof of revocation', status: 'requested' }));

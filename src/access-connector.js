@@ -53,7 +53,7 @@ export async function jiraSearchAll(requestJira, jql, checkedAt) {
 // means the inventory is incomplete -> throw, so the surface reports
 // unavailable (UNVERIFIED), never verified on a truncated candidate list
 // where a duplicate could hide beyond page 1.
-export async function jiraUserSearchAll(requestJira, query, { pageSize = 50, maxPages = 20 } = {}) {
+export async function jiraUserSearchAll(requestJira, query, { pageSize = 50, maxPages = 100 } = {}) {
   const users = []; const seenPages = new Set(); let startAt = 0, pages = 0;
   while (pages < maxPages) {
     const body = await call(requestJira,

@@ -270,3 +270,19 @@ test('shadow pagination: exact page multiple ends on empty page, complete', asyn
   const { users, pages, complete } = await jiraUserSearchAll(exact, 'x');
   assert.equal(users.length, 100); assert.equal(pages, 3); assert.equal(complete, true);
 });
+
+test('shadow pagination: >1000 candidates exhaustive, duplicate at 1001 found', async () => {
+  const { jiraUserSearchAll } = await import('../src/access-connector.js');
+  const total = 1001;
+  const paged = async path => {
+    const startAt = Number(path.match(/startAt=(\d+)/)[1]);
+    const body = Array.from({ length: Math.max(0, Math.min(50, total - startAt)) }, (_, i) =>
+      ({ accountId: `712020:c${startAt + i}`, displayName: `Cand ${startAt + i}`, active: true }));
+    if (startAt + body.length === total) body[body.length - 1] =
+      { accountId: '712020:dup1001', displayName: 'Rina Prameswari', emailAddress: 'rina.dup@example.com', active: true };
+    return { status: 200, body };
+  };
+  const { users, pages, complete } = await jiraUserSearchAll(paged, 'Rina');
+  assert.equal(users.length, 1001); assert.equal(pages, 21); assert.equal(complete, true);
+  assert.equal(users[1000].accountId, '712020:dup1001');
+});

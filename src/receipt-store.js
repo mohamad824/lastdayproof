@@ -7,14 +7,21 @@
 // is verified; a receipt built on a stale head is rebuilt on the current
 // head, never forked. Honest limit: without CAS this narrows the race
 // window to the lock write/read gap; head-verify/rebuild is the last defence.
-const queues = new Map();
-
-export function withExitLock(exitId, fn) {
-  const previous = queues.get(exitId) ?? Promise.resolve();
-  const run = previous.then(fn, fn);
-  queues.set(exitId, run.catch(() => {}));
-  return run;
+// One appender per Forge instance: its queue is instance-local, so
+// cross-instance safety rests on the KVS lock + head verify/rebuild.
+export function createReceiptAppender() {
+  const queues = new Map();
+  const withExitLock = (exitId, fn) => {
+    const previous = queues.get(exitId) ?? Promise.resolve();
+    const run = previous.then(fn, fn);
+    queues.set(exitId, run.catch(() => {}));
+    return run;
+  };
+  return { withExitLock,
+    append: (kv, exitId, build) => appendWithQueue(kv, exitId, build, withExitLock) };
 }
+const defaultAppender = createReceiptAppender();
+export const withExitLock = defaultAppender.withExitLock;
 
 async function acquireKvLock(kv, exitId) {
   const key = `receipt-lock:${exitId}`;
@@ -36,6 +43,9 @@ async function acquireKvLock(kv, exitId) {
 // prevHash. Head is stored as the hash string at head:<exitId> (existing
 // format); a legacy receipt-object head is also understood.
 export async function appendReceiptSerialized(kv, exitId, build) {
+  return defaultAppender.append(kv, exitId, build);
+}
+async function appendWithQueue(kv, exitId, build, withExitLock) {
   return withExitLock(exitId, async () => {
     const lock = await acquireKvLock(kv, exitId);
     try {

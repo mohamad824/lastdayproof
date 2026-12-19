@@ -57,3 +57,22 @@ test('lock is released after append', async () => {
   await appendReceiptSerialized(kv, 'EXIT-Z', build);
   assert.equal(kv.map.get('receipt-lock:EXIT-Z').owner, null);
 });
+
+test('cross-instance concurrency: two independent appenders, one chain, no fork', async () => {
+  const { createReceiptAppender } = await import('../src/receipt-store.js');
+  const kv = fakeKv(1); // shared KVS, instance-local queues
+  const a = createReceiptAppender(), b = createReceiptAppender();
+  let n = 0;
+  const buildN = prevHash => {
+    const r = evaluateExit(demoRecord('all-revoked'),
+      new Date(Date.now() + (n++) * 1000).toISOString());
+    return { receipt: chainReceipt(r.receipt, prevHash), bundle: r.replayBundle };
+  };
+  const receipts = await Promise.all([
+    ...Array.from({ length: 8 }, () => a.append(kv, 'EXIT-CROSS', buildN)),
+    ...Array.from({ length: 8 }, () => b.append(kv, 'EXIT-CROSS', buildN))]);
+  assert.equal(new Set(receipts.map(r => r.hash)).size, 16);
+  const chain = await loadChain(kv, 'EXIT-CROSS');
+  assert.equal(chain.length, 16); assert.equal(verifyChain(chain).ok, true);
+  assert.equal(chain.filter(r => !r.prevHash).length, 1);
+});

@@ -31,3 +31,26 @@ test('cannot overwrite another principal record; owner can update', () => {
   const r = authorizeRegistration(owned, '712020:owner', 'EXIT-1');
   assert.equal(r.ok, true); assert.equal(r.ownerAccountId, '712020:owner');
 });
+
+test('P0: unauthorized check writes NO receipt and leaves chain unchanged', async () => {
+  const { checkByPayload } = await import('../src/index.js');
+  const chainBefore = ['receipt:aaa', 'head:EXIT-1=aaa'];
+  let appends = 0;
+  const deps = { resolveRecord: async () => ({ record: owned }),
+    appendReceipt: async () => { appends++; throw new Error('must not append'); },
+    liveRecord: async () => { throw new Error('must not inspect live'); } };
+  const r = await checkByPayload({ exitId: 'EXIT-1' }, { accountId: '712020:stranger' }, deps);
+  assert.equal(r.forbidden, true); assert.equal(r.verdict, 'UNVERIFIED');
+  assert.equal(r.receiptHash, null); assert.equal(r.receiptWritten, false);
+  assert.equal(appends, 0); assert.deepEqual(chainBefore, ['receipt:aaa', 'head:EXIT-1=aaa']);
+  const anon = await checkByPayload({ exitId: 'EXIT-1' }, {}, deps);
+  assert.equal(anon.forbidden, true); assert.equal(appends, 0);
+});
+test('P0: unregistered exitId cannot pre-poison a future chain', async () => {
+  const { checkByPayload } = await import('../src/index.js');
+  let appends = 0;
+  const r = await checkByPayload({ exitId: 'EXIT-FUTURE' }, { accountId: '712020:stranger' },
+    { resolveRecord: async () => ({ error: 'not registered' }),
+      appendReceipt: async () => { appends++; } });
+  assert.equal(r.verdict, 'UNVERIFIED'); assert.equal(r.receiptHash, null); assert.equal(appends, 0);
+});
