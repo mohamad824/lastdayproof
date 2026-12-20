@@ -27,12 +27,12 @@ Repo version: 4.13.0
   MCP tools/list POST returned HTTP 401 `{"error":"invalid_token"}`.
   Not click-verified in the live tenant UI (headless only): the grouped
   Step 1 OPEN → Step 2 SEALED / 1b RESURRECTED / 2b UNVERIFIED buttons;
-  their verdicts are unit-tested (215/215 tests). Earlier same-day
+  their verdicts are unit-tested (222/222 tests). Earlier same-day
   deploys: development 19:39 WIB and production v4.11.0 19:41 WIB
   (Forge app version 5.1.0). The tenant test-group receipt from the
   live run is recorded below.
 
-- Tests: 215/215 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
+- Tests: 222/222 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
@@ -213,7 +213,7 @@ alternate path is actually revoked:
   be proven revoked, so the verdict improves only to UNVERIFIED. This
   is the honest live ceiling without org/IdP credentials.
 
-Adversarial tests added (51 total, suite 215/215 tests): one-path-only
+Adversarial tests added (51 total, suite 222/222 tests): one-path-only
 closure stays OPEN; revoked claim without completeness is UNVERIFIED;
 scoping out shadowIdentities+delegatedAccess cannot seal. Live proof
 unchanged and not overstated: test-group `lastdayproof-test-20261219124615`
@@ -370,7 +370,7 @@ VERIFIED-REVOKED
 `45218d75df63c23b70533971aad705bc92f91a98534b757c636ed3b771487bae`,
 `verifyChain` ok. Receipts are per-run (ephemeral IdP, throwaway user);
 re-running the command reproduces the protocol, not these hashes.
-Tests: 215/215 (`npm test`), including 11 new
+Tests: 222/222 (`npm test`), including 11 new
 `test/idp-connector.test.js` cases (end-to-end, JWT nuance, IdP
 unreachable, IdP dies after revoke, wrong admin token, partial
 revocation, already-revoked, unregistered-connector/wrong-subject gate
@@ -453,7 +453,7 @@ still; apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
 live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
 remains demo-scenario only. A sessionsDevices-scoped snapshot proves
-that surface only, never a person SEALED. Tests: 215/215 (`npm test`),
+that surface only, never a person SEALED. Tests: 222/222 (`npm test`),
 including 13 new `test/resurrection.test.js` cases (token, session
 reactivation, group+shadow+delegated, clean control, first-seen
 history, never-revoked OPEN, incomplete/unsigned/tampered/wrong-subject
@@ -478,4 +478,4 @@ sessionsDevices — **UNVERIFIED live** still; apiTokens —
 **UNVERIFIED live**; automation — **UNVERIFIED live**;
 credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
-remains demo-scenario only. Tests: 215/215 (npm test).
+remains demo-scenario only. Tests: 222/222 (npm test).

@@ -201,6 +201,51 @@ Exact operator steps:
    prove death (incomplete pagination, vendor error, missing
    trusted-device proof, ...) — neither may be reported as revoked.
 
+### Free tenant path: Okta Integrator Free Plan (20 Dec 2026)
+
+A free, real vendor tenant exists without a customer org: the **Okta
+Integrator Free Plan** (non-production, up to 10 active users, org URL
+`https://integrator-<id>.okta.com`; a 30-day trial org
+`https://trial-<id>.okta.com` also works). Checked 20 Dec 2026 against
+Okta's developer/pricing pages. Entra's E5 developer sandbox is gated to
+qualifying Visual Studio / partner / support customers, and Google
+Workspace needs a domain + billing trial, so Okta is the free route.
+
+What no agent/API can do: register the tenant. Signup at
+https://developer.okta.com/signup/ needs a human in a browser with a
+unique business/corporate email (consumer Gmail is refused), acceptance
+of the Integrator Free Plan agreement, email activation, password
+creation, and Okta Verify MFA enrolment. The SSWS API token likewise can
+only be created in the Admin Console (Security > API > Tokens > Create
+token; shown once; inherits the creating admin's permissions).
+
+After that one browser signup, `connector/idp/okta-free-tenant-kit.mjs`
+does the rest by API (`npm run idp:okta-free-check`, then
+`npm run idp:okta-free-run` with env `OKTA_BASE_URL`, `OKTA_API_TOKEN`,
+`OKTA_TEST_USER_LOGIN` containing `lastdayproof-test`,
+`OKTA_TEST_USER_PASSWORD` for first creation, `SUBJECT_ACCOUNT_ID`,
+`CONNECTOR_PRIVATE_KEY_PEM`, `CONNECTOR_PUBLIC_KEY`): it refuses
+non-free Okta hosts by default, creates/reuses only a labelled
+LastDayProof TestLeaver user, inventories grants + enrolled devices
+(`GET /api/v1/users/{id}/devices`, paginated), revokes
+sessions/OAuth tokens, deactivates the test user, reads back, and emits
+signed sessionsDevices evidence through the production gate. An empty
+complete device read-back after clear-sessions + DEPROVISIONED proves
+trusted_device for that test user; an enrolled ACTIVE device keeps the
+verdict from VERIFIED-REVOKED unless the operator explicitly sets
+`OKTA_DEACTIVATE_TEST_DEVICES=1` (destructive to device
+factors/certificates). Secrets are env-only and never printed.
+
+Honest label until that run actually happens: kit + mock tests only
+(`test/okta-free-tenant.test.js`, synthetic fetch); **no free tenant has
+been created yet and no vendor run is claimed**. A completed run would
+prove the Okta vendor path end-to-end on a non-production tenant with a
+test leaver — stronger than local-test-idp, still not evidence about a
+real employee or a customer production tenant. sessionsDevices —
+**UNVERIFIED live** still; apiTokens — **UNVERIFIED live**; automation —
+**UNVERIFIED live**; credentialExposure — **UNVERIFIED live**;
+delegatedAccess — **UNVERIFIED live**.
+
 ## Access Resurrection Detector snapshots (20 Dec 2026)
 
 Connectors that can inventory access can also feed the temporal

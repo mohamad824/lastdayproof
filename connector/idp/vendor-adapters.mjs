@@ -38,8 +38,11 @@
 //     Error / VendorApiError; the run wrapper converts any failure to an
 //     UNVERIFIED verdict with no evidence. A revoke whose effect cannot
 //     be read back is not proof of anything.
-//   - trusted_device: none of the three vendor endpoint sets below can
-//     prove trusted-device / remember-device / PRT death. That type is
+//   - trusted_device: Entra/Google endpoint sets below cannot prove
+//     trusted-device / remember-device / PRT death. Okta can inventory
+//     enrolled user devices when includeDevices is enabled; an empty
+//     complete read-back after clear-sessions + DEPROVISIONED, or an
+//     enumerated DEACTIVATED device, is proof. Otherwise that type is
 //     UNVERIFIED unless the operator supplies an explicit per-type
 //     proof (additionalProofs.trusted_device: {status:'REVOKED',
 //     revokedAt, proof}) from their device inventory. The adapter never
@@ -167,7 +170,7 @@ const paginationProblem = (pagination, problems) => {
 const OKTA_STATUSES = ['STAGED', 'PROVISIONED', 'ACTIVE', 'RECOVERY',
   'PASSWORD_EXPIRED', 'LOCKED_OUT', 'SUSPENDED', 'DEPROVISIONED'];
 export function transformOktaInventory({ user, grants, sessions = null,
-  revokeReceipts = {}, pagination, additionalProofs } = {}) {
+  devices = null, revokeReceipts = {}, pagination, additionalProofs } = {}) {
   const problems = [];
   paginationProblem(pagination, problems);
   const userOk = isObj(user) && typeof user.id === 'string' && user.id &&
@@ -179,6 +182,8 @@ export function transformOktaInventory({ user, grants, sessions = null,
   if (!Array.isArray(grants)) problems.push('Okta grants list missing/malformed');
   if (sessions !== null && !Array.isArray(sessions))
     problems.push('Okta sessions list malformed');
+  if (devices !== null && !Array.isArray(devices))
+    problems.push('Okta devices list malformed');
   const enumerated = [];
   for (const g of Array.isArray(grants) ? grants : []) {
     if (!isObj(g) || typeof g.id !== 'string' || !g.id) {
@@ -222,6 +227,26 @@ export function transformOktaInventory({ user, grants, sessions = null,
           'unknown or missing timestamp; fail-closed' }));
     }
   }
+  for (const entry of Array.isArray(devices) ? devices : []) {
+    const d = isObj(entry?.device) ? entry.device : entry;
+    if (!isObj(d) || typeof d.id !== 'string' || !d.id) {
+      problems.push('Okta device entry malformed (no device id)');
+      enumerated.push(item('trusted_device', null, 'UNVERIFIED',
+        { proof: 'Okta device entry malformed (no device id); fail-closed' }));
+    } else if (d.status === 'ACTIVE' || d.status === 'SUSPENDED') {
+      enumerated.push(item('trusted_device', d.id, 'ACTIVE',
+        { device: d.profile?.displayName || d.profile?.platform || null,
+          proof: `Okta enrolled device ${d.status} in complete user-device inventory` }));
+    } else if (d.status === 'DEACTIVATED') {
+      enumerated.push(item('trusted_device', d.id, 'REVOKED',
+        { revokedAt: parseable(d.lastUpdated) ? d.lastUpdated : receiptAt(revokeReceipts.devicesDeactivated),
+          device: d.profile?.displayName || d.profile?.platform || null,
+          proof: 'Okta enrolled device DEACTIVATED in complete user-device inventory' }));
+    } else {
+      enumerated.push(item('trusted_device', d.id, 'UNVERIFIED',
+        { proof: `Okta device status ${JSON.stringify(d.status ?? null)} unknown; fail-closed` }));
+    }
+  }
   const clearAt = receiptAt(revokeReceipts.clearSessions);
   const grantsDeletedAt = receiptAt(revokeReceipts.grantsDeleted);
   const noLiveGrant = Array.isArray(grants) &&
@@ -245,7 +270,12 @@ export function transformOktaInventory({ user, grants, sessions = null,
           proof: 'complete grants read-back has no live grant after ' +
             'grant deletion / oauthTokens=true clear, user DEPROVISIONED' }
       : null,
-    trusted_device: null, // no Okta endpoint here proves device death
+    trusted_device: deprovisioned && clearAt && Array.isArray(devices) &&
+        devices.length === 0
+      ? { status: 'REVOKED', revokedAt: clearAt,
+          proof: 'complete Okta user-device inventory read back empty after ' +
+            'clear-sessions and user DEPROVISIONED; no enrolled trusted device remains linked' }
+      : null,
   };
   const items = assemble('okta', enumerated, coverage, additionalProofs);
   return finish('okta', { userIdForScope: user?.id, accountState, items,
@@ -462,7 +492,8 @@ const linkNext = headers => {
 const enc = encodeURIComponent;
 
 export function createOktaClient({ baseUrl, apiToken, fetchImpl,
-  timeoutMs, now = () => new Date().toISOString() } = {}) {
+  timeoutMs, includeDevices = false, deactivateDevices = false,
+  now = () => new Date().toISOString() } = {}) {
   const http = httpClient({ vendor: 'okta', baseUrl,
     authHeader: apiToken ? `SSWS ${apiToken}` : null, fetchImpl, timeoutMs });
   const getUser = async userId =>
@@ -471,10 +502,20 @@ export function createOktaClient({ baseUrl, apiToken, fetchImpl,
     `/api/v1/users/${enc(userId)}/grants`,
     r => ({ items: Array.isArray(r.body) ? r.body : null,
       next: linkNext(r.headers) }));
+  const listDevices = userId => http.collect(
+    `/api/v1/users/${enc(userId)}/devices`,
+    r => ({ items: Array.isArray(r.body) ? r.body : null,
+      next: linkNext(r.headers) }));
   const inventory = async userId => {
     const user = await getUser(userId);
     const grants = await listGrants(userId);
-    return { user, grants: grants.items, pagination: grants.pagination };
+    if (!includeDevices)
+      return { user, grants: grants.items, pagination: grants.pagination };
+    const devices = await listDevices(userId);
+    return { user, grants: grants.items, devices: devices.items,
+      pagination: { complete: grants.pagination.complete &&
+        devices.pagination.complete,
+        pages: grants.pagination.pages + devices.pagination.pages } };
   };
   const revoke = async (userId, before) => {
     const receipts = {};
@@ -490,13 +531,24 @@ export function createOktaClient({ baseUrl, apiToken, fetchImpl,
       `/api/v1/users/${enc(userId)}/sessions?oauthTokens=true`,
       { method: 'DELETE', okStatuses: [204, 200] });
     receipts.clearSessions = { ok: true, at: now() };
+    if (includeDevices && deactivateDevices) {
+      let deactivated = 0;
+      for (const entry of before?.devices || []) {
+        const d = entry?.device || entry;
+        if (!d?.id || d.status === 'DEACTIVATED') continue;
+        await http.call(`/api/v1/devices/${enc(d.id)}/lifecycle/deactivate`,
+          { method: 'POST', json: {}, okStatuses: [204, 200] });
+        deactivated++;
+      }
+      receipts.devicesDeactivated = { ok: true, at: now(), count: deactivated };
+    }
     await http.call(`/api/v1/users/${enc(userId)}/lifecycle/deactivate`,
       { method: 'POST', json: {}, okStatuses: [200] });
     receipts.deactivate = { ok: true, at: now() };
     return receipts;
   };
   return { vendor: 'okta', source: VENDOR_SOURCES.okta, getUser,
-    listGrants, inventory, revoke };
+    listGrants, listDevices, inventory, revoke };
 }
 
 export function createEntraClient({ baseUrl = 'https://graph.microsoft.com/v1.0',
