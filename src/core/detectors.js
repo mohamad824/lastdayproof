@@ -105,10 +105,27 @@ export function correlateShadowIdentities(employee, candidates, { source, checke
 // alg: 'ed25519'|'hmac-sha256', keyId?, publicKey? (PEM/base64 SPKI DER),
 // secret? (HMAC only, supplied in memory/env, never stored in a record) }.
 const digestOk = d => /^[0-9a-f]{64}$/i.test(d || '');
-const fresh = (evAt, checkedAt) => Number.isFinite(Date.parse(evAt)) &&
-  Date.parse(checkedAt) - Date.parse(evAt) <= 7 * 864e5 &&
-  Date.parse(evAt) <= Date.parse(checkedAt);
-function hasSecretKey(value) {
+// Shared freshness rule (evidence checkedAt and completeness attestedAt):
+// valid timestamp, not in the future, at most 7d old at check time.
+// Returns the exact problem, or null when fresh — the gate and the
+// operator preflight (connector/preflight-five-surfaces.mjs) share this
+// so their stale/future diagnoses can never drift apart.
+export function freshnessProblem(at, checkedAt, label = 'checkedAt') {
+  if (!Number.isFinite(Date.parse(at)))
+    return `${label} absent or not a valid timestamp`;
+  if (!Number.isFinite(Date.parse(checkedAt)))
+    return `check time ${checkedAt} is not a valid timestamp`;
+  if (Date.parse(at) > Date.parse(checkedAt))
+    return `${label} ${at} is in the future relative to check time ${checkedAt}`;
+  if (Date.parse(checkedAt) - Date.parse(at) > 7 * 864e5)
+    return `${label} ${at} is stale: older than 7d at check time ${checkedAt}`;
+  return null;
+}
+const fresh = (evAt, checkedAt) => freshnessProblem(evAt, checkedAt) === null;
+// Exported for the operator preflight: same secret-field detection the
+// gate rejects on, so preflight can name the rejection without ever
+// echoing the secret value.
+export function hasSecretKey(value) {
   if (Array.isArray(value)) return value.some(hasSecretKey);
   if (!value || typeof value !== 'object') return false;
   return Object.entries(value).some(([k, v]) =>
@@ -116,6 +133,25 @@ function hasSecretKey(value) {
 }
 const sigBytes = v => /^[0-9a-f]+$/i.test(v || '') && v.length % 2 === 0
   ? Buffer.from(v, 'hex') : Buffer.from(String(v || ''), 'base64');
+// Exact completeness defects of a signed payload, [] when the attestation
+// proves a complete inventory. Single source for the gate below and the
+// operator preflight report.
+export function completenessProblems(payload, checkedAt) {
+  const c = payload?.completeness;
+  if (!c || typeof c !== 'object')
+    return ['completeness attestation absent from the signed payload'];
+  const problems = [];
+  if (c.complete !== true) problems.push('completeness.complete is not true');
+  if (!c.method) problems.push('completeness.method absent');
+  if (!c.inventoryScope) problems.push('completeness.inventoryScope absent');
+  const items = Array.isArray(payload.items) ? payload.items : null;
+  if (!items) problems.push('payload.items absent or not an array, so completeness.itemCount cannot match the inventory');
+  else if (c.itemCount !== items.length)
+    problems.push(`completeness.itemCount ${c.itemCount} does not match items length ${items.length}`);
+  const stale = freshnessProblem(c.attestedAt, checkedAt, 'completeness.attestedAt');
+  if (stale) problems.push(stale);
+  return problems;
+}
 export function verifyExternalEvidence(ev, checkedAt, surface, opts = {}) {
   const fail = reason => ({ ok: false, reason });
   if (!ev) return fail('no authorized external evidence supplied');
@@ -159,8 +195,7 @@ export function verifyExternalEvidence(ev, checkedAt, surface, opts = {}) {
   if (!verified) return fail('external evidence rejected: signature verification failed for the registered connector');
   // B: completeness attestation inside the signed payload.
   const c = ev.payload.completeness;
-  const completenessOk = !!c && c.complete === true && !!c.method && !!c.inventoryScope &&
-    c.itemCount === ev.payload.items.length && fresh(c.attestedAt, checkedAt);
+  const completenessOk = completenessProblems(ev.payload, checkedAt).length === 0;
   return { ok: true, items: ev.payload.items, completenessOk,
     completeness: completenessOk ? { complete: true, method: c.method,
       inventoryScope: c.inventoryScope, itemCount: c.itemCount, attestedAt: c.attestedAt,

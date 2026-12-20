@@ -89,16 +89,74 @@ any real person.
 
 ### Production IdP run (operator, needs org admin credential)
 
-The connector core (inventory/revoke/read-back/sign/receipt) is
-vendor-neutral; the admin-API calls need a per-vendor adapter. Documented
-vendor endpoints for that adapter (from vendor documentation; NOT
-exercised here — re-verify against current vendor docs before use):
+The per-vendor adapter is now implemented as real code:
+`connector/idp/vendor-adapters.mjs` (Okta / Microsoft Entra ID / Google
+Workspace). Per vendor it inventories the leaver through the admin API,
+revokes (sessions, OAuth grants/tokens, account disable), reads the
+inventory back, transforms the read-back into `SESSION_TYPES` items
+(`active_session`, `refresh_token`, `trusted_device`,
+`persistent_login`, `personal_access_token`; status
+REVOKED/ACTIVE/UNVERIFIED with `revokedAt` where proven), and builds
+evidence in exactly the shape the `sessionSurface()` gate accepts —
+signed when the operator supplies the registered connector private
+key, otherwise the unsigned inventory shape `connector/sign-evidence.mjs`
+signs. Sources are labelled by vendor API (`okta-admin-api`,
+`microsoft-entra-graph`, `google-workspace-admin-sdk`).
+
+Honest boundary, unchanged: the adapter has **not yet been run against
+production** Okta/Entra/Google with real org admin credentials. It is
+unit-tested only against synthetic vendor-shaped fixtures with an
+injected mock fetch (`test/vendor-adapters.test.js`); no production
+tenant or credential was touched. sessionsDevices — **UNVERIFIED live**
+still; apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
+live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
+**UNVERIFIED live**. Only an operator run below, with a verified gate
+result, moves sessionsDevices off UNVERIFIED live.
+
+Fail-closed contract (enforced in code, covered by tests):
+- REVOKED requires positive proof per type: an enumerated item the
+  vendor reports revoked/expired, or a successful vendor revoke call
+  covering the type + a complete read-back with no live item of that
+  type + the account read back disabled/deprovisioned/suspended. A
+  disabled/suspended account alone, an empty list alone, and missing/
+  malformed/unknown-status fields all stay UNVERIFIED — never REVOKED
+  from absence of data.
+- Pagination is followed to exhaustion (Okta Link header, Entra
+  `@odata.nextLink`, Google `nextPageToken`); a repeated cursor, page
+  cap, or foreign-origin next link refuses completeness and no
+  sign-ready evidence is produced. An incomplete before-inventory
+  aborts before any revoke call.
+- HTTP errors/timeouts/unreachable vendor fail closed: verdict
+  UNVERIFIED, no evidence.
+- `trusted_device`: none of the three endpoint sets below proves
+  trusted-device / remember-device / PRT death, so the adapter leaves
+  it UNVERIFIED unless the operator supplies an explicit proof
+  (`additionalProofs.trusted_device: {status:'REVOKED', revokedAt,
+  proof}`) from their device inventory. Without it the gate correctly
+  rejects the evidence as UNVERIFIED.
+- Vendor limitations recorded in the evidence proof strings: Entra
+  `revokeSignInSessions` invalidates refresh tokens and session
+  cookies, but already-issued access tokens can remain valid until
+  expiry; Google `signOut` ends web sessions only and does not revoke
+  OAuth tokens (the adapter therefore deletes every inventoried
+  token); Okta session death rests on `DELETE
+  /users/{id}/sessions?oauthTokens=true` + DEPROVISIONED read-back
+  (no list-user-sessions endpoint is used).
+
+Vendor endpoints the adapter calls (from vendor documentation; NOT
+exercised against production here — re-verify against current vendor
+docs before use):
 
 | Vendor | Inventory | Revoke | Read-back |
 |---|---|---|---|
-| Okta | `GET /api/v1/users/{userId}` (status), app/token grants via `GET /api/v1/users/{userId}/grants` | `DELETE /api/v1/users/{userId}/sessions?oauthTokens=true` (clear sessions + revoke OAuth tokens), `POST /api/v1/users/{userId}/lifecycle/deactivate` | user status DEPROVISIONED; introspection `POST /oauth2/v1/introspect` active=false; userinfo 401 |
-| Microsoft Entra ID | Microsoft Graph `GET /users/{id}` (accountEnabled), `GET /users/{id}/oauth2PermissionGrants` | Graph `POST /users/{id}/revokeSignInSessions`, `PATCH /users/{id}` accountEnabled=false | accountEnabled=false; token introspection/userinfo rejection; sign-in logs |
-| Google Workspace | Admin SDK `GET /admin/directory/v1/users/{userKey}`, `GET /admin/directory/v1/users/{userKey}/tokens` | `POST /admin/directory/v1/users/{userKey}/signOut`, `DELETE .../tokens/{clientId}`, suspend user | suspended=true; tokens list empty; userinfo 401 |
+| Okta | `GET /api/v1/users/{userId}` (status), app/token grants via `GET /api/v1/users/{userId}/grants` | `DELETE /api/v1/users/{userId}/grants/{grantId}`, `DELETE /api/v1/users/{userId}/sessions?oauthTokens=true` (clear sessions + revoke OAuth tokens), `POST /api/v1/users/{userId}/lifecycle/deactivate` | user status DEPROVISIONED + complete grants list with no live grant |
+| Microsoft Entra ID | Microsoft Graph `GET /users/{id}` (accountEnabled), `GET /users/{id}/oauth2PermissionGrants` | `DELETE /oauth2PermissionGrants/{id}`, Graph `POST /users/{id}/revokeSignInSessions`, `PATCH /users/{id}` accountEnabled=false | accountEnabled=false + complete grants list empty |
+| Google Workspace | Admin SDK `GET /admin/directory/v1/users/{userKey}`, `GET /admin/directory/v1/users/{userKey}/tokens` | `DELETE .../tokens/{clientId}` for every token, `POST /admin/directory/v1/users/{userKey}/signOut`, `PATCH .../users/{userKey}` suspended=true | suspended=true + complete tokens list empty |
+
+Auth headers: Okta `Authorization: SSWS <apiToken>`; Entra and Google
+`Authorization: Bearer <accessToken>` (Graph / Admin SDK). Enumerated
+OAuth grants/tokens are inventoried as `personal_access_token`
+(delegated third-party access; presence in the complete list = ACTIVE).
 
 Exact operator steps:
 1. Org admin creates a least-privilege admin API credential in the IdP
@@ -108,20 +166,40 @@ Exact operator steps:
    the admin's browser session; the credential stays in the admin's
    secret manager, never in LastDayProof.
 2. `node connector/keygen.mjs`; register only the public key in the exit
-   record `trustedConnectors` (surface `sessionsDevices`, source naming
-   the production IdP). Keep the private key with the operator.
-3. Implement/point the vendor adapter at the table above, set
-   `IDP_BASE_URL`, `IDP_ADMIN_TOKEN`, `IDP_USER_ID` (the leaver's IdP user
-   id), `SUBJECT_ACCOUNT_ID` (the leaver's Atlassian accountId),
-   `CONNECTOR_PRIVATE_KEY_PEM`; `node connector/idp/run-local-proof.mjs
-   --check` must report ready=true (today: exit 2, all absent).
-4. Run the connector against the leaver: inventory before must read OPEN
-   (or the run is UNVERIFIED by design), revoke at the IdP, every
-   read-back must show dead; submit the signed evidence as
-   `externalEvidence.sessionsDevices` on `registerExit` and re-run the
-   live check. Only a verified gate result moves sessionsDevices off
-   UNVERIFIED live; the other four surfaces still need their own rows
-   above.
+   record `trustedConnectors` (surface `sessionsDevices`, source = the
+   vendor label above, e.g. `okta-admin-api`). Keep the private key with
+   the operator.
+3. Run the adapter in the operator's own environment, e.g. Okta:
+
+   ```js
+   import { runOktaRevocation } from './connector/idp/vendor-adapters.mjs';
+   const run = await runOktaRevocation({
+     baseUrl: process.env.OKTA_BASE_URL,        // https://<org>.okta.com
+     apiToken: process.env.OKTA_API_TOKEN,      // operator secret manager
+     userId: process.env.IDP_USER_ID,           // leaver's Okta user id
+     subjectAccountId: process.env.SUBJECT_ACCOUNT_ID, // Atlassian accountId
+     connectorId: 'okta-idp-connector',
+     privateKey: process.env.CONNECTOR_PRIVATE_KEY_PEM,
+     publicKey: process.env.CONNECTOR_PUBLIC_KEY, // enables in-run gate check
+     additionalProofs: { trusted_device: { status: 'REVOKED',
+       revokedAt: '<device-wipe timestamp>',
+       proof: '<device inventory export reference>' } },
+   });
+   // run.verdict: VERIFIED-REVOKED | OPEN | UNVERIFIED (fail-closed);
+   // run.evidence: signed sessionsDevices evidence when privateKey given.
+   ```
+
+   Entra: `runEntraRevocation({ accessToken, userId, ... })` (Graph
+   base URL defaults to `https://graph.microsoft.com/v1.0`). Google:
+   `runGoogleRevocation({ accessToken, userId: '<userKey/email>', ... })`
+   (Admin SDK base URL defaults to `https://admin.googleapis.com`).
+4. Submit `run.evidence` as `externalEvidence.sessionsDevices` on
+   `registerExit` and re-run the live check. Only a verified gate
+   result moves sessionsDevices off UNVERIFIED live; the other four
+   surfaces still need their own rows above. OPEN means something is
+   still alive at the vendor; UNVERIFIED means the adapter could not
+   prove death (incomplete pagination, vendor error, missing
+   trusted-device proof, ...) — neither may be reported as revoked.
 
 ## Access Resurrection Detector snapshots (20 Dec 2026)
 

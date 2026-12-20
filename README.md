@@ -20,7 +20,7 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v4.13.0 deployed 20 Dec 2026 11:29 WIB (Forge app version 5.4.0, major 5, deploy list 2026-12-20T04:29:29Z Success); installed in Jira+Confluence on both sites (installations up-to-date at major 5; manifest/scopes/installation link unchanged in this release); repo v4.13.0 (Access Resurrection Detector below; per-surface live-UNVERIFIED UI/docs + headless UI click test; alternate-path demo sequence below, grouped in the UI as Step 1 OPEN → Step 2 SEALED demo-scenario only with branches 1b RESURRECTED and 2b UNVERIFIED); 186/186 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
+Status: production v4.13.0 deployed 20 Dec 2026 11:29 WIB (Forge app version 5.4.0, major 5, deploy list 2026-12-20T04:29:29Z Success); installed in Jira+Confluence on both sites (installations up-to-date at major 5; manifest/scopes/installation link unchanged in this release); repo v4.13.0 (Access Resurrection Detector below; per-surface live-UNVERIFIED UI/docs + headless UI click test; alternate-path demo sequence below, grouped in the UI as Step 1 OPEN → Step 2 SEALED demo-scenario only with branches 1b RESURRECTED and 2b UNVERIFIED); 215/215 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
 Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
@@ -297,7 +297,7 @@ README/audit version + test-claim consistency are enforced in CI by
   steps carry action + HTTP status + timestamp). The UI shows the receipt
   hash + prev hash to document; `verifyChain` on that chain re-verifies
   it. Any read-back disagreement or delete failure is UNVERIFIED
-  (fail-closed, unit-tested). 186/186 tests.
+  (fail-closed, unit-tested). 215/215 tests.
 - **Session/device boundary:** no official Forge/Admin API lists another
   user's sessions, refresh tokens, or trusted devices or proves them
   revoked. Removing group membership (as in the live proof above) does
@@ -327,7 +327,7 @@ invalid_grant) before signing evidence and issuing hash-chained
 OPEN -> VERIFIED-REVOKED receipts (never SEALED; IdP unreachable at any
 verification step = UNVERIFIED, anything still alive = OPEN). Run it:
 `npm run proof:idp-local` (recorded 20 Dec 2026 run, 24 steps, receipts
-in docs/EVIDENCE.md). 186/186 tests.
+in docs/EVIDENCE.md). 215/215 tests.
 
 Honest label: the IdP is `connector/idp/local-idp.mjs`, a local-test-idp
 on 127.0.0.1 with throwaway users — not production Okta/Entra/Google,
@@ -397,5 +397,30 @@ credentials. sessionsDevices — **UNVERIFIED live** still; apiTokens —
 **UNVERIFIED live**; automation — **UNVERIFIED live**;
 credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
-remains demo-scenario only. 186/186 tests (13 new
+remains demo-scenario only. 215/215 tests (13 new
 `test/resurrection.test.js` cases).
+
+
+## Vendor IdP adapters + five-surface preflight (20 Dec 2026)
+
+`connector/idp/vendor-adapters.mjs` implements the production Okta /
+Microsoft Entra ID / Google Workspace admin-API adapters (inventory ->
+revoke -> read-back -> signed evidence through the same sessionSurface
+gate), fail-closed: REVOKED only from positive per-type proof, a
+disabled/suspended account alone proves nothing, incomplete pagination
+refuses completeness, and trusted_device stays UNVERIFIED without
+operator device-inventory proof. Exercised only against synthetic
+vendor-shaped fixtures + mock fetch (19 tests); never run against a
+production tenant — real IdP run not proven without org admin
+credentials. `connector/preflight-five-surfaces.mjs` checks an
+externalEvidence bundle against the production gates and reports, per
+surface, exactly what is missing before submission (exit 0 only at
+5/5 READY). Headless UI click coverage now presses every rendered
+button (runCheck, runLiveCheck, signed-connector demo, test-group
+proof, verifyChain, resurrection) against real engine/resolver logic;
+live-tenant clicking remains not click-verified. sessionsDevices —
+**UNVERIFIED live** still; apiTokens — **UNVERIFIED live**;
+automation — **UNVERIFIED live**; credentialExposure —
+**UNVERIFIED live**; delegatedAccess — **UNVERIFIED live**. No live
+person has been SEALED; Step 2 SEALED remains demo-scenario only.
+215/215 tests.
