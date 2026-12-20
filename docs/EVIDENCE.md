@@ -27,12 +27,12 @@ Repo version: 4.12.2
   MCP tools/list POST returned HTTP 401 `{"error":"invalid_token"}`.
   Not click-verified in the live tenant UI (headless only): the grouped
   Step 1 OPEN → Step 2 SEALED / 1b RESURRECTED / 2b UNVERIFIED buttons;
-  their verdicts are unit-tested (162/162 tests). Earlier same-day
+  their verdicts are unit-tested (173/173 tests). Earlier same-day
   deploys: development 19:39 WIB and production v4.11.0 19:41 WIB
   (Forge app version 5.1.0). The tenant test-group receipt from the
   live run is recorded below.
 
-- Tests: 162/162 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
+- Tests: 173/173 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
@@ -213,7 +213,7 @@ alternate path is actually revoked:
   be proven revoked, so the verdict improves only to UNVERIFIED. This
   is the honest live ceiling without org/IdP credentials.
 
-Adversarial tests added (51 total, suite 162/162 tests): one-path-only
+Adversarial tests added (51 total, suite 173/173 tests): one-path-only
 closure stays OPEN; revoked claim without completeness is UNVERIFIED;
 scoping out shadowIdentities+delegatedAccess cannot seal. Live proof
 unchanged and not overstated: test-group `lastdayproof-test-20261219124615`
@@ -302,3 +302,86 @@ UI interaction, stated exactly: the newest UI was **not** click-verified in the 
   headless render and the recorded receipt replay; it is not a
   live-tenant screen recording. Published demo video remains
   https://youtu.be/rO4c173HZu4 until the owner uploads v3.
+
+## External IdP revocation proof — local test IdP (20 Dec 2026)
+
+The gap this closes, stated exactly: before this, the signed-evidence gate
+was proven only by a labelled demo connector signing hand-shaped JSON
+(`connector/sign-evidence.mjs` signs an export an operator shaped by hand).
+No connector had ever talked HTTP to an identity provider that issued a
+subject's sessions/tokens, revoked them, and was re-queried to prove them
+dead. That protocol now exists and is exercised end-to-end — against a
+**local test IdP**, because no Okta/Entra/Google Workspace admin credential
+exists in this environment. A production IdP run remains **not proven**
+and no live surface is upgraded by this section: sessionsDevices —
+**UNVERIFIED live**; apiTokens — **UNVERIFIED live**; automation —
+**UNVERIFIED live**; credentialExposure — **UNVERIFIED live**;
+delegatedAccess — **UNVERIFIED live**. No live person has been SEALED;
+Step 2 SEALED remains demo-scenario only.
+
+What was built (connector-only change; production v4.12.2 Forge app,
+manifest, scopes, and installation link untouched, no deploy needed):
+
+- `connector/idp/local-idp.mjs` — isolated IdP on 127.0.0.1 (ephemeral
+  port, throwaway users only): OIDC discovery + JWKS, RS256 access tokens,
+  password + refresh_token grants, userinfo (bearer access/PAT/persistent/
+  device, or session cookie), RFC 7662 introspection, RFC 7009 revocation,
+  personal-access-token issuance, and a bearer-key admin API (create user,
+  complete artifact inventory, revoke-all + deactivate). Passwords and
+  artifact credentials are stored only as hashes; inventory is
+  metadata-only. Discovery self-labels
+  `local-test-idp (not production Okta/Entra/Google)`.
+- `connector/idp/idp-connector.mjs` — the external IdP connector: discovery
+  + JWKS signature check, admin inventory before (all five artifact types
+  ACTIVE, signed evidence through the real `sessionSurface()` gate =
+  OPEN), live userinfo/introspection/refresh read-backs, revoke-all at the
+  IdP, then independent death read-backs that do not trust the revoke
+  response (inventory again all REVOKED + revokedAt; userinfo with access
+  token, refreshed access token, session cookie, and PAT all HTTP 401;
+  introspection of access/refresh/PAT/persistent/device/session all
+  `active=false`; refresh grant and password re-login both
+  `invalid_grant`; user inactive), signed evidence through the same gate
+  (registered-connector Ed25519 signature + digest + subject binding +
+  signed completeness), and hash-chained receipts (OPEN receipt, then
+  VERIFIED-REVOKED chained on it; never SEALED; subject/user hashed; no
+  credential values anywhere). Fail-closed: IdP unreachable at any
+  verification step (including dying after the revoke) = UNVERIFIED; any
+  artifact still ACTIVE or read-back still alive = OPEN; access not
+  demonstrably alive before revocation = UNVERIFIED. Honest nuance
+  recorded in every run: the access-token JWT signature still verifies
+  after revocation (stateless tokens cannot be un-issued) — death is
+  proven by introspection/userinfo read-backs, never by the token itself.
+- `connector/idp/run-local-proof.mjs` — one-command proof
+  (`npm run proof:idp-local`); `--check` is the production preflight
+  (exit 2 today: IDP_BASE_URL, IDP_ADMIN_TOKEN, IDP_USER_ID,
+  SUBJECT_ACCOUNT_ID, CONNECTOR_PRIVATE_KEY_PEM all absent).
+
+Recorded run, 20 Dec 2026 (`node connector/idp/run-local-proof.mjs`,
+exit 0, 24 steps): before OPEN (active_session, refresh_token,
+trusted_device, persistent_login, personal_access_token all ACTIVE;
+userinfo 200; refresh introspection active=true; refresh grant minted a
+new access token), revoke-all revokedCount=5, after verified (all five
+REVOKED with revokedAt; every userinfo read-back HTTP 401; every
+introspection active=false; refresh and re-login invalid_grant; user
+active=false), verdict VERIFIED-REVOKED on the `EXIT-IDP-REVOCATION-PROOF`
+chain, receipts OPEN
+`a4a521f1bddd19f363bc25fca5ed12db2cb31d99b3b10934b5f00ff7d64771ee` ->
+VERIFIED-REVOKED
+`45218d75df63c23b70533971aad705bc92f91a98534b757c636ed3b771487bae`,
+`verifyChain` ok. Receipts are per-run (ephemeral IdP, throwaway user);
+re-running the command reproduces the protocol, not these hashes.
+Tests: 173/173 (`npm test`), including 11 new
+`test/idp-connector.test.js` cases (end-to-end, JWT nuance, IdP
+unreachable, IdP dies after revoke, wrong admin token, partial
+revocation, already-revoked, unregistered-connector/wrong-subject gate
+rejection, credential-leak scan, receipt tamper + unauthenticated admin
+refusal).
+
+What this does NOT prove: a production Okta/Entra/Google Workspace run,
+any of the five live surfaces, authenticated external MCP, or a sealed
+person. The connector's admin-API shape is the local test IdP's; a
+production run needs the vendor adapter mapping + org admin credential in
+docs/CONNECTORS.md ("Production IdP run"), run by the org admin in their
+own environment, after which the signed evidence is submitted as
+`externalEvidence` and the live check re-run — only then can
+sessionsDevices leave UNVERIFIED live.

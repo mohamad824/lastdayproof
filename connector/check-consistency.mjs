@@ -78,6 +78,17 @@ export function checkConsistency(root = process.cwd()) {
         !/no real IdP connector run/i.test(text) &&
         !/no real-IdP run/i.test(text))
       problems.push(`${name} missing explicit real-IdP-unproven statement`);
+  // Local test IdP proof must stay labelled as such everywhere it is
+  // claimed: a local run never upgrades a live surface or reads as a
+  // production Okta/Entra/Google run.
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
+      ['AUDIT-REPORT', audit], ['CONNECTORS', connectors]])
+    if (!text.includes('local-test-idp') ||
+        !/not production Okta/i.test(text))
+      problems.push(`${name} missing local-test-idp / not-production-Okta label`);
+  if (!evidence.includes('connector/idp/run-local-proof.mjs') ||
+      !evidence.includes('EXIT-IDP-REVOCATION-PROOF'))
+    problems.push('EVIDENCE missing local IdP proof command / receipt chain');
   const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click',
     'as supporting evidence', 'verified live UI states', 'draft for distribution', '40 attack scenarios'];
   const privacy = read('docs/PRIVACY.md');

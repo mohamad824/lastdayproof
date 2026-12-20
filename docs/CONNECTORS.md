@@ -65,3 +65,60 @@ All five surfaces are UNVERIFIED live today: no org-admin/IdP credential has bee
 | `delegatedAccess` | **UNVERIFIED live** | No signed delegation/shared-mailbox inventory has been submitted | None: no Forge API lists delegation, impersonation, shared-mailbox, or proxy grants for another user | Mailbox/IdP admin removes grants, exports items (grantor, grantee, asset, permission, expiry, `accessPath: direct/indirect`, `revocationProof`), signs via `connector/sign-evidence.mjs`, registers public key (surface `delegatedAccess`), submits, re-runs live check |
 
 Common gate for every row: evidence is accepted only as a signed original payload from a registered connector (Ed25519 public key in `trustedConnectors`, private key never sent to LastDayProof) with digest matching the payload, subject bound to the leaver, surface authorized, fresh `checkedAt`, and a signed inventory-completeness attestation; anything less stays UNVERIFIED and blocks SEALED. Full steps: docs/CONNECTORS.md. Until an operator runs a row, that surface is UNVERIFIED live and no live exit can be SEALED — Step 2 SEALED in Judge Demo Mode is demo-scenario only.
+
+## External IdP connector + local test IdP proof (20 Dec 2026)
+
+`connector/idp/idp-connector.mjs` is the first connector that revokes at
+an IdP and re-verifies, instead of signing a hand-shaped export:
+inventory alive (OPEN) -> revoke-all via IdP admin API -> independent
+userinfo / RFC 7662 introspection / refresh / re-login read-backs ->
+signed evidence through the `sessionSurface()` gate -> hash-chained
+OPEN -> VERIFIED-REVOKED receipts (never SEALED; fail-closed UNVERIFIED
+if the IdP is unreachable at any verification step, OPEN if anything is
+still alive). It is exercised against `connector/idp/local-idp.mjs`, a
+local test IdP (127.0.0.1, throwaway users, OIDC discovery/JWKS/RS256,
+password+refresh grants, PAT issuance, admin inventory/revoke-all):
+`npm run proof:idp-local`, recorded run + receipts in docs/EVIDENCE.md.
+
+Label, without softening: local-test-idp, not production Okta/Entra/Google.
+sessionsDevices — **UNVERIFIED live** still; apiTokens — **UNVERIFIED
+live**; automation — **UNVERIFIED live**; credentialExposure —
+**UNVERIFIED live**; delegatedAccess — **UNVERIFIED live**. The local run
+proves the connector protocol and the gate; it is not IdP evidence about
+any real person.
+
+### Production IdP run (operator, needs org admin credential)
+
+The connector core (inventory/revoke/read-back/sign/receipt) is
+vendor-neutral; the admin-API calls need a per-vendor adapter. Documented
+vendor endpoints for that adapter (from vendor documentation; NOT
+exercised here — re-verify against current vendor docs before use):
+
+| Vendor | Inventory | Revoke | Read-back |
+|---|---|---|---|
+| Okta | `GET /api/v1/users/{userId}` (status), app/token grants via `GET /api/v1/users/{userId}/grants` | `DELETE /api/v1/users/{userId}/sessions?oauthTokens=true` (clear sessions + revoke OAuth tokens), `POST /api/v1/users/{userId}/lifecycle/deactivate` | user status DEPROVISIONED; introspection `POST /oauth2/v1/introspect` active=false; userinfo 401 |
+| Microsoft Entra ID | Microsoft Graph `GET /users/{id}` (accountEnabled), `GET /users/{id}/oauth2PermissionGrants` | Graph `POST /users/{id}/revokeSignInSessions`, `PATCH /users/{id}` accountEnabled=false | accountEnabled=false; token introspection/userinfo rejection; sign-in logs |
+| Google Workspace | Admin SDK `GET /admin/directory/v1/users/{userKey}`, `GET /admin/directory/v1/users/{userKey}/tokens` | `POST /admin/directory/v1/users/{userKey}/signOut`, `DELETE .../tokens/{clientId}`, suspend user | suspended=true; tokens list empty; userinfo 401 |
+
+Exact operator steps:
+1. Org admin creates a least-privilege admin API credential in the IdP
+   console (Okta API token / Entra app registration with
+   `User.RevokeSessions.All` + `User.ReadWrite.All` admin consent /
+   Google service account with Directory API delegation). This step needs
+   the admin's browser session; the credential stays in the admin's
+   secret manager, never in LastDayProof.
+2. `node connector/keygen.mjs`; register only the public key in the exit
+   record `trustedConnectors` (surface `sessionsDevices`, source naming
+   the production IdP). Keep the private key with the operator.
+3. Implement/point the vendor adapter at the table above, set
+   `IDP_BASE_URL`, `IDP_ADMIN_TOKEN`, `IDP_USER_ID` (the leaver's IdP user
+   id), `SUBJECT_ACCOUNT_ID` (the leaver's Atlassian accountId),
+   `CONNECTOR_PRIVATE_KEY_PEM`; `node connector/idp/run-local-proof.mjs
+   --check` must report ready=true (today: exit 2, all absent).
+4. Run the connector against the leaver: inventory before must read OPEN
+   (or the run is UNVERIFIED by design), revoke at the IdP, every
+   read-back must show dead; submit the signed evidence as
+   `externalEvidence.sessionsDevices` on `registerExit` and re-run the
+   live check. Only a verified gate result moves sessionsDevices off
+   UNVERIFIED live; the other four surfaces still need their own rows
+   above.

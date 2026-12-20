@@ -14,8 +14,9 @@
   "name": "lastdayproof",
   "private": true,
   "scripts": {
-    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js test/adversarial.test.js test/test-group-proof.test.js test/frontend-click.test.js",
-    "check:docs": "node connector/check-consistency.mjs"
+    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js test/adversarial.test.js test/test-group-proof.test.js test/frontend-click.test.js test/idp-connector.test.js",
+    "check:docs": "node connector/check-consistency.mjs",
+    "proof:idp-local": "node connector/idp/run-local-proof.mjs"
   },
   "type": "module",
   "version": "4.12.2",
