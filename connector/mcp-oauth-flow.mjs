@@ -3,17 +3,25 @@
 //
 // The consent step needs a live browser; DCR + PKCE + exchange run here.
 // Exactly one flow is bound into a 0600 state file OUTSIDE the repo:
-// prepare refuses a second pending flow, exchange verifies callback state,
-// marks the flow consumed BEFORE the token POST, and deletes it after.
-// A code can therefore only be exchanged once, with its own
+// prepare refuses a second pending flow, exchange verifies callback state
+// and variant/scope binding BEFORE consuming anything, marks the flow
+// consumed before the token POST, and deletes it after. A code can
+// therefore only be exchanged once, with its own
 // verifier/client/redirect/resource — never mixed across attempts (the
-// FreshMandate exchanges were rejected after such mixing).
+// FreshMandate exchanges were rejected after such mixing), and a refused
+// validation never burns a still-valid code.
 //
 // Variants isolate one variable each. Default `bb-scopes` replicates the
 // BackupBlindspot-proven consent request (confluence user+space scopes
 // included), RFC 8707 resource= byte-identical on authorize and token
-// exchange, and NO audience parameter. Others: no-resource-token,
-// secret-post, no-resource-authorize.
+// exchange, and NO audience parameter. Others, in the order to try them
+// if bb-scopes is rejected at exchange: minimal (scope-binding
+// isolation), no-offline (refresh-grant isolation), secret-basic
+// (confidential-client registration), audience (LAST resort: deviates
+// from the proven no-audience pattern); plus the already-isolated
+// no-resource-token / secret-post / no-resource-authorize shapes.
+// Authenticated external MCP tools/list is NOT proven until one of these
+// exchanges returns the four tools; nothing here claims otherwise.
 //
 // Usage:
 //   node connector/mcp-oauth-flow.mjs prepare [--variant=bb-scopes]
@@ -24,14 +32,20 @@
 //        lands on the Pages callback showing the full callback URL.
 //   node connector/mcp-oauth-flow.mjs status
 //     -> re-prints the SAME pending AUTHORIZE_URL (never a new flow).
-//   node connector/mcp-oauth-flow.mjs exchange '<callback_url>'
+//   node connector/mcp-oauth-flow.mjs exchange '<callback_url>' --tools-list-only
 //     -> verifies state, exchanges once, MCP initialize + tools/list,
-//        then calls the three read tools. request_revocation is skipped
-//        unless --include-revocation-request (it posts a Jira comment).
+//        then stops: fully read-only, no tool is invoked at all. This is
+//        the proof step; run it immediately after consent (codes are
+//        single-use and short-lived).
+//   node connector/mcp-oauth-flow.mjs exchange '<callback_url>'
+//     -> as above, then calls the three read tools. request_revocation
+//        is skipped unless --include-revocation-request (it posts a
+//        Jira comment).
 //   node connector/mcp-oauth-flow.mjs prepare --force-new
 //     -> abandon a pending/expired flow and register a fresh one.
 //
-// Never prints code, verifier, client secret, or any token.
+// Never prints code, verifier, client secret, or any token. Tokens live
+// in process memory only and are not persisted.
 import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -46,12 +60,87 @@ const BASE_SCOPES = [
   'read:jira-work', 'write:jira-work',
   'search:confluence', 'read:page:confluence', 'read:all:twg',
 ];
-const VARIANTS = {
-  'bb-scopes': [...BASE_SCOPES, 'read:confluence-user', 'read:space:confluence'],
-  'no-resource-token': BASE_SCOPES,
-  'secret-post': BASE_SCOPES,
-  'no-resource-authorize': BASE_SCOPES,
+export const VARIANTS = {
+  'bb-scopes': { scopes: [...BASE_SCOPES, 'read:confluence-user', 'read:space:confluence'] },
+  'no-resource-token': { scopes: BASE_SCOPES, resourceOnToken: false },
+  'secret-post': { scopes: BASE_SCOPES, authMethod: 'client_secret_post' },
+  'no-resource-authorize': { scopes: BASE_SCOPES, resourceOnAuthorize: false },
+  'minimal': { scopes: ['read:me', 'offline_access', 'read:jira-work'] },
+  'no-offline': {
+    scopes: BASE_SCOPES.filter((s) => s !== 'offline_access'),
+    grantTypes: ['authorization_code'],
+  },
+  'secret-basic': {
+    scopes: [...BASE_SCOPES, 'read:confluence-user', 'read:space:confluence'],
+    authMethod: 'client_secret_basic',
+  },
+  'audience': {
+    scopes: [...BASE_SCOPES, 'read:confluence-user', 'read:space:confluence'],
+    audience: true,
+  },
 };
+export function variantConfig(name) {
+  const cfg = VARIANTS[name];
+  if (!cfg) {
+    throw new Error(`unknown variant "${name}"; known: ${Object.keys(VARIANTS).join(', ')}`);
+  }
+  return {
+    scopes: cfg.scopes,
+    resourceOnAuthorize: cfg.resourceOnAuthorize ?? true,
+    resourceOnToken: cfg.resourceOnToken ?? true,
+    authMethod: cfg.authMethod ?? 'none',
+    audience: cfg.audience ?? false,
+    grantTypes: cfg.grantTypes ?? ['authorization_code', 'refresh_token'],
+  };
+}
+// Pure builders (unit-tested): exactly what goes on the wire per variant,
+// so an experiment can never silently drift from its label. For the four
+// pre-existing variants these reproduce the previous inline shapes
+// byte-for-byte, so a flow prepared before this refactor still exchanges
+// with identical parameters.
+export function buildAuthorizeParams(cfg, { clientId, redirectUri, state, challenge, resource }) {
+  return {
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    scope: cfg.scopes.join(' '),
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    ...(cfg.resourceOnAuthorize ? { resource } : {}),
+    ...(cfg.audience ? { audience: resource } : {}),
+  };
+}
+export function buildTokenParams(cfg, { code, redirectUri, clientId, verifier, resource, clientSecret }) {
+  return {
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: redirectUri,
+    // Confidential-basic clients authenticate via the Authorization
+    // header instead; every other variant sends client_id in the body.
+    ...(cfg.authMethod === 'client_secret_basic' ? {} : { client_id: clientId }),
+    code_verifier: verifier,
+    ...(cfg.resourceOnToken ? { resource } : {}),
+    ...(cfg.audience ? { audience: resource } : {}),
+    ...(cfg.authMethod === 'client_secret_post' && clientSecret
+      ? { client_secret: clientSecret } : {}),
+  };
+}
+// Pure DCR body builder (unit-tested): profile ai.dcr3p, public client
+// ('none') for every variant except secret-basic's confidential
+// registration — exactly the BackupBlindspot-proven registration shape.
+export function buildDcrBody(cfg, redirectUri) {
+  return {
+    profile: 'ai.dcr3p',
+    client_name: 'LastDayProof external MCP check',
+    redirect_uris: [redirectUri],
+    grant_types: cfg.grantTypes,
+    response_types: ['code'],
+    token_endpoint_auth_method: cfg.authMethod === 'client_secret_basic'
+      ? 'client_secret_basic' : 'none',
+    scope: cfg.scopes.join(' '),
+  };
+}
 const STATE_PATH = process.env.LDP_OAUTH_STATE
   ?? join(homedir(), '.cache', 'lastdayproof-mcp-oauth', 'state.json');
 const READ_TOOLS = [
@@ -73,14 +162,15 @@ async function fetchJson(url, init = {}) {
   return { res, body: await res.json().catch(() => ({})) };
 }
 
-async function prepare(forceNew, variant) {
-  const scopes = VARIANTS[variant];
-  if (!scopes) throw new Error(`unknown variant ${variant}; use ${Object.keys(VARIANTS).join('|')}`);
+async function prepare(forceNew, variant = 'bb-scopes') {
+  const cfg = variantConfig(variant); // unknown variant fails closed
+  const scopes = cfg.scopes;
   const existing = loadState();
   if (existing && !existing.consumed && !forceNew) {
     console.log('PENDING_FLOW=yes (refusing a second DCR; this is the one clean flow)');
     console.log(`CREATED_AT=${existing.createdAt} VARIANT=${existing.variant}`);
     console.log(`AUTHORIZE_URL=${existing.authorizeUrl}`);
+    console.log('Use exchange with the callback URL from THIS authorize URL, or prepare --force-new to abandon it.');
     return;
   }
   const { res: prmRes, body: prm } = await fetchJson(PRM_URL, { headers: { accept: 'application/json' } });
@@ -98,15 +188,7 @@ async function prepare(forceNew, variant) {
   const { res: dcrRes, body: client } = await fetchJson(as.registration_endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({
-      profile: 'ai.dcr3p',
-      client_name: 'LastDayProof external MCP check',
-      redirect_uris: [REDIRECT_URI],
-      grant_types: ['authorization_code', 'refresh_token'],
-      response_types: ['code'],
-      token_endpoint_auth_method: 'none',
-      scope: scopes.join(' '),
-    }),
+    body: JSON.stringify(buildDcrBody(cfg, REDIRECT_URI)),
   });
   if (!dcrRes.ok || !client.client_id) {
     throw new Error(`DCR -> HTTP ${dcrRes.status} ${client.error ?? ''} ${client.error_description ?? ''}`.trim());
@@ -115,16 +197,10 @@ async function prepare(forceNew, variant) {
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const state = randomBytes(16).toString('base64url');
   const authorize = new URL(as.authorization_endpoint);
-  authorize.search = new URLSearchParams({
-    response_type: 'code',
-    client_id: client.client_id,
-    redirect_uri: REDIRECT_URI,
-    scope: scopes.join(' '),
-    state,
-    code_challenge: challenge,
-    code_challenge_method: 'S256',
-    ...(variant === 'no-resource-authorize' ? {} : { resource: RESOURCE }),
-  }).toString();
+  authorize.search = new URLSearchParams(buildAuthorizeParams(cfg, {
+    clientId: client.client_id, redirectUri: REDIRECT_URI, state,
+    challenge, resource: RESOURCE,
+  })).toString();
   saveState({
     createdAt: new Date().toISOString(), consumed: false, variant,
     resource: RESOURCE, redirectUri: REDIRECT_URI, scope: scopes.join(' '),
@@ -133,7 +209,7 @@ async function prepare(forceNew, variant) {
     authorizeUrl: authorize.toString(),
   });
   console.log('DCR_REGISTERED=yes (credentials in 0600 state file outside repo, never printed)');
-  console.log(`VARIANT=${variant}`);
+  console.log(`VARIANT=${variant} AUTH_METHOD=${cfg.authMethod} RESOURCE_ON_AUTHORIZE=${cfg.resourceOnAuthorize} RESOURCE_ON_TOKEN=${cfg.resourceOnToken} AUDIENCE=${cfg.audience}`);
   console.log(`RESOURCE=${RESOURCE}`);
   console.log(`REDIRECT_URI=${REDIRECT_URI}`);
   console.log(`SCOPE=${scopes.join(' ')}`);
@@ -163,7 +239,7 @@ async function mcpCall(token, sessionId, payload) {
   return { status: res.status, sessionId: res.headers.get('mcp-session-id') ?? sessionId, json, raw: text };
 }
 
-async function exchange(callbackUrl, includeRevocation) {
+async function exchange(callbackUrl, includeRevocation, toolsListOnly = false) {
   const flow = loadState();
   if (!flow) throw new Error('no pending flow state; run prepare first (one flow only)');
   if (flow.consumed) throw new Error('flow already consumed; run prepare --force-new');
@@ -180,26 +256,45 @@ async function exchange(callbackUrl, includeRevocation) {
   if (cb.searchParams.get('state') !== flow.state) {
     throw new Error('state mismatch: code belongs to a different flow; NOT exchanged');
   }
+  // Validate the variant binding BEFORE consuming: a drifted or
+  // mislabelled state file must refuse without burning the code.
+  const cfg = variantConfig(flow.variant ?? 'bb-scopes');
+  if (cfg.scopes.join(' ') !== flow.scope) {
+    throw new Error('state scope does not match its variant label; refusing to exchange a drifted flow (code NOT consumed)');
+  }
+  if (cfg.authMethod === 'client_secret_basic' && !flow.clientSecret) {
+    throw new Error('secret-basic flow has no client secret from DCR; not exchanged (code NOT consumed)');
+  }
+  // Consume before the POST: even if the exchange fails, this code/verifier
+  // pair must never be retried or mixed into another attempt.
   flow.consumed = true;
   saveState(flow);
   try {
-    const params = new URLSearchParams({
-      grant_type: 'authorization_code', code,
-      redirect_uri: flow.redirectUri, client_id: flow.clientId,
-      code_verifier: flow.verifier,
-      ...(flow.variant === 'no-resource-token' ? {} : { resource: flow.resource }),
-      ...(flow.variant === 'secret-post' && flow.clientSecret
-        ? { client_secret: flow.clientSecret } : {}),
-    });
+    const params = new URLSearchParams(buildTokenParams(cfg, {
+      code, redirectUri: flow.redirectUri, clientId: flow.clientId,
+      verifier: flow.verifier, resource: flow.resource,
+      clientSecret: flow.clientSecret,
+    }));
+    // Public client (token_endpoint_auth_method=none, ai.dcr3p profile):
+    // never send client_secret even if DCR issued one — BackupBlindspot-
+    // proven exchange authenticated with PKCE + client_id only. Only the
+    // secret-basic variant (confidential registration) sends Basic auth.
+    const headers = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' };
+    if (cfg.authMethod === 'client_secret_basic') {
+      headers.authorization = `Basic ${Buffer.from(`${flow.clientId}:${flow.clientSecret}`).toString('base64')}`;
+    }
     const { res, body } = await fetchJson(flow.tokenEndpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-      body: params,
+      method: 'POST', headers, body: params,
     });
     if (!res.ok || !body.access_token) {
+      // Diagnostics only: variant shape + flow age distinguish scope/
+      // resource/auth causes from an expired code. No code, verifier,
+      // secret, or token is ever printed.
+      const ageSec = Math.round((Date.now() - Date.parse(flow.createdAt)) / 1000);
+      console.log(`EXCHANGE_DIAGNOSTIC variant=${flow.variant ?? 'bb-scopes'} auth=${cfg.authMethod} resource_on_authorize=${cfg.resourceOnAuthorize} resource_on_token=${cfg.resourceOnToken} audience=${cfg.audience} scopes="${flow.scope}" flow_age_sec=${ageSec} http=${res.status} error=${body.error ?? ''}`);
       throw new Error(`token exchange -> HTTP ${res.status} ${body.error ?? ''} ${body.error_description ?? ''}`.trim());
     }
-    const token = body.access_token;
+    const token = body.access_token; // memory only, never printed/persisted
     console.log(`TOKEN_EXCHANGE=ok scope=${body.scope ?? '(not returned)'} expires_in=${body.expires_in ?? '(not returned)'} (token not printed)`);
     const init = await mcpCall(token, null, {
       jsonrpc: '2.0', id: 1, method: 'initialize',
@@ -216,6 +311,10 @@ async function exchange(callbackUrl, includeRevocation) {
     }
     const toolNames = (list.json?.result?.tools ?? []).map((t) => t.name);
     console.log(`TOOLS_LIST=ok TOOLS=${JSON.stringify(toolNames)}`);
+    if (toolsListOnly) {
+      console.log('TOOLS_LIST_ONLY=yes (no tool invoked; read-only verification)');
+      return;
+    }
     const wanted = includeRevocation
       ? [...READ_TOOLS, ['request_revocation', {}]] : READ_TOOLS;
     let id = 3;
@@ -239,9 +338,11 @@ async function exchange(callbackUrl, includeRevocation) {
   }
 }
 
+const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
 const [mode, ...rest] = process.argv.slice(2);
 try {
-  if (mode === 'prepare') {
+  if (!isMain) { /* imported by guard tests: builders only, no flow */ }
+  else if (mode === 'prepare') {
     const variant = (rest.find((a) => a.startsWith('--variant=')) ?? '--variant=bb-scopes').split('=')[1];
     await prepare(rest.includes('--force-new'), variant);
   } else if (mode === 'status') {
@@ -253,10 +354,10 @@ try {
     }
   } else if (mode === 'exchange') {
     const url = rest.find((a) => !a.startsWith('--'));
-    if (!url) throw new Error("usage: exchange '<callback_url>' [--include-revocation-request]");
-    await exchange(url, rest.includes('--include-revocation-request'));
+    if (!url) throw new Error("usage: exchange '<callback_url>' [--tools-list-only|--include-revocation-request]");
+    await exchange(url, rest.includes('--include-revocation-request'), rest.includes('--tools-list-only'));
   } else {
-    console.error('usage: mcp-oauth-flow.mjs prepare [--force-new] [--variant=bb-scopes|no-resource-token|secret-post|no-resource-authorize] | status | exchange <callback_url> [--include-revocation-request]');
+    console.error('usage: mcp-oauth-flow.mjs prepare [--force-new] [--variant=bb-scopes|minimal|no-offline|secret-basic|audience|no-resource-token|secret-post|no-resource-authorize] | status | exchange <callback_url> [--tools-list-only|--include-revocation-request]');
     process.exit(2);
   }
 } catch (err) {

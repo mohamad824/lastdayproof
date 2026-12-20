@@ -27,6 +27,13 @@ export function checkConsistency(root = process.cwd()) {
   const claims = [...readme.matchAll(/(\d+)\/(\d+) tests/g)].map(m => m[1]);
   if (!claims.length || new Set(claims).size !== 1) problems.push(`README test claims inconsistent: ${claims.join(',')}`);
   if (!readme.includes('check:docs')) problems.push('README missing check:docs guard mention');
+  // Authenticated external MCP tools/list must stay explicitly not proven
+  // in README+EVIDENCE until a consent+exchange actually returns the four
+  // tools; a silent wording drop must never upgrade the claim.
+  if (!/authenticated[^.]*tools\/list[^.]*not proven/i.test(readme))
+    problems.push('README must state authenticated MCP tools/list not proven');
+  if (!/authenticated[^.]*tools\/list[^.]*not proven/i.test(evidence))
+    problems.push('EVIDENCE.md must state authenticated MCP tools/list not proven');
   // Current-state claims must not regress to pre-receipt / pre-video wording,
   // and the recorded live receipt + demo video must stay in sync everywhere.
   const connectors = read('docs/CONNECTORS.md');

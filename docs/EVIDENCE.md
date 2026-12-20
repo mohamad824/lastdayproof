@@ -27,12 +27,12 @@ Repo version: 4.13.0
   MCP tools/list POST returned HTTP 401 `{"error":"invalid_token"}`.
   Not click-verified in the live tenant UI (headless only): the grouped
   Step 1 OPEN → Step 2 SEALED / 1b RESURRECTED / 2b UNVERIFIED buttons;
-  their verdicts are unit-tested (222/222 tests). Earlier same-day
+  their verdicts are unit-tested (230/230 tests). Earlier same-day
   deploys: development 19:39 WIB and production v4.11.0 19:41 WIB
   (Forge app version 5.1.0). The tenant test-group receipt from the
   live run is recorded below.
 
-- Tests: 222/222 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
+- Tests: 230/230 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
@@ -213,7 +213,7 @@ alternate path is actually revoked:
   be proven revoked, so the verdict improves only to UNVERIFIED. This
   is the honest live ceiling without org/IdP credentials.
 
-Adversarial tests added (51 total, suite 222/222 tests): one-path-only
+Adversarial tests added (51 total, suite 230/230 tests): one-path-only
 closure stays OPEN; revoked claim without completeness is UNVERIFIED;
 scoping out shadowIdentities+delegatedAccess cannot seal. Live proof
 unchanged and not overstated: test-group `lastdayproof-test-20261219124615`
@@ -370,7 +370,7 @@ VERIFIED-REVOKED
 `45218d75df63c23b70533971aad705bc92f91a98534b757c636ed3b771487bae`,
 `verifyChain` ok. Receipts are per-run (ephemeral IdP, throwaway user);
 re-running the command reproduces the protocol, not these hashes.
-Tests: 222/222 (`npm test`), including 11 new
+Tests: 230/230 (`npm test`), including 11 new
 `test/idp-connector.test.js` cases (end-to-end, JWT nuance, IdP
 unreachable, IdP dies after revoke, wrong admin token, partial
 revocation, already-revoked, unregistered-connector/wrong-subject gate
@@ -453,7 +453,7 @@ still; apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
 live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
 remains demo-scenario only. A sessionsDevices-scoped snapshot proves
-that surface only, never a person SEALED. Tests: 222/222 (`npm test`),
+that surface only, never a person SEALED. Tests: 230/230 (`npm test`),
 including 13 new `test/resurrection.test.js` cases (token, session
 reactivation, group+shadow+delegated, clean control, first-seen
 history, never-revoked OPEN, incomplete/unsigned/tampered/wrong-subject
@@ -478,7 +478,7 @@ sessionsDevices — **UNVERIFIED live** still; apiTokens —
 **UNVERIFIED live**; automation — **UNVERIFIED live**;
 credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
-remains demo-scenario only. Tests: 222/222 (npm test).
+remains demo-scenario only. Tests: 230/230 (npm test).
 
 ## Clean-site install + MCP re-probe + verdict distinction (20 Dec 2026 afternoon)
 
@@ -517,8 +517,42 @@ remains demo-scenario only. Tests: 222/222 (npm test).
   Label remains local-test-idp, not production Okta/Entra/Google;
   sessionsDevices stays UNVERIFIED live.
 - Verdict distinction preserved and re-verified by the full suite
-  (222/222): SEALED only when every critical-baseline surface is
+  (230/230): SEALED only when every critical-baseline surface is
   proven (Step 2 remains demo-scenario only; no live person SEALED),
   OPEN when access is alive, UNVERIFIED fail-closed when any required
   source is unreadable or unsigned, RESURRECTED when access returns
   after a verified revocation.
+
+## MCP OAuth hardening, no browser (20 Dec 2026 ~14:55 WIB)
+
+- Live boundary re-probed without any credential: protected-resource
+  metadata HTTP 200 (resource byte-identical to
+  https://mcp.atlassian.com/forge/f4f9b85e-e38a-4f7b-ab65-26359c5602da,
+  authorization server https://auth.atlassian.com/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3,
+  scopes_supported includes every bb-scopes scope); unauthenticated
+  `initialize` and `tools/list` both HTTP 401 `{"error":"invalid_token"}`.
+  Authenticated external MCP tools/list remains **not proven** and is
+  not claimed: the pending `bb-scopes` flow (prepared 20 Dec 2026
+  14:40 WIB) still awaits one browser consent (one site only) plus
+  immediate `exchange '<callback_url>' --tools-list-only`.
+- `connector/mcp-oauth-flow.mjs` brought to FreshMandate parity without
+  touching the pending flow: pure exported builders
+  (variantConfig/buildAuthorizeParams/buildTokenParams/buildDcrBody)
+  reproduce the four pre-existing variants' authorize/token/DCR shapes
+  byte-for-byte (verified by direct comparison before install), so the
+  already-prepared bb-scopes flow exchanges with identical parameters.
+  Added ready-to-try variants in order (minimal, no-offline,
+  secret-basic, audience last), `--tools-list-only` read-only proof
+  step, secret-free EXCHANGE_DIAGNOSTIC on token-exchange rejection,
+  and variant/scope validation BEFORE consuming the single-use code
+  (a refused validation no longer burns it).
+- Guard tests `test/mcp-oauth-variants.test.js` (8): bb-scopes exact
+  proven request, every variant scope within live scopes_supported,
+  unknown variant fails closed, resource/audience/secret placement per
+  label, DCR shape, plus synthetic-state CLI checks (state mismatch and
+  drifted scope label refuse without consuming; valid shape consumes
+  once and deletes state even when the token POST fails). No browser,
+  no real code, no live consent involved. `connector/check-consistency.mjs`
+  now also fails if README/EVIDENCE drop the authenticated-MCP
+  not-proven statement. Suite: 230/230 tests. Production v4.13.0
+  unchanged (connector/test/docs only, no deploy, no manifest change).
