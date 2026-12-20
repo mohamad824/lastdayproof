@@ -45,6 +45,9 @@ import { buildSignedEvidence, completenessFor,
   generateConnectorKeyPair } from '../../src/core/signed-evidence.js';
 import { canonical, chainReceipt, sha256, verifyChain,
   POLICY_VERSION } from '../../src/core/engine.js';
+import { buildAccessSnapshot, buildResurrectionReceipt,
+  detectResurrection } from '../../src/core/resurrection.js';
+import { SESSION_TYPES } from '../../src/core/detectors.js';
 
 export const IDP_CHAIN_ID = 'EXIT-IDP-REVOCATION-PROOF';
 export const LOCAL_IDP_SOURCE =
@@ -114,7 +117,72 @@ export function createIdpClient({ baseUrl, adminToken, fetchImpl = fetch,
       json: { grant_type: 'refresh_token', refresh_token: refreshCredential } }),
     passwordGrant: (username, password) => call('/token', { method: 'POST',
       json: { grant_type: 'password', username, password } }),
+    // Scenario-only admin operations modelling silent resurrection (an
+    // admin/sync re-enables the leaver or mints them a fresh artifact
+    // after verified revocation). The detector never calls these; it
+    // must discover the result from inventory alone.
+    reactivate: async userId => expect(await call(
+      `/admin/users/${encodeURIComponent(userId)}/reactivate`,
+      { method: 'POST', admin: true, json: {} }), [200], 'admin reactivate').body,
+    issueArtifact: async (userId, type, device) => expect(await call(
+      `/admin/users/${encodeURIComponent(userId)}/issue-artifact`,
+      { method: 'POST', admin: true, json: { type, device } }),
+      [201], 'admin issue-artifact').body,
   };
+}
+
+// Signed access snapshot of the IdP artifact inventory, for the Access
+// Resurrection Detector (src/core/resurrection.js). Surface-scoped to
+// sessionsDevices with all five artifact types required; completeness is
+// attested only from the admin inventory's own complete flag (the client
+// refuses malformed/incomplete inventories before this is reached).
+export async function takeIdpAccessSnapshot({ baseUrl, adminToken, userId,
+  subjectAccountId, connectorId = 'idp-connector', source = LOCAL_IDP_SOURCE,
+  privateKey, fetchImpl, now = () => new Date().toISOString(),
+  snapshotId = null }) {
+  if (!privateKey) throw new Error('connector privateKey required to sign snapshot');
+  const client = createIdpClient({ baseUrl, adminToken, fetchImpl });
+  const inventory = await client.inventory(userId);
+  const takenAt = now();
+  return buildAccessSnapshot({
+    snapshotId: snapshotId ||
+      `idp-snap-${sha256(`${userId}:${takenAt}`).slice(0, 16)}`,
+    subjectAccountId, takenAt, source,
+    environment: source === LOCAL_IDP_SOURCE ? 'local-test-idp' : 'external-idp',
+    connectorId, privateKey,
+    surfaces: { sessionsDevices: { status: 'verified',
+      requiredTypes: SESSION_TYPES,
+      items: inventory.items.map(i => ({ id: i.id, type: i.type,
+        status: i.status, device: i.device || null,
+        createdAt: i.createdAt || null, revokedAt: i.revokedAt || null,
+        lastSeenAt: i.lastSeenAt || null })) } },
+    completeness: { method: 'IdP admin artifact inventory (complete list for the user)',
+      inventoryScope: `sessionsDevices artifacts for idp-user:${sha256(String(userId)).slice(0, 16)}`,
+      attestedAt: takenAt, attestor: connectorId },
+  });
+}
+
+// One resurrection re-check against a baseline snapshot: take a fresh
+// signed snapshot from the IdP and classify it with the temporal
+// detector. Receipt is hash-chained on prevHash (e.g. the VERIFIED-REVOKED
+// proof receipt). IdP unreachable -> UNVERIFIED receipt, fail-closed.
+export async function runIdpResurrectionCheck({ baselineSnapshot,
+  trustedConnectors, prevHash = null, exitId = IDP_CHAIN_ID, ...snapshotArgs }) {
+  let current = null, failure = null;
+  try { current = await takeIdpAccessSnapshot(snapshotArgs); }
+  catch (e) { failure = e.message; }
+  if (!current) {
+    const result = detectResurrection(baselineSnapshot, null,
+      { trustedConnectors, prevHash, exitId,
+        checkedAt: new Date().toISOString() });
+    result.detail =
+      `resurrection re-check could not inventory the IdP: ${failure} (fail-closed)`;
+    result.receipt = buildResurrectionReceipt(result, prevHash, { exitId });
+    return { ...result, error: failure, currentSnapshot: null };
+  }
+  const result = detectResurrection(baselineSnapshot, current,
+    { trustedConnectors, prevHash, exitId });
+  return { ...result, currentSnapshot: current, error: null };
 }
 
 // Verify an RS256 access token against the IdP JWKS. Used to prove the
@@ -162,7 +230,7 @@ export async function runIdpRevocationProof({ baseUrl, adminToken, userId,
     steps.push({ action, status, detail, at: now() });
   const readbacks = {};
   let before = null, after = null, revokeResult = null, failure = null;
-  let beforeEvidence = null, afterEvidence = null;
+  let beforeEvidence = null, afterEvidence = null, baselineSnapshot = null;
 
   const sign = (inventory, checkedAt) => buildSignedEvidence({
     connectorId, source, surface: 'sessionsDevices', checkedAt,
@@ -246,6 +314,25 @@ export async function runIdpRevocationProof({ baseUrl, adminToken, userId,
     const tAfter = now();
     afterEvidence = sign(invAfter, tAfter);
     after = gate(afterEvidence, tAfter);
+    // Access Resurrection Detector baseline (t0): signed complete snapshot
+    // of the just-verified-dead inventory. Only meaningful when the proof
+    // verifies; establishBaseline() re-checks zero-live before any later
+    // re-check may classify RESURRECTED.
+    baselineSnapshot = buildAccessSnapshot({
+      snapshotId: `idp-baseline-${sha256(`${userId}:${tAfter}`).slice(0, 16)}`,
+      subjectAccountId, takenAt: tAfter, source,
+      environment: source === LOCAL_IDP_SOURCE ? 'local-test-idp' : 'external-idp',
+      connectorId, privateKey: keys.privateKey,
+      surfaces: { sessionsDevices: { status: 'verified',
+        requiredTypes: SESSION_TYPES,
+        items: invAfter.items.map(i => ({ id: i.id, type: i.type,
+          status: i.status, device: i.device || null,
+          createdAt: i.createdAt || null, revokedAt: i.revokedAt || null,
+          lastSeenAt: i.lastSeenAt || null })) } },
+      completeness: { method: 'IdP admin artifact inventory (complete list for the user) plus independent userinfo/introspection/refresh read-backs per artifact',
+        inventoryScope: `sessionsDevices artifacts for idp-user:${sha256(String(userId)).slice(0, 16)}`,
+        attestedAt: tAfter, attestor: connectorId },
+    });
     step('signed-evidence gate (after revoke)', null,
       `sessionsDevices=${after.status} (${after.detail})`);
 
@@ -367,6 +454,10 @@ export async function runIdpRevocationProof({ baseUrl, adminToken, userId,
     after: after ? { status: after.status, detail: after.detail } : null,
     readbacks, steps, error: failure,
     evidence: { before: beforeEvidence, after: afterEvidence },
+    // t0 baseline for the Access Resurrection Detector; null unless the
+    // after-revocation inventory was read. Usable only when verdict is
+    // VERIFIED-REVOKED (establishBaseline enforces zero-live at t0).
+    baselineSnapshot: verified ? baselineSnapshot : null,
     trustedConnectors,
     receipts, chain: verifyChain(receipts),
     note: source === LOCAL_IDP_SOURCE

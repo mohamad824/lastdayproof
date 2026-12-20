@@ -151,7 +151,7 @@ export function createLocalIdp({ adminKey = randomBytes(32).toString('hex') } = 
           users.set(user.id, user); byUsername.set(username, user.id);
           return send(res, 201, { id: user.id, username, active: true });
         }
-        const m = /^\/admin\/users\/([^/]+)(\/artifacts|\/revoke-all)?$/.exec(path);
+        const m = /^\/admin\/users\/([^/]+)(\/artifacts|\/revoke-all|\/reactivate|\/issue-artifact)?$/.exec(path);
         const user = m && users.get(decodeURIComponent(m[1]));
         if (!user) return send(res, 404, { error: 'user not found' });
         if (req.method === 'GET' && !m[2])
@@ -174,6 +174,27 @@ export function createLocalIdp({ adminKey = randomBytes(32).toString('hex') } = 
             }
           return send(res, 200, { userId: user.id, active: false,
             revokedCount: revoked, revokedAt: at });
+        }
+        // Resurrection paths (Access Resurrection Detector scenario): an
+        // admin/sync silently re-enables the leaver, or mints a fresh
+        // artifact for them, AFTER revocation was verified. Admin-key
+        // only, exactly like a real IdP admin API; the detector must
+        // catch the new artifact at re-check, not be told about it.
+        if (req.method === 'POST' && m[2] === '/reactivate') {
+          user.active = true; user.deactivatedAt = null;
+          return send(res, 200, { userId: user.id, active: true,
+            reactivatedAt: nowIso() });
+        }
+        if (req.method === 'POST' && m[2] === '/issue-artifact') {
+          if (!IDP_ARTIFACT_TYPES.includes(body.type))
+            return send(res, 400, { error: 'unknown artifact type' });
+          if (!user.active)
+            return send(res, 409, { error: 'user deactivated; reactivate first' });
+          const issued = issueArtifact(user.id, body.type,
+            body.device || 'admin-issued');
+          return send(res, 201, { id: issued.rec.id, type: body.type,
+            credential: issued.credential, createdAt: issued.rec.createdAt,
+            note: 'shown once; stored by the IdP only as a hash' });
         }
         return send(res, 404, { error: 'not found' });
       }

@@ -122,3 +122,31 @@ Exact operator steps:
    live check. Only a verified gate result moves sessionsDevices off
    UNVERIFIED live; the other four surfaces still need their own rows
    above.
+
+## Access Resurrection Detector snapshots (20 Dec 2026)
+
+Connectors that can inventory access can also feed the temporal
+detector (`src/core/resurrection.js`): sign a complete access snapshot
+at verified revocation (t0 baseline, zero live items) and again at each
+re-check, with the same registered-connector Ed25519/HMAC key used for
+signed evidence. Snapshot payload: subject, takenAt, source,
+per-surface metadata items (id, type, status, timestamps — never secret
+values), required item types, and a signed completeness attestation
+(surface/item counts must match the inventory). Submit the baseline as
+`resurrectionBaseline` on `registerExit`; submit each re-check as
+`currentSnapshot` to the `runResurrectionDetector` resolver (or to the
+Rovo check action, which appends the detector verdict to its
+explanation). RESURRECTED = reactivated/newly-appeared live item after
+t0; live-at-t0 = OPEN (never-revoked, not resurrection);
+unsigned/incomplete snapshots = UNVERIFIED fail-closed. The IdP
+connector does this for sessionsDevices: the revocation proof issues
+the t0 baseline, `runIdpResurrectionCheck` takes a fresh signed
+snapshot and classifies it (`npm run proof:resurrection-local`,
+recorded run in docs/EVIDENCE.md). Label: local-test-idp, not
+production Okta/Entra/Google. sessionsDevices — **UNVERIFIED live**
+still; apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
+live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
+**UNVERIFIED live**. Step 2 SEALED in Judge Demo Mode is demo-scenario
+only; no live person has been SEALED. Live test-group proof unchanged:
+group `lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.

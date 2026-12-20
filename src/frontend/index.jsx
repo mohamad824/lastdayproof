@@ -48,6 +48,7 @@ const App = () => {
   const [result, setResult] = useState(null);
   const [proof, setProof] = useState(null);
   const [chain, setChain] = useState(null);
+  const [detector, setDetector] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { view.getContext().then(c => setModuleKey(c.moduleKey || '')); }, []);
   const run = async (key, payload) => { setBusy(true);
@@ -138,6 +139,24 @@ const App = () => {
           <Button isDisabled={busy} onClick={async () => setChain(await invoke('verifyChain', { exitId: 'EXIT-DEMO-JUDGE' }))}>
             Verify receipt chain
           </Button>
+          <Heading size="medium">Access Resurrection Detector (temporal)</Heading>
+          <Text>Revocation proof decays: a session, token, group membership, delegated grant, or shadow identity can quietly come back after it was verified dead. The detector stores a signed, complete baseline snapshot at the moment revocation was verified (t0, zero live items), then compares each signed re-check snapshot item by item. A live item that was dead at t0 (reactivated) or absent at t0 (newly appeared) is RESURRECTED, with the surface, item, and first-seen snapshot named; access that was already live at t0 is OPEN — never verified revoked, not resurrection; unsigned or incomplete snapshots fail closed UNVERIFIED. Each classification issues a hash-chained receipt (VERIFIED-REVOKED → RESURRECTED). The demo below runs labelled demo-scenario snapshots through the real detector: clean control stays VERIFIED-REVOKED, then a new personal access token, a re-added group, and a new shadow identity are caught as RESURRECTED. Demo only — not live proof; no live person has been SEALED.</Text>
+          <Button isDisabled={busy} onClick={async () => {
+            setBusy(true);
+            try { setDetector(await invoke('runResurrectionDetectorDemo')); } finally { setBusy(false); } }}>
+            Run Access Resurrection Detector demo (labelled)
+          </Button>
+          {detector && !detector.error && (
+            <Stack space="space.050">
+              <Text>Baseline t0: {detector.baseline} · Control re-check: {detector.control.verdict} · After silent return: {detector.resurrected.verdict} ({detector.resurrected.transition})</Text>
+              <Text>{detector.resurrected.detail}</Text>
+              {detector.resurrected.findings.map((f, n) => (
+                <Text key={n}>{f.surface}: {f.itemKey} [{f.kind}, first seen {f.firstSeenAt} in {f.firstSeenSnapshotId}]</Text>
+              ))}
+              <Text>Receipt chain {detector.chain.ok ? 'VERIFIED (integrity only — not source truth)' : 'BROKEN'}: control <Code>{detector.control.receiptHash}</Code> → resurrected <Code>{detector.resurrected.receiptHash}</Code></Text>
+              <Text>{detector.note}</Text>
+            </Stack>)}
+          {detector?.error && <Text>{detector.error}</Text>}
           {chain && chain.count !== undefined && <Text>Receipt chain {chain.ok ? 'VERIFIED (integrity only — not source truth)' : 'BROKEN'}: {chain.count} receipt(s)</Text>}
           {chain && chain.monitored !== undefined && (
             <Stack space="space.100">

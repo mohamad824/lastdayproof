@@ -16,6 +16,7 @@ import { principalOf, authorizeRecord, authorizeRegistration } from './core/auth
 import { stripSecrets, SESSION_TYPES } from './core/detectors.js';
 import { generateConnectorKeyPair, buildSignedEvidence, completenessFor } from './core/signed-evidence.js';
 import { runTestGroupProof, buildTestGroupReceipt, TEST_GROUP_CHAIN_ID } from './test-group-proof.js';
+import { buildAccessSnapshot, detectResurrection, establishBaseline } from './core/resurrection.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -48,6 +49,27 @@ export function sanitizeTrustedConnectors(list) {
       source: c.source || null, surfaces: Array.isArray(c.surfaces) ? c.surfaces.slice(0, 14) : [],
       alg: 'ed25519', keyId: c.keyId || null,
       publicKey: String(c.publicKey).slice(0, 2000) }));
+}
+// Access Resurrection Detector snapshots: signed, metadata-only. Stored
+// verbatim (signature must survive) except secret-bearing fields are
+// stripped — which then breaks the digest, so a secret-bearing snapshot
+// fails closed at verify time instead of being silently cleaned.
+export function sanitizeSnapshot(snap) {
+  if (!snap || typeof snap !== 'object' || !snap.signature?.value ||
+      !snap.connectorId || !snap.surfaces) return null;
+  const surfaces = {};
+  for (const [surface, s] of Object.entries(snap.surfaces).slice(0, 14))
+    surfaces[surface] = { status: s?.status || 'verified',
+      items: Array.isArray(s?.items) ? stripSecrets(s.items).slice(0, 200) : [],
+      ...(Array.isArray(s?.requiredTypes)
+        ? { requiredTypes: s.requiredTypes.slice(0, 20) } : {}) };
+  return { kind: snap.kind, snapshotId: String(snap.snapshotId || '').slice(0, 100),
+    subjectAccountId: snap.subjectAccountId, takenAt: snap.takenAt,
+    source: snap.source, environment: snap.environment || null,
+    connectorId: String(snap.connectorId).slice(0, 100), surfaces,
+    completeness: snap.completeness || null, digest: snap.digest,
+    signature: { alg: snap.signature.alg, keyId: snap.signature.keyId || null,
+      value: String(snap.signature.value || '').slice(0, 512) } };
 }
 function trustedConnectorsFor(record) {
   let hmac = [];
@@ -166,6 +188,8 @@ resolver.define('registerExit', async ({ payload, context }) => {
     attestation: payload.attestation || null, revokedBy: payload.revokedBy || null,
     issueKey: payload.issueKey || null, lineage: payload.lineage || [], scope: payload.scope || null,
     externalEvidence: sanitizeEvidence(payload.externalEvidence),
+    resurrectionBaseline: sanitizeSnapshot(payload.resurrectionBaseline ??
+      existing?.resurrectionBaseline),
     trustedConnectors: sanitizeTrustedConnectors(payload.trustedConnectors ?? existing?.trustedConnectors) };
   await kvs.set(`exit:${payload.exitId}`, record);
   const index = (await kvs.get('exit-index')) || [];
@@ -318,6 +342,103 @@ resolver.define('resurrectionWatch', async ({ payload, context }) => {
   return { monitored: results.length, registered: index.length, results,
     resurrected: results.filter(r => r.status === 'RESURRECTED').map(r => r.exitId) };
 });
+// Access Resurrection Detector (temporal): compares the record's signed
+// t0 baseline snapshot (stored at registerExit, taken when revocation was
+// verified) item-by-item with a fresh signed re-check snapshot supplied by
+// the connector. RESURRECTED = live item reactivated/newly appeared after
+// t0; live-at-t0 = OPEN (never revoked, not resurrection); unsigned or
+// incomplete snapshots fail closed UNVERIFIED. Receipt appended to the
+// record chain. No new scope: snapshots arrive via the existing
+// trusted-connector registry.
+resolver.define('runResurrectionDetector', async ({ payload, context }) => {
+  const { record, error } = await resolveRecord(payload || {});
+  if (error) return { verdict: 'UNVERIFIED', receiptWritten: false, error };
+  const auth = authorizeRecord(record, principalOf(context), 'monitor');
+  if (!auth.ok) return { verdict: 'UNVERIFIED', receiptWritten: false,
+    forbidden: true, error: auth.error };
+  if (!record.resurrectionBaseline || !payload?.currentSnapshot)
+    return { verdict: 'UNVERIFIED', receiptWritten: false, exitId: record.id,
+      detail: 'resurrection detector needs a stored signed t0 baseline ' +
+        'snapshot (registerExit resurrectionBaseline) and a signed ' +
+        're-check snapshot (currentSnapshot); without both it fails closed' };
+  const chain = await loadChain(record.id);
+  const result = detectResurrection(record.resurrectionBaseline,
+    sanitizeSnapshot(payload.currentSnapshot),
+    { trustedConnectors: trustedConnectorsFor(record),
+      subjectAccountId: record.employee?.accountId,
+      prevHash: chain.at(-1)?.hash || null, exitId: record.id });
+  const receipt = await appendReceiptSerialized(kvs, record.id,
+    prevHash => ({ receipt: prevHash === (chain.at(-1)?.hash || null)
+      ? result.receipt
+      : detectResurrection(record.resurrectionBaseline,
+          sanitizeSnapshot(payload.currentSnapshot),
+          { trustedConnectors: trustedConnectorsFor(record),
+            subjectAccountId: record.employee?.accountId,
+            prevHash, exitId: record.id }).receipt, bundle: null }));
+  return { exitId: record.id, verdict: result.verdict,
+    transition: result.transition || null, detail: result.detail,
+    findings: result.findings, baseline: result.baseline,
+    current: result.current, receiptWritten: true,
+    receiptHash: receipt.hash, receiptPrevHash: receipt.prevHash };
+});
+// Labelled demo of the temporal detector: ephemeral connector key signs a
+// t0 baseline (all dead), a clean control re-check, then a re-check where
+// a new PAT, a re-added group, and a new shadow identity appeared.
+// Demo-scenario snapshots only — not live proof, no person SEALED.
+export const RESURRECTION_DEMO_SOURCE =
+  'demo-scenario resurrection snapshots (labelled demo, not a real IdP)';
+resolver.define('runResurrectionDetectorDemo', async ({ context }) => {
+  const principal = principalOf(context);
+  if (!principal) return { error: 'Signed-in principal required for the resurrection detector demo.' };
+  const { publicKey, privateKey } = generateConnectorKeyPair();
+  const trustedConnectors = [{ connectorId: 'demo-resurrection-connector',
+    source: RESURRECTION_DEMO_SOURCE, alg: 'ed25519', publicKey }];
+  const t0 = new Date(Date.now() - 3600e3).toISOString();
+  const t1 = new Date(Date.now() - 1800e3).toISOString();
+  const t2 = nowIso();
+  const deadSessions = SESSION_TYPES.map(type => ({ id: `demo-${type}`,
+    type, status: 'REVOKED', revokedAt: t0 }));
+  const snap = (snapshotId, takenAt, surfaces) => buildAccessSnapshot({
+    snapshotId, subjectAccountId: principal, takenAt,
+    source: RESURRECTION_DEMO_SOURCE, environment: 'demo-scenario',
+    connectorId: 'demo-resurrection-connector', privateKey, surfaces,
+    completeness: { method: 'labelled demo inventory (not a real IdP export)',
+      inventoryScope: 'sessionsDevices,groups,shadowIdentities (demo)',
+      attestedAt: takenAt, attestor: 'demo-resurrection-connector' } });
+  const baselineSurfaces = {
+    sessionsDevices: { requiredTypes: SESSION_TYPES, items: deadSessions },
+    groups: { items: [{ id: 'finance-approvers', type: 'group_membership',
+      name: 'finance-approvers', status: 'removed', revokedAt: t0 }] },
+    shadowIdentities: { items: [] } };
+  const baseline = snap('demo-baseline-t0', t0, baselineSurfaces);
+  const opts = { trustedConnectors, subjectAccountId: principal,
+    exitId: 'EXIT-DEMO-JUDGE' };
+  const control = detectResurrection(baseline,
+    snap('demo-recheck-control', t1, baselineSurfaces), opts);
+  const resurrected = detectResurrection(baseline, snap('demo-recheck-t2', t2, {
+    sessionsDevices: { requiredTypes: SESSION_TYPES, items: [...deadSessions,
+      { id: 'demo-pat-new', type: 'personal_access_token', status: 'ACTIVE',
+        createdAt: t2 }] },
+    groups: { items: [{ id: 'finance-approvers', type: 'group_membership',
+      name: 'finance-approvers', status: 'ACTIVE' }] },
+    shadowIdentities: { items: [{ id: 'demo-shadow-1',
+      type: 'shadow_identity', name: 'Demo Leaver (alt)', active: true,
+      status: 'ACTIVE', confidence: 'high', createdAt: t2 }] },
+  }), { ...opts, prevHash: control.receipt.hash });
+  return { demo: true, source: RESURRECTION_DEMO_SOURCE,
+    baseline: establishBaseline(baseline, opts).status,
+    control: { verdict: control.verdict, detail: control.detail,
+      receiptHash: control.receipt.hash },
+    resurrected: { verdict: resurrected.verdict,
+      transition: resurrected.transition, detail: resurrected.detail,
+      findings: resurrected.findings, receiptHash: resurrected.receipt.hash,
+      receiptPrevHash: resurrected.receipt.prevHash },
+    chain: verifyChain([control.receipt, resurrected.receipt]),
+    note: 'Demo-scenario snapshots signed with an ephemeral demo key; ' +
+      'not live proof. Live, sessionsDevices/apiTokens/automation/' +
+      'credentialExposure/delegatedAccess remain UNVERIFIED without ' +
+      'signed connector evidence; no live person has been SEALED.' };
+});
 resolver.define('proofStatus', async ({ payload, context }) => {
   const exitId = payload?.exitId || 'EXIT-DEMO-JUDGE';
   if (exitId !== 'EXIT-DEMO-JUDGE') {
@@ -373,8 +494,24 @@ export const handler = resolver.getDefinitions();
 
 async function actionCheck(payload, context) {
   const r = await checkByPayload(payload || {}, context);
+  let explanation = r.explanation, resurrectionDetector = null;
+  // Temporal detector in Rovo output when the caller supplies a signed
+  // re-check snapshot and the record carries a signed t0 baseline. It
+  // never overrides the 21-rule verdict; it is reported alongside it.
+  if (payload?.currentSnapshot && r.record?.resurrectionBaseline &&
+      r.receiptHash) {
+    const d = detectResurrection(r.record.resurrectionBaseline,
+      sanitizeSnapshot(payload.currentSnapshot),
+      { trustedConnectors: trustedConnectorsFor(r.record),
+        subjectAccountId: r.record.employee?.accountId,
+        exitId: r.record.id });
+    resurrectionDetector = d.verdict;
+    explanation += `\nAccess Resurrection Detector: ${d.verdict}` +
+      `${d.transition ? ` (${d.transition})` : ''} — ${d.detail}`;
+  }
   return { verdict: r.verdict, failedRules: r.failedRules.join(',') || 'none',
-    receiptHash: r.receiptHash, explanation: r.explanation, graphContext: r.graphContext };
+    receiptHash: r.receiptHash, explanation, graphContext: r.graphContext,
+    ...(resurrectionDetector ? { resurrectionDetector } : {}) };
 }
 export const checkLastDayProof = (payload, context) => actionCheck(payload || {}, context);
 export const explainOpenAccess = (payload, context) => actionCheck(payload || {}, context);

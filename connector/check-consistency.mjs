@@ -89,6 +89,15 @@ export function checkConsistency(root = process.cwd()) {
   if (!evidence.includes('connector/idp/run-local-proof.mjs') ||
       !evidence.includes('EXIT-IDP-REVOCATION-PROOF'))
     problems.push('EVIDENCE missing local IdP proof command / receipt chain');
+  // Access Resurrection Detector must stay documented as temporal and
+  // fail-closed, with never-revoked distinguished from resurrection and
+  // the local-test-idp label attached to its end-to-end run.
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
+      ['CONNECTORS', connectors]])
+    if (!text.includes('Access Resurrection Detector') ||
+        !/never-revoked/i.test(text) ||
+        !text.includes('proof:resurrection-local'))
+      problems.push(`${name} missing Access Resurrection Detector / never-revoked / proof:resurrection-local documentation`);
   const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click',
     'as supporting evidence', 'verified live UI states', 'draft for distribution', '40 attack scenarios'];
   const privacy = read('docs/PRIVACY.md');

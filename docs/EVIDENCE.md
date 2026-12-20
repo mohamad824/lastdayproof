@@ -1,7 +1,7 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-Deployed production version: 4.12.2
-Repo version: 4.12.2
+Deployed production version: 4.13.0
+Repo version: 4.13.0
 
 - Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
   (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
@@ -27,12 +27,12 @@ Repo version: 4.12.2
   MCP tools/list POST returned HTTP 401 `{"error":"invalid_token"}`.
   Not click-verified in the live tenant UI (headless only): the grouped
   Step 1 OPEN → Step 2 SEALED / 1b RESURRECTED / 2b UNVERIFIED buttons;
-  their verdicts are unit-tested (173/173 tests). Earlier same-day
+  their verdicts are unit-tested (186/186 tests). Earlier same-day
   deploys: development 19:39 WIB and production v4.11.0 19:41 WIB
   (Forge app version 5.1.0). The tenant test-group receipt from the
   live run is recorded below.
 
-- Tests: 173/173 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
+- Tests: 186/186 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
@@ -213,7 +213,7 @@ alternate path is actually revoked:
   be proven revoked, so the verdict improves only to UNVERIFIED. This
   is the honest live ceiling without org/IdP credentials.
 
-Adversarial tests added (51 total, suite 173/173 tests): one-path-only
+Adversarial tests added (51 total, suite 186/186 tests): one-path-only
 closure stays OPEN; revoked claim without completeness is UNVERIFIED;
 scoping out shadowIdentities+delegatedAccess cannot seal. Live proof
 unchanged and not overstated: test-group `lastdayproof-test-20261219124615`
@@ -370,7 +370,7 @@ VERIFIED-REVOKED
 `45218d75df63c23b70533971aad705bc92f91a98534b757c636ed3b771487bae`,
 `verifyChain` ok. Receipts are per-run (ephemeral IdP, throwaway user);
 re-running the command reproduces the protocol, not these hashes.
-Tests: 173/173 (`npm test`), including 11 new
+Tests: 186/186 (`npm test`), including 11 new
 `test/idp-connector.test.js` cases (end-to-end, JWT nuance, IdP
 unreachable, IdP dies after revoke, wrong admin token, partial
 revocation, already-revoked, unregistered-connector/wrong-subject gate
@@ -385,3 +385,77 @@ docs/CONNECTORS.md ("Production IdP run"), run by the org admin in their
 own environment, after which the signed evidence is submitted as
 `externalEvidence` and the live check re-run — only then can
 sessionsDevices leave UNVERIFIED live.
+
+## Access Resurrection Detector — temporal baseline vs re-check (20 Dec 2026)
+
+Repo v4.13.0, production v4.13.0 deployed 20 Dec 2026 11:29 WIB
+(Forge app version 5.4.0, major 5, deploy list
+2026-12-20T04:29:29Z Success, installations up-to-date at major 5;
+manifest/scopes/installation link untouched; forge lint clean). The previous
+resurrection watch compared verdicts only (SEALED then OPEN). The
+detector (`src/core/resurrection.js`) is item-level and temporal:
+
+- Baseline t0 = signed complete access snapshot at verified revocation
+  (registered-connector signature, payload digest, subject binding,
+  signed completeness with surface/item counts + required item types,
+  zero live items). Live at t0 => OPEN baseline; unproven => UNVERIFIED.
+- Re-check snapshots compared item by item: dead-at-t0 live again =
+  reactivated; absent at t0 live now = newly-appeared (session, token,
+  group membership, delegated grant, shadow identity); either =>
+  RESURRECTED with per-surface findings (item, kind, baseline status,
+  first-seen snapshot/time, intermediate snapshots pin first-seen).
+- Access already live at t0 is OPEN at re-check — never-revoked, not
+  resurrection. Unsigned/unregistered/tampered/wrong-subject/
+  secret-bearing/incomplete/out-of-order snapshots fail closed
+  UNVERIFIED (live items in an incomplete snapshot reported
+  unconfirmed). Clean re-check stays VERIFIED-REVOKED. Every
+  classification issues a hash-chained receipt, including
+  VERIFIED-REVOKED -> RESURRECTED; receipt tamper breaks the chain.
+- App integration without new scope: `registerExit` stores
+  `resurrectionBaseline`; `runResurrectionDetector` resolver (authorized
+  callers only) appends the detector receipt to the record chain; Rovo
+  check/explain appends the detector verdict when a signed re-check
+  snapshot is supplied, never overriding the 21-rule verdict; UI demo
+  button runs labelled demo-scenario snapshots through the real
+  detector (control VERIFIED-REVOKED -> new PAT + re-added group + new
+  shadow identity RESURRECTED). The demo button has not been
+  click-verified in the live tenant UI (headless only, same boundary as
+  test/frontend-click.test.js).
+
+Local test IdP end-to-end (`npm run proof:resurrection-local` =
+`connector/idp/run-resurrection-proof.mjs`; the IdP connector now issues
+the t0 baseline snapshot from the verified after-revocation inventory,
+and the local IdP gained admin reactivate/issue-artifact endpoints
+modelling silent resurrection). Recorded run 20 Dec 2026, exit 0:
+revocation proof VERIFIED-REVOKED, baseline snapshot
+`idp-baseline-a37df64318eb3704` digest
+`b3193c64df88b33401367f6e4af6d0e06404c4cc45d37661b15cc722a82f7196`
+t0 2026-12-20T04:27:28.642Z; control re-check VERIFIED-REVOKED; admin
+silently reactivated the leaver and minted a new personal access token
++ new session; re-check RESURRECTED (transition VERIFIED-REVOKED ->
+RESURRECTED, both artifacts newly-appeared on sessionsDevices, first
+seen in the re-check snapshot); receipts OPEN
+`34ea25efa06a40a3444eef6f26e965b2f298c90ef29f99a1b65570ed9752cb72` ->
+VERIFIED-REVOKED
+`5e3c29add835900e75168899827190d247b4a100cbab30190b40d306ea758d11` ->
+VERIFIED-REVOKED (control)
+`84beeaccff17e2ccfffb36092b404c6155873bf349d40a1951a0b468af48b11c` ->
+RESURRECTED
+`8847cb9d1d589ac4b316109f4917a19ae10c1ce12b74622dc46e3e2dc692a4b3`,
+`verifyChain` ok. Receipts are per-run (ephemeral IdP, throwaway user);
+re-running reproduces the protocol, not these hashes. No credential
+value appears in snapshots, findings, or receipts (unit-tested leak
+scan).
+
+Honest label: local-test-idp, not production Okta/Entra/Google; real
+IdP/Admin API run not proven. sessionsDevices — **UNVERIFIED live**
+still; apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
+live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
+**UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
+remains demo-scenario only. A sessionsDevices-scoped snapshot proves
+that surface only, never a person SEALED. Tests: 186/186 (`npm test`),
+including 13 new `test/resurrection.test.js` cases (token, session
+reactivation, group+shadow+delegated, clean control, first-seen
+history, never-revoked OPEN, incomplete/unsigned/tampered/wrong-subject
+fail-closed, secret stripping/rejection, receipt tamper, local-IdP
+end-to-end, IdP-unreachable re-check).

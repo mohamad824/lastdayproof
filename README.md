@@ -20,7 +20,7 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v4.12.2 deployed 19 Dec 2026 21:54 WIB (Forge app version 5.3.0, major 5, deploy list 2026-12-19T14:54:10Z Success); installed in Jira+Confluence on both sites (installations up-to-date at major 5; manifest/scopes/installation link unchanged in this release); repo v4.12.2 (per-surface live-UNVERIFIED UI/docs + headless UI click test; alternate-path demo sequence below, grouped in the UI as Step 1 OPEN → Step 2 SEALED demo-scenario only with branches 1b RESURRECTED and 2b UNVERIFIED); 173/173 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
+Status: production v4.13.0 deployed 20 Dec 2026 11:29 WIB (Forge app version 5.4.0, major 5, deploy list 2026-12-20T04:29:29Z Success); installed in Jira+Confluence on both sites (installations up-to-date at major 5; manifest/scopes/installation link unchanged in this release); repo v4.13.0 (Access Resurrection Detector below; per-surface live-UNVERIFIED UI/docs + headless UI click test; alternate-path demo sequence below, grouped in the UI as Step 1 OPEN → Step 2 SEALED demo-scenario only with branches 1b RESURRECTED and 2b UNVERIFIED); 186/186 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
 Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
@@ -297,7 +297,7 @@ README/audit version + test-claim consistency are enforced in CI by
   steps carry action + HTTP status + timestamp). The UI shows the receipt
   hash + prev hash to document; `verifyChain` on that chain re-verifies
   it. Any read-back disagreement or delete failure is UNVERIFIED
-  (fail-closed, unit-tested). 173/173 tests.
+  (fail-closed, unit-tested). 186/186 tests.
 - **Session/device boundary:** no official Forge/Admin API lists another
   user's sessions, refresh tokens, or trusted devices or proves them
   revoked. Removing group membership (as in the live proof above) does
@@ -327,7 +327,7 @@ invalid_grant) before signing evidence and issuing hash-chained
 OPEN -> VERIFIED-REVOKED receipts (never SEALED; IdP unreachable at any
 verification step = UNVERIFIED, anything still alive = OPEN). Run it:
 `npm run proof:idp-local` (recorded 20 Dec 2026 run, 24 steps, receipts
-in docs/EVIDENCE.md). 173/173 tests.
+in docs/EVIDENCE.md). 186/186 tests.
 
 Honest label: the IdP is `connector/idp/local-idp.mjs`, a local-test-idp
 on 127.0.0.1 with throwaway users — not production Okta/Entra/Google,
@@ -337,3 +337,65 @@ automation, credentialExposure, delegatedAccess — each **UNVERIFIED
 live**); no live person has been SEALED and Step 2 SEALED remains
 demo-scenario only. The production run (vendor adapter + org admin
 credential, operator steps) is in docs/CONNECTORS.md.
+
+## Access Resurrection Detector — temporal (20 Dec 2026, production v4.13.0 deployed)
+
+Revocation proof decays: a session, token, group membership, delegated
+grant, or shadow identity can quietly come back after it was verified
+dead. The old resurrection watch only compared verdicts (SEALED then
+OPEN) — it could not say what came back, when, or whether access was
+ever actually revoked. `src/core/resurrection.js` is the temporal
+machine behind the alarm:
+
+- **Baseline t0:** when revocation is verified, a signed, complete
+  access snapshot is taken (registered-connector Ed25519/HMAC signature,
+  digest over the payload, subject binding, signed completeness
+  attestation with surface/item counts, required item types). A baseline
+  exists only with zero live items; live items at t0 make an OPEN
+  baseline, anything unproven is UNVERIFIED.
+- **Re-check:** periodic or on-demand signed snapshots are compared
+  item by item against t0. A live item that was dead at t0 is
+  **reactivated**; absent from the complete t0 inventory is
+  **newly-appeared** (new session/token, re-added group, new delegated
+  grant, new shadow identity). Either is **RESURRECTED**, with findings
+  naming surface, item, kind, baseline status, and first-seen
+  snapshot/time (intermediate re-checks pin first-seen).
+- **Never-revoked is not resurrection:** access already live at t0 stays
+  **OPEN** at re-check, however new some items look — calling it
+  RESURRECTED would fabricate a revocation that never happened.
+- **Fail-closed:** unsigned, unregistered-connector, tampered,
+  wrong-subject, secret-bearing, incomplete (partial inventory, missing
+  baseline surface or required type, unavailable surface,
+  unknown-status item), or out-of-order snapshots are **UNVERIFIED**;
+  live items inside an incomplete snapshot are reported unconfirmed,
+  never classified. A clean re-check stays **VERIFIED-REVOKED**.
+- **Receipts:** every classification issues a hash-chained receipt,
+  including the VERIFIED-REVOKED -> RESURRECTED transition; tampering
+  with verdict or findings breaks the chain. The chain proves
+  integrity/order, not source truth. Surface-scoped snapshots prove
+  that surface only — never a person SEALED.
+
+Integration, no new scope/manifest change: `registerExit` stores a
+signed `resurrectionBaseline`; the `runResurrectionDetector` resolver
+compares it with a supplied signed re-check snapshot for authorized
+callers and appends the receipt to the record chain; Rovo
+check/explain output appends the detector verdict when a re-check
+snapshot is supplied (it never overrides the 21-rule verdict); the UI
+has a labelled demo-scenario run (clean control VERIFIED-REVOKED, then
+new PAT + re-added group + new shadow identity caught RESURRECTED).
+
+End-to-end against the local test IdP (`npm run proof:resurrection-local`,
+recorded run in docs/EVIDENCE.md): revoke-all verified
+(VERIFIED-REVOKED + t0 baseline snapshot) -> control re-check
+VERIFIED-REVOKED -> admin silently reactivates the leaver and mints a
+new personal access token and a new session (detector not told) ->
+re-check **RESURRECTED**, both artifacts named as newly-appeared,
+receipts OPEN -> VERIFIED-REVOKED -> VERIFIED-REVOKED -> RESURRECTED
+hash-chained. Honest label: local-test-idp, not production
+Okta/Entra/Google; real IdP/Admin API run not proven without org/IdP
+credentials. sessionsDevices — **UNVERIFIED live** still; apiTokens —
+**UNVERIFIED live**; automation — **UNVERIFIED live**;
+credentialExposure — **UNVERIFIED live**; delegatedAccess —
+**UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
+remains demo-scenario only. 186/186 tests (13 new
+`test/resurrection.test.js` cases).
