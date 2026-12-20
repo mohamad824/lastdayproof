@@ -27,12 +27,12 @@ Repo version: 4.13.0
   MCP tools/list POST returned HTTP 401 `{"error":"invalid_token"}`.
   Not click-verified in the live tenant UI (headless only): the grouped
   Step 1 OPEN → Step 2 SEALED / 1b RESURRECTED / 2b UNVERIFIED buttons;
-  their verdicts are unit-tested (230/230 tests). Earlier same-day
+  their verdicts are unit-tested (237/237 tests). Earlier same-day
   deploys: development 19:39 WIB and production v4.11.0 19:41 WIB
   (Forge app version 5.1.0). The tenant test-group receipt from the
   live run is recorded below.
 
-- Tests: 230/230 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
+- Tests: 237/237 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
@@ -213,7 +213,7 @@ alternate path is actually revoked:
   be proven revoked, so the verdict improves only to UNVERIFIED. This
   is the honest live ceiling without org/IdP credentials.
 
-Adversarial tests added (51 total, suite 230/230 tests): one-path-only
+Adversarial tests added (51 total, suite 237/237 tests): one-path-only
 closure stays OPEN; revoked claim without completeness is UNVERIFIED;
 scoping out shadowIdentities+delegatedAccess cannot seal. Live proof
 unchanged and not overstated: test-group `lastdayproof-test-20261219124615`
@@ -278,7 +278,9 @@ UI interaction, stated exactly: the newest UI was **not** click-verified in the 
   live**; delegatedAccess — **UNVERIFIED live**. Operator runbook per
   surface: the table above / docs/CONNECTORS.md. No live SEALED exists;
   Step 2 SEALED is demo-scenario only, and no live person has been SEALED.
-- Clean-site installation: **not proven**. `forge whoami` shows the owner
+- Clean-site installation: **not proven at that time** (19 Dec; superseded
+  20 Dec — proven on brand-new mzul7734.atlassian.net, see "Clean-site
+  install + MCP re-probe" below). `forge whoami` shows the owner
   logged in; `forge install list` shows exactly two sites, both already
   installed Up-to-date at major 5 (production
   one-atlas-h3p9x.atlassian.net Jira+Confluence; development
@@ -370,7 +372,7 @@ VERIFIED-REVOKED
 `45218d75df63c23b70533971aad705bc92f91a98534b757c636ed3b771487bae`,
 `verifyChain` ok. Receipts are per-run (ephemeral IdP, throwaway user);
 re-running the command reproduces the protocol, not these hashes.
-Tests: 230/230 (`npm test`), including 11 new
+Tests: 237/237 (`npm test`), including 11 new
 `test/idp-connector.test.js` cases (end-to-end, JWT nuance, IdP
 unreachable, IdP dies after revoke, wrong admin token, partial
 revocation, already-revoked, unregistered-connector/wrong-subject gate
@@ -453,7 +455,7 @@ still; apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
 live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
 remains demo-scenario only. A sessionsDevices-scoped snapshot proves
-that surface only, never a person SEALED. Tests: 230/230 (`npm test`),
+that surface only, never a person SEALED. Tests: 237/237 (`npm test`),
 including 13 new `test/resurrection.test.js` cases (token, session
 reactivation, group+shadow+delegated, clean control, first-seen
 history, never-revoked OPEN, incomplete/unsigned/tampered/wrong-subject
@@ -478,7 +480,7 @@ sessionsDevices — **UNVERIFIED live** still; apiTokens —
 **UNVERIFIED live**; automation — **UNVERIFIED live**;
 credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
-remains demo-scenario only. Tests: 230/230 (npm test).
+remains demo-scenario only. Tests: 237/237 (npm test).
 
 ## Clean-site install + MCP re-probe + verdict distinction (20 Dec 2026 afternoon)
 
@@ -517,7 +519,7 @@ remains demo-scenario only. Tests: 230/230 (npm test).
   Label remains local-test-idp, not production Okta/Entra/Google;
   sessionsDevices stays UNVERIFIED live.
 - Verdict distinction preserved and re-verified by the full suite
-  (230/230): SEALED only when every critical-baseline surface is
+  (237/237): SEALED only when every critical-baseline surface is
   proven (Step 2 remains demo-scenario only; no live person SEALED),
   OPEN when access is alive, UNVERIFIED fail-closed when any required
   source is unreadable or unsigned, RESURRECTED when access returns
@@ -554,5 +556,48 @@ remains demo-scenario only. Tests: 230/230 (npm test).
   once and deletes state even when the token POST fails). No browser,
   no real code, no live consent involved. `connector/check-consistency.mjs`
   now also fails if README/EVIDENCE drop the authenticated-MCP
-  not-proven statement. Suite: 230/230 tests. Production v4.13.0
+  not-proven statement. Suite: 237/237 tests. Production v4.13.0
   unchanged (connector/test/docs only, no deploy, no manifest change).
+
+## Checklist proof + overclaim audit (20 Dec 2026, no browser)
+
+- `npm run proof:checklist` (`connector/run-checklist-proof.mjs`)
+  re-proved locally, all pass: (1) Shadow Identity Detector —
+  high/medium active candidate OPEN, low-confidence unavailable
+  (UNVERIFIED, human review), inactive/none/self verified,
+  alternate-path engine OPEN with `shadow_identities_cleared` failed;
+  (2) group revocation logic — OPEN via both group APIs before
+  removal, verified absent via both after, group deleted, final
+  absent read, VERIFIED-REVOKED receipt (never SEALED), read-back
+  disagreement UNVERIFIED; live proof unchanged: group
+  `lastdayproof-test-20261219124615`, before OPEN / after verified,
+  receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`,
+  groups surface only; (3) sessionsDevices/apiTokens without signed
+  evidence, digest-only, and empty-unsigned inventories all
+  unavailable — sessionsDevices — **UNVERIFIED live**, apiTokens —
+  **UNVERIFIED live**, automation — **UNVERIFIED live**,
+  credentialExposure — **UNVERIFIED live**, delegatedAccess —
+  **UNVERIFIED live**; (4) verdict ceiling UNVERIFIED while any
+  critical surface is unproven; Step 2 SEALED demo-scenario only;
+  no live person has been SEALED.
+- Overclaim audit of README/docs/skill/UI text: fixed unqualified
+  intro wording ("proves it", "SEALED (every surface revoked)") and
+  the Rovo skill description/procedure to scoped fail-closed wording
+  (never claim all access revoked unless SEALED); demo "all revoked"
+  labelled demo; the 19 Dec clean-site not-proven note now points to
+  its 20 Dec superseding proof. `check:docs` now bans the unqualified
+  phrases and requires the clean-site claim (brand-new
+  mzul7734.atlassian.net, Up-to-date major 5, not an empty tenant)
+  and `proof:checklist` to stay documented in README+EVIDENCE.
+  UI demo button labels sit inside labelled Judge Demo Mode; no
+  frontend/manifest/scope/installation-link change, no deploy.
+- MCP boundary re-probed 20 Dec 2026 without credential (runner
+  network step + direct probe): protected-resource metadata HTTP 200,
+  resource matches
+  https://mcp.atlassian.com/forge/f4f9b85e-e38a-4f7b-ab65-26359c5602da;
+  unauthenticated tools/list HTTP 401 `invalid_token`. Pending
+  bb-scopes flow confirmed prepared and awaiting browser consent;
+  authenticated external MCP tools/list not proven. Real IdP/Admin
+  API run not proven; Okta free tenant still waits on a business
+  email; local-test-idp label unchanged, not production Okta.
+  Suite: 237/237 tests. Production v4.13.0 unchanged.

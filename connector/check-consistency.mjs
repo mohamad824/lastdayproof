@@ -105,6 +105,34 @@ export function checkConsistency(root = process.cwd()) {
         !/never-revoked/i.test(text) ||
         !text.includes('proof:resurrection-local'))
       problems.push(`${name} missing Access Resurrection Detector / never-revoked / proof:resurrection-local documentation`);
+  // Checklist honesty (20 Dec 2026): clean-site install claim must stay
+  // identical everywhere it is made (brand-new mzul7734 site, major 5,
+  // not an empty tenant), the checklist proof runner must stay documented,
+  // and unqualified "all/every access revoked" phrasing must never return
+  // to README/docs/skill — SEALED is scoped and demo-only live today.
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence]])
+    if (!text.includes('mzul7734.atlassian.net') ||
+        !/brand-new/.test(text) || !/clean-site/i.test(text))
+      problems.push(`${name} missing consistent clean-site (brand-new mzul7734.atlassian.net) claim`);
+  if (!evidence.includes('mzul7734.atlassian.net') ||
+      !/not an empty tenant/.test(evidence))
+    problems.push('EVIDENCE clean-site claim must keep not-an-empty-tenant qualifier');
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence]])
+    if (!text.includes('proof:checklist'))
+      problems.push(`${name} missing checklist proof runner (proof:checklist)`);
+  const skill = read('skills/last-day-proof/SKILL.md');
+  const banned = ['SEALED** (every surface revoked)',
+    'LastDayProof proves it', 'proves every access died',
+    'all access is revoked', 'every access is revoked',
+    'all access has been revoked', 'fully revoked live'];
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
+      ['AUDIT-REPORT', audit], ['CONNECTORS', connectors], ['SKILL', skill]])
+    for (const b of banned)
+      if (text.toLowerCase().includes(b.toLowerCase()))
+        problems.push(`${name} unqualified overclaim phrase: ${b}`);
+  if (!/UNVERIFIED/.test(skill) ||
+      !/never claim all access revoked unless the verdict is SEALED/.test(skill))
+    problems.push('SKILL.md missing UNVERIFIED / never-claim-all-revoked qualifier');
   const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click',
     'as supporting evidence', 'verified live UI states', 'draft for distribution', '40 attack scenarios'];
   const privacy = read('docs/PRIVACY.md');

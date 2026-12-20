@@ -14,12 +14,13 @@
   "name": "lastdayproof",
   "private": true,
   "scripts": {
-    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js test/adversarial.test.js test/test-group-proof.test.js test/frontend-click.test.js test/idp-connector.test.js test/resurrection.test.js test/vendor-adapters.test.js test/preflight.test.js test/okta-free-tenant.test.js test/mcp-oauth-variants.test.js",
+    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js test/adversarial.test.js test/test-group-proof.test.js test/frontend-click.test.js test/idp-connector.test.js test/resurrection.test.js test/vendor-adapters.test.js test/preflight.test.js test/okta-free-tenant.test.js test/mcp-oauth-variants.test.js test/checklist-proof.test.js",
     "check:docs": "node connector/check-consistency.mjs",
     "proof:idp-local": "node connector/idp/run-local-proof.mjs",
     "proof:resurrection-local": "node connector/idp/run-resurrection-proof.mjs",
     "idp:okta-free-check": "node connector/idp/okta-free-tenant-kit.mjs --check",
-    "idp:okta-free-run": "node connector/idp/okta-free-tenant-kit.mjs --run"
+    "idp:okta-free-run": "node connector/idp/okta-free-tenant-kit.mjs --run",
+    "proof:checklist": "node connector/run-checklist-proof.mjs"
   },
   "type": "module",
   "version": "4.13.0",

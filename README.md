@@ -2,14 +2,15 @@
 
 Codegeist 2026, Apps for Business Teams. Bonus: Rovo, Atlassian MCP, Teamwork Graph.
 
-HR offboarding checklists say "done". LastDayProof proves it: a deterministic
+HR offboarding checklists say "done". LastDayProof checks it fail-closed: a deterministic
 21-rule check that a departed employee's access is revoked across Jira,
 Confluence, groups, API tokens, assigned issues, watchers, shared pages,
 Teamwork Graph teams, goal ownership, automation rules, shadow identities,
 sessions/devices, credential exposure, and delegated access — plus identity
 binding, manager attestation, evidence freshness, and supplied check time.
 
-Verdicts: **SEALED** (every surface revoked), **OPEN** (access still alive,
+Verdicts: **SEALED** (every critical-baseline surface in scope proven revoked;
+only then — never claimed for a live person yet, see Honest limits), **OPEN** (access still alive,
 exact surfaces named), **UNVERIFIED** (fail-closed: an unreadable source can
 never justify SEALED), **RESURRECTED** (access returned after SEALED; old
 receipt void). Every check issues a hash-chained receipt with a
@@ -20,7 +21,7 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v4.13.0 deployed 20 Dec 2026 11:29 WIB (Forge app version 5.4.0, major 5, deploy list 2026-12-20T04:29:29Z Success); installed in Jira+Confluence on one-atlas-h3p9x, freshmandate (development), and the brand-new clean site mzul7734.atlassian.net (production, 20 Dec 2026) (installations up-to-date at major 5; manifest/scopes/installation link unchanged in this release); repo v4.13.0 (Access Resurrection Detector below; per-surface live-UNVERIFIED UI/docs + headless UI click test; alternate-path demo sequence below, grouped in the UI as Step 1 OPEN → Step 2 SEALED demo-scenario only with branches 1b RESURRECTED and 2b UNVERIFIED); 230/230 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
+Status: production v4.13.0 deployed 20 Dec 2026 11:29 WIB (Forge app version 5.4.0, major 5, deploy list 2026-12-20T04:29:29Z Success); installed in Jira+Confluence on one-atlas-h3p9x, freshmandate (development), and the brand-new clean site mzul7734.atlassian.net (production, 20 Dec 2026) (installations up-to-date at major 5; manifest/scopes/installation link unchanged in this release); repo v4.13.0 (Access Resurrection Detector below; per-surface live-UNVERIFIED UI/docs + headless UI click test; alternate-path demo sequence below, grouped in the UI as Step 1 OPEN → Step 2 SEALED demo-scenario only with branches 1b RESURRECTED and 2b UNVERIFIED); 237/237 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
 Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
@@ -55,7 +56,7 @@ continuous revalidation. Rovo/MCP call the same core engine and never issue
 their own verdict. Evidence model: evidence digest, evidence freshness,
 previous-hash chain — the chain proves integrity, not source truth. SEALED
 covers only the verified inventory scope named in the receipt. Judge Demo
-Mode: six labelled DEMO-SCENARIO conditions (token open, all revoked,
+Mode: six labelled DEMO-SCENARIO conditions (token open, all revoked (demo),
 team member, unreadable source, resurrected, proof expired) plus orphan
 automation. (Submitted on Devpost 19 Dec 2026 after owner approval:
 https://devpost.com/software/lastdayproof.)
@@ -303,7 +304,7 @@ README/audit version + test-claim consistency are enforced in CI by
   steps carry action + HTTP status + timestamp). The UI shows the receipt
   hash + prev hash to document; `verifyChain` on that chain re-verifies
   it. Any read-back disagreement or delete failure is UNVERIFIED
-  (fail-closed, unit-tested). 230/230 tests.
+  (fail-closed, unit-tested). 237/237 tests.
 - **Session/device boundary:** no official Forge/Admin API lists another
   user's sessions, refresh tokens, or trusted devices or proves them
   revoked. Removing group membership (as in the live proof above) does
@@ -333,7 +334,7 @@ invalid_grant) before signing evidence and issuing hash-chained
 OPEN -> VERIFIED-REVOKED receipts (never SEALED; IdP unreachable at any
 verification step = UNVERIFIED, anything still alive = OPEN). Run it:
 `npm run proof:idp-local` (recorded 20 Dec 2026 run, 24 steps, receipts
-in docs/EVIDENCE.md). 230/230 tests.
+in docs/EVIDENCE.md). 237/237 tests.
 
 Honest label: the IdP is `connector/idp/local-idp.mjs`, a local-test-idp
 on 127.0.0.1 with throwaway users — not production Okta/Entra/Google,
@@ -403,7 +404,7 @@ credentials. sessionsDevices — **UNVERIFIED live** still; apiTokens —
 **UNVERIFIED live**; automation — **UNVERIFIED live**;
 credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
-remains demo-scenario only. 230/230 tests (13 new
+remains demo-scenario only. 237/237 tests (13 new
 `test/resurrection.test.js` cases).
 
 
@@ -437,4 +438,37 @@ yet, no vendor run claimed (docs/CONNECTORS.md). sessionsDevices —
 automation — **UNVERIFIED live**; credentialExposure —
 **UNVERIFIED live**; delegatedAccess — **UNVERIFIED live**. No live
 person has been SEALED; Step 2 SEALED remains demo-scenario only.
-230/230 tests.
+237/237 tests.
+
+## Checklist proof (20 Dec 2026, `npm run proof:checklist`)
+
+One local runner re-proves the judge checklist end to end
+(`connector/run-checklist-proof.mjs`, 7 tests in
+`test/checklist-proof.test.js`): (1) Shadow Identity Detector —
+high/medium-confidence active candidates OPEN, low-confidence
+UNVERIFIED (human review), inactive/none/self verified, similarity
+never proves same person, alternate-path engine verdict OPEN;
+(2) group revocation — stateful mock of the real Jira group APIs:
+membership OPEN read back via both APIs, removed, verified absent via
+both, group deleted, final absent read, VERIFIED-REVOKED (groups
+surface only, never SEALED; read-back disagreement is UNVERIFIED) —
+the live run remains group `lastdayproof-test-20261219124615`, receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`;
+(3) sessions/tokens explicitly UNVERIFIED — no evidence, digest-only,
+and empty-unsigned inventories all fail closed unavailable, matching
+the per-surface live status above (sessionsDevices — **UNVERIFIED
+live**, apiTokens — **UNVERIFIED live**, automation — **UNVERIFIED
+live**, credentialExposure — **UNVERIFIED live**, delegatedAccess —
+**UNVERIFIED live**); (4) no overclaim — an unproven critical surface
+caps the verdict at UNVERIFIED, Step 2 SEALED remains demo-scenario
+only, no live person has been SEALED, and `check:docs` now bans
+unqualified all-access-revoked phrasing in README/docs/skill;
+(5) MCP OAuth boundary probed without browser or credential
+20 Dec 2026: protected-resource metadata HTTP 200 with matching
+resource, unauthenticated tools/list HTTP 401 `invalid_token`;
+authenticated external MCP tools/list not proven — the prepared
+bb-scopes flow still awaits browser consent + immediate read-only
+exchange. Clean-site installation claim rechecked consistent across
+README/EVIDENCE: brand-new mzul7734.atlassian.net, production
+Up-to-date major 5, not an empty tenant. Real IdP/Admin API run not
+proven (Okta free tenant waits on a business email). 237/237 tests.
