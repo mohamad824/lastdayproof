@@ -479,3 +479,46 @@ sessionsDevices — **UNVERIFIED live** still; apiTokens —
 credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
 remains demo-scenario only. Tests: 222/222 (npm test).
+
+## Clean-site install + MCP re-probe + verdict distinction (20 Dec 2026 afternoon)
+
+- Clean-site installation proven: brand-new site
+  mzul7734.atlassian.net (created 20 Dec 2026, Jira Free + Confluence
+  Free) received LastDayProof production via Forge CLI for Jira and
+  Confluence; `forge install list` shows production installation
+  9164e739-61c9-4432-aba1-05655bc26799, version 5, Up-to-date, Jira
+  (required) + Confluence connected, alongside one-atlas-h3p9x
+  production and freshmandate development. Manifest, scopes, and the
+  submitted installation link were not changed. Atlassian seeds sample
+  content (KAN project, a Confluence draft) at provisioning, so this
+  proves fresh clean-site installation, not an empty tenant and not a
+  live-person SEALED. UI click-through on the new site is not claimed
+  (browser step for the operator).
+- MCP boundary re-probed 20 Dec 2026, no credential sent: protected
+  resource metadata HTTP 200 for
+  https://mcp.atlassian.com/forge/f4f9b85e-e38a-4f7b-ab65-26359c5602da;
+  unauthenticated tools/list POST HTTP 401 invalid_token. A fresh
+  bb-scopes OAuth flow was prepared the same day
+  (`node connector/mcp-oauth-flow.mjs prepare --force-new
+  --variant=bb-scopes`, DCR registered, state mode 600 outside repo)
+  and awaits browser consent (one site only) plus immediate
+  `exchange '<callback_url>'`. Authenticated external MCP tools/list
+  remains NOT proven until that exchange returns the four tools.
+- Real IdP/Admin API: `npm run idp:okta-free-check` still reports the
+  Okta Integrator Free signup needs a business email (consumer Gmail
+  refused), agreement, password/MFA, and a manually created SSWS
+  token; `node connector/atlassian-admin.mjs --check` exit 2,
+  ready:false, all admin env absent. No production IdP/Admin run is
+  claimed.
+- Session/device revocation from a lawful external source: re-ran
+  `npm run proof:idp-local` (OPEN -> VERIFIED-REVOKED, chain ok) and
+  `npm run proof:resurrection-local` (OPEN -> VERIFIED-REVOKED ->
+  VERIFIED-REVOKED control -> RESURRECTED, chain ok) on 20 Dec 2026.
+  Label remains local-test-idp, not production Okta/Entra/Google;
+  sessionsDevices stays UNVERIFIED live.
+- Verdict distinction preserved and re-verified by the full suite
+  (222/222): SEALED only when every critical-baseline surface is
+  proven (Step 2 remains demo-scenario only; no live person SEALED),
+  OPEN when access is alive, UNVERIFIED fail-closed when any required
+  source is unreadable or unsigned, RESURRECTED when access returns
+  after a verified revocation.
