@@ -261,3 +261,14 @@ delegatedAccess remain UNVERIFIED live; no live person SEALED.
 `lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
 Demo video: https://youtu.be/rO4c173HZu4.
+
+## Sync 21 Dec 2026 (authenticated MCP PROVEN, production v4.13.0 unchanged)
+Authenticated external MCP `tools/list` **PROVEN 21 Dec 2026** on site
+mzul7734.atlassian.net: exactly 4 tools (check_last_day_proof,
+explain_open_access, get_exit_lineage, request_revocation), read-only,
+no tool invoked, no code/token recorded. Supersedes the dated
+19–20 Dec not-proven entries above. check:docs guard flipped to require
+the proven claim + site in README/EVIDENCE. Docs only; no deploy,
+manifest/scope/installation-link change. Real IdP/Admin API run not
+proven; five external surfaces remain UNVERIFIED live; no live person
+SEALED. 237/237 tests.

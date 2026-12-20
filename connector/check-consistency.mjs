@@ -27,13 +27,13 @@ export function checkConsistency(root = process.cwd()) {
   const claims = [...readme.matchAll(/(\d+)\/(\d+) tests/g)].map(m => m[1]);
   if (!claims.length || new Set(claims).size !== 1) problems.push(`README test claims inconsistent: ${claims.join(',')}`);
   if (!readme.includes('check:docs')) problems.push('README missing check:docs guard mention');
-  // Authenticated external MCP tools/list must stay explicitly not proven
-  // in README+EVIDENCE until a consent+exchange actually returns the four
-  // tools; a silent wording drop must never upgrade the claim.
-  if (!/authenticated[^.]*tools\/list[^.]*not proven/i.test(readme))
-    problems.push('README must state authenticated MCP tools/list not proven');
-  if (!/authenticated[^.]*tools\/list[^.]*not proven/i.test(evidence))
-    problems.push('EVIDENCE.md must state authenticated MCP tools/list not proven');
+  // Authenticated external MCP tools/list PROVEN 21 Dec 2026 on
+  // mzul7734.atlassian.net (exactly 4 tools); README+EVIDENCE must keep
+  // stating the proven claim with its site, never silently drop it.
+  if (!/authenticated[^.]*tools\/list[^.]*PROVEN/i.test(readme) || !readme.includes('mzul7734.atlassian.net'))
+    problems.push('README must state authenticated MCP tools/list PROVEN on mzul7734');
+  if (!/authenticated[^.]*tools\/list[^.]*PROVEN/i.test(evidence) || !evidence.includes('mzul7734.atlassian.net'))
+    problems.push('EVIDENCE.md must state authenticated MCP tools/list PROVEN on mzul7734');
   // Current-state claims must not regress to pre-receipt / pre-video wording,
   // and the recorded live receipt + demo video must stay in sync everywhere.
   const connectors = read('docs/CONNECTORS.md');

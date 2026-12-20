@@ -176,11 +176,12 @@ Live surfaces, and what proves each:
 | Teamwork Graph | `api.asUser().requestTeamworkGraph` with echo self-check (`src/teamwork-graph.js`); team/goal linkage is a decision source in the live check: readable-empty = verified, missing edges = unavailable, distinguished | Unreadable graph = UNVERIFIED, never verified-empty |
 | Groups (revoked proof) | Live test-group run, group `lastdayproof-test-20261219124615`: before removal membership OPEN via both `GET /rest/api/3/user/groups` and `GET /rest/api/3/group/member`; after removal verified absent via both, group deleted, final absent read; verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` on `EXIT-TEST-GROUP-PROOF` | Groups surface only, test group only, never a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence |
 | Rovo | `manifest.yml` declares `rovo:agent` + `rovo:skill` + 4 actions (check_last_day_proof, explain_open_access, get_exit_lineage, request_revocation) wired to the same core engine handlers in `src/index.js`; agent prompt forbids inventing verdicts and states request_revocation only posts a Jira comment | No fresh Rovo chat run is claimed in this no-browser re-verification |
-| MCP | `rovo:mcp` module exposes the same 4 tools; endpoint probe above returned 401 invalid_token unauthenticated | Authenticated external tools/list not proven |
+| MCP | `rovo:mcp` module exposes the same 4 tools; authenticated external `tools/list` **PROVEN 21 Dec 2026** on mzul7734.atlassian.net, exactly 4 tools (see final section) | Read-only tools/list only; no tool invoked in that proof |
 | UI | Native Forge UI: `jira:globalPage` + `jira:issuePanel` (`src/frontend/index.jsx`) with live connector check, signed-connector demo (labelled), live test-group proof button, Judge Demo Mode scenarios labelled demo-scenario; demo video https://youtu.be/rO4c173HZu4 | Demo states are labelled; they are not live proof |
 
-Honest limits, unchanged: authenticated external MCP tools/list not
-proven; real IdP/Admin API run not proven (no org/IdP credentials in
+Honest limits: authenticated external MCP tools/list **PROVEN
+21 Dec 2026** on mzul7734.atlassian.net (exactly 4 tools, final
+section); real IdP/Admin API run not proven (no org/IdP credentials in
 this environment); session/device, credential, delegated, API-token,
 and automation surfaces stay UNVERIFIED without signed connector
 evidence with completeness attestation; request_revocation only posts
@@ -601,3 +602,23 @@ remains demo-scenario only. Tests: 237/237 (npm test).
   API run not proven; Okta free tenant still waits on a business
   email; local-test-idp label unchanged, not production Okta.
   Suite: 237/237 tests. Production v4.13.0 unchanged.
+
+## Authenticated external MCP tools/list PROVEN (21 Dec 2026, site mzul7734)
+
+- 21 Dec 2026 authenticated external MCP `tools/list` **PROVEN** on
+  site mzul7734.atlassian.net: exactly 4 tools returned —
+  `check_last_day_proof`, `explain_open_access`, `get_exit_lineage`,
+  `request_revocation`. Read-only verification (`--tools-list-only`);
+  no tool was invoked, and no authorization code or token is recorded
+  here.
+- This supersedes every earlier dated "authenticated external MCP
+  tools/list not proven" entry above (19–20 Dec 2026), which remain
+  as dated history of the attempts (consent/toggle/resource-parameter
+  rejections on one-atlas-h3p9x) before the successful consent on
+  mzul7734.atlassian.net.
+- Unchanged honest limits: real IdP/Admin API run not proven without
+  org/IdP credentials; sessionsDevices, apiTokens, automation,
+  credentialExposure and delegatedAccess remain **UNVERIFIED live**
+  without signed external evidence; no live person has been SEALED;
+  Step 2 SEALED remains demo-scenario only. Production v4.13.0 /
+  manifest / scopes / installation link unchanged (docs only).

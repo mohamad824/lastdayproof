@@ -25,12 +25,11 @@ Status: production v4.13.0 deployed 20 Dec 2026 11:29 WIB (Forge app version 5.4
 
 Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
-Honest limits: authenticated external MCP tools/list not yet proven
-(endpoint live, PRM HTTP 200 and OAuth 401 unauthenticated re-probed
-20 Dec 2026; a fresh `bb-scopes` flow via
-`connector/mcp-oauth-flow.mjs prepare --force-new` is prepared and
-awaiting browser consent + immediate read-only
-`exchange '<callback_url>' --tools-list-only`, docs/EVIDENCE.md); real
+Honest limits: authenticated external MCP tools/list **PROVEN
+21 Dec 2026** on site mzul7734.atlassian.net — exactly 4 tools
+(check_last_day_proof, explain_open_access, get_exit_lineage,
+request_revocation) returned by authenticated `tools/list`
+(read-only, no tool invoked; docs/EVIDENCE.md); real
 IdP/Admin API run not proven without org/IdP credentials (Okta free
 tenant blocked on a business email; Atlassian Admin API check exit 2,
 all admin env absent, 20 Dec 2026); clean-site installation IS proven
@@ -234,7 +233,8 @@ tenant proof is the test-group groups-surface receipt
 VERIFIED-REVOKED, never a person SEALED); sessionsDevices, apiTokens,
 automation, credentialExposure and delegatedAccess remain UNVERIFIED live
 without signed external evidence, real IdP/Admin API run not proven without
-org/IdP credentials, and authenticated external MCP tools/list not proven.
+org/IdP credentials. Authenticated external MCP tools/list is proven
+21 Dec 2026 on mzul7734.atlassian.net (exactly 4 tools, above).
 The alternate-path buttons are deployed in production v4.12.1 (21:40 WIB,
 Forge app version 5.2.0), grouped at the top of Judge Demo Mode as
 "Alternate-path sequence — start here": Step 1 OPEN → Step 2 SEALED is
@@ -466,9 +466,11 @@ unqualified all-access-revoked phrasing in README/docs/skill;
 (5) MCP OAuth boundary probed without browser or credential
 20 Dec 2026: protected-resource metadata HTTP 200 with matching
 resource, unauthenticated tools/list HTTP 401 `invalid_token`;
-authenticated external MCP tools/list not proven — the prepared
-bb-scopes flow still awaits browser consent + immediate read-only
-exchange. Clean-site installation claim rechecked consistent across
+authenticated external MCP tools/list then not proven (dated
+history); **superseded 21 Dec 2026: authenticated external MCP
+tools/list PROVEN on mzul7734.atlassian.net, exactly 4 tools**
+(check_last_day_proof, explain_open_access, get_exit_lineage,
+request_revocation), read-only, no tool invoked. Clean-site installation claim rechecked consistent across
 README/EVIDENCE: brand-new mzul7734.atlassian.net, production
 Up-to-date major 5, not an empty tenant. Real IdP/Admin API run not
 proven (Okta free tenant waits on a business email). 237/237 tests.
