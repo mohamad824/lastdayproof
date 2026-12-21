@@ -37,6 +37,10 @@ export function verifyManagerAttestation(att, { exitId, leaverAccountId,
   if (p.adminEmail && adminEmail &&
       String(p.adminEmail).toLowerCase() !== String(adminEmail).toLowerCase())
     return { ok: false, error: 'manager attestation bound to a different admin email' };
+  if (leaverEmail &&
+      String(p.leaverEmail || '').trim().toLowerCase() !==
+        String(leaverEmail).trim().toLowerCase())
+    return { ok: false, error: 'manager attestation bound to a different leaver email' };
   if (p.leaverAccountId !== leaverAccountId)
     return { ok: false, error: 'manager attestation bound to a different leaver accountId' };
   if (p.employmentStatus !== 'ended' || !Number.isFinite(Date.parse(p.lastDay)) ||

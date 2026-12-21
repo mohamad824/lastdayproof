@@ -823,3 +823,25 @@ statement at submit time; it does not prove an org-admin role, and
 binding the manager key to a real-world manager remains the
 operator's registration decision. Tests 288/288. Live SEALED still
 requires the tenant submit + re-check verdict; not claimed here.
+
+## Inactive users search fix (21 Dec 2026)
+
+Root cause of the three failed live submits found: `GET
+/rest/api/3/user/search` only finds ACTIVE users, so the suspended
+leaver was never returned by it and the bundle subject could never
+bind. Fix: when the active search cannot bind the unanimous signed
+bundle subject, `submitSealedBundle` falls back to the all-users
+directory `GET /rest/api/3/users/search` (active + inactive +
+deleted), walked exhaustively with startAt/maxResults pagination
+(repeated page, HTTP error, non-array, or full pages at the cap all
+fail closed — never bind on a truncated directory). That directory
+does not expose `emailAddress`, so an email-hidden directory row
+binds only when a verified signed manager attestation binds the
+searched leaver email to the bundle subject accountId
+(`selectDirectoryBoundUser`/`fetchAllDirectoryUsers` in
+`src/core/account-binding.js`); any exposed email conflict refuses.
+`verifyManagerAttestation` now also enforces the signed payload
+`leaverEmail` equals the searched email (previously unchecked).
+Tests 296/296, check:docs ok, forge lint clean, production v5.13.0
+deployed 21 Dec 2026. Live SEALED still requires the tenant submit +
+re-check verdict; not claimed here.

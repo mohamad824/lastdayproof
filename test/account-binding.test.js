@@ -109,3 +109,77 @@ test('activeState is tri-state and never guesses', () => {
   assert.equal(activeState({ active: 'false' }), 'unknown');
   assert.equal(activeState(null), 'unknown');
 });
+
+// --- Inactive leaver: /user/search is active-only, /users/search is not ---
+import { selectDirectoryBoundUser, fetchAllDirectoryUsers }
+  from '../src/core/account-binding.js';
+
+test('directory binds inactive leaver with signed email binding (email hidden)', () => {
+  const r = selectDirectoryBoundUser(
+    [{ accountId: '712020:admin', displayName: 'Admin', active: true },
+     { accountId: ID, displayName: 'Leaver', active: false }],
+    'leaver@example.com', ID, { signedEmailBinding: true });
+  assert.equal(r.user.accountId, ID);
+  assert.equal(r.user.active, false);
+  assert.equal(r.boundBy, 'bundle+users-search+signed-attestation');
+});
+
+test('directory row with hidden email refuses without signed binding', () => {
+  const r = selectDirectoryBoundUser(
+    [{ accountId: ID, displayName: 'Leaver', active: false }],
+    'leaver@example.com', ID);
+  assert.match(r.error, /refusing to bind/);
+  assert.equal(r.user, undefined);
+});
+
+test('directory refuses when bundle subject absent from all users', () => {
+  const r = selectDirectoryBoundUser(
+    [{ accountId: '712020:admin', active: true }],
+    'leaver@example.com', ID, { signedEmailBinding: true });
+  assert.match(r.error, /users\/search \(all users/);
+});
+
+test('directory email conflict refuses even with signed binding', () => {
+  const r = selectDirectoryBoundUser(
+    [{ accountId: '712020:other', emailAddress: 'leaver@example.com', active: false },
+     { accountId: ID, active: false }],
+    'leaver@example.com', ID, { signedEmailBinding: true });
+  assert.match(r.error, /refusing to bind/);
+  const r2 = selectDirectoryBoundUser(
+    [{ accountId: ID, emailAddress: 'someone@example.com', active: false }],
+    'leaver@example.com', ID, { signedEmailBinding: true });
+  assert.match(r2.error, /does not match searched email/);
+});
+
+test('directory exact email binds without signed binding', () => {
+  const r = selectDirectoryBoundUser(
+    [{ accountId: ID, emailAddress: 'Leaver@Example.com', active: false }],
+    'leaver@example.com', ID);
+  assert.equal(r.boundBy, 'users-search-email');
+});
+
+test('fetchAllDirectoryUsers walks pages until short page', async () => {
+  const pages = { 0: [{ accountId: 'a' }, { accountId: 'b' }],
+    2: [{ accountId: ID, active: false }] };
+  const r = await fetchAllDirectoryUsers(
+    async startAt => ({ status: 200, users: pages[startAt] || [] }),
+    { pageSize: 2 });
+  assert.equal(r.complete, true);
+  assert.equal(r.users.length, 3);
+  assert.equal(r.pages, 2);
+});
+
+test('fetchAllDirectoryUsers fails closed on HTTP, repeat, cap, non-array', async () => {
+  assert.match((await fetchAllDirectoryUsers(
+    async () => ({ status: 403, users: null }))).error, /HTTP 403/);
+  assert.match((await fetchAllDirectoryUsers(
+    async () => ({ status: 200, users: [{ accountId: 'a' }] }),
+    { pageSize: 1, maxPages: 5 })).error, /repeats a page/);
+  let n = 0;
+  assert.match((await fetchAllDirectoryUsers(
+    async () => ({ status: 200, users: [{ accountId: `u${n++}` }] }),
+    { pageSize: 1, maxPages: 3 })).error, /not exhaustive/);
+  assert.match((await fetchAllDirectoryUsers(
+    async () => ({ status: 200, users: { values: [] } }))).error,
+    /not an array/);
+});

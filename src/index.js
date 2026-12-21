@@ -19,7 +19,8 @@ import { runTestGroupProof, buildTestGroupReceipt, TEST_GROUP_CHAIN_ID } from '.
 import { buildAccessSnapshot, detectResurrection, establishBaseline } from './core/resurrection.js';
 import { validateSealedBundle, validateSeparation, normalizeExitId } from './core/sealed-bundle.js';
 import { verifyManagerAttestation } from './core/manager-attestation.js';
-import { bundleSubjectAccountId, selectBoundUser, mergeCanonicalUser, activeState } from './core/account-binding.js';
+import { bundleSubjectAccountId, selectBoundUser, selectDirectoryBoundUser,
+  fetchAllDirectoryUsers, mergeCanonicalUser, activeState } from './core/account-binding.js';
 import { bindAdmin } from './core/admin-binding.js';
 
 const nowIso = () => new Date().toISOString();
@@ -308,16 +309,36 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   if (!signedAttestation && !attestorEmail.includes('@')) return { ok: false,
     error: 'attestor required: attestor (manager) email, or a signed managerAttestation in the bundle (no Atlassian account needed)' };
   // Atlassian privacy routinely hides emailAddress in user-search
-  // results (invited/suspended users especially), so exact-email
-  // matching alone could never bind the suspended leaver. The leaver
-  // additionally binds when Jira's server-side search for the email
-  // returns the unanimous subjectAccountId of the signed bundle;
-  // a caller-supplied accountId alone is never trusted.
-  const resolveUser = async (addr, expectedAccountId = null) => {
+  // results, and GET /rest/api/3/user/search only finds ACTIVE users:
+  // a suspended leaver is never returned by it (proven live 21 Dec
+  // 2026, three submits). So when the active search cannot bind the
+  // bundle subject, fall back to the all-users directory
+  // (GET /rest/api/3/users/search, active + inactive + deleted,
+  // exhaustively paginated). That directory does not expose
+  // emailAddress, so an email-hidden directory row binds only when a
+  // verified signed manager attestation binds the searched email to
+  // the bundle subject accountId. A caller-supplied accountId alone
+  // is never trusted.
+  const resolveUser = async (addr, expectedAccountId = null,
+    { signedEmailBinding = false } = {}) => {
     const res = await api.asUser().requestJira(route`/rest/api/3/user/search?query=${addr}`);
     if (res.status >= 400) return { error: `user search HTTP ${res.status}` };
     const users = await res.json().catch(() => []);
-    const bound = selectBoundUser(users, addr, expectedAccountId);
+    let bound = selectBoundUser(users, addr, expectedAccountId);
+    if (bound.error && expectedAccountId) {
+      const directory = await fetchAllDirectoryUsers(
+        async (startAt, maxResults) => {
+          const r = await api.asUser().requestJira(
+            route`/rest/api/3/users/search?startAt=${startAt}&maxResults=${maxResults}`);
+          return { status: r.status,
+            users: r.status < 400 ? await r.json().catch(() => null) : null };
+        });
+      if (directory.error)
+        return { error: `${bound.error}; all-users directory ` +
+          `fallback failed: ${directory.error}` };
+      bound = selectDirectoryBoundUser(directory.users, addr,
+        expectedAccountId, { signedEmailBinding });
+    }
     if (bound.error) return bound;
     // Confirm identity/active/displayName from the canonical user
     // record; the search row may omit fields for suspended accounts.
@@ -350,7 +371,18 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
     leaverAccountId: null, attestation: signedAttestation || attestorEmail });
   if (!adminProbe.ok) return { ok: false, error: adminProbe.error };
   const admin = adminProbe.binding;
-  const leaver = await resolveUser(email, bundleSubjectAccountId(bundle));
+  // Pre-verify the signed attestation against the bundle subject so
+  // its email<->accountId binding can unlock the inactive-directory
+  // bind; the full verification (incl. revoker separation) still runs
+  // below before anything is stored.
+  const bundleSubject = bundleSubjectAccountId(bundle);
+  const signedEmailBinding = !!(signedAttestation && bundleSubject &&
+    verifyManagerAttestation(signedAttestation, { exitId,
+      leaverAccountId: bundleSubject, leaverEmail: email,
+      revokerId: null, adminAccountId: principal,
+      adminEmail: admin.adminEmail }).ok);
+  const leaver = await resolveUser(email, bundleSubject,
+    { signedEmailBinding });
   if (leaver.error) return { ok: false, error: leaver.error };
   const user = leaver.user;
   if (activeState(user) === 'active') return { ok: false,

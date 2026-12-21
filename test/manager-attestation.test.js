@@ -33,3 +33,8 @@ test('self-attestation and stale attestation rejected', () => {
 test('attestor == revoker identity rejected', () => {
   const r = verifyManagerAttestation(make(), { ...ctx, revokerId: 'manager:manager@example.com' });
   assert.equal(r.ok, false); assert.match(r.error, /separation of duties/); });
+test('attestation bound to a different leaver email rejected', () => {
+  const r = verifyManagerAttestation(
+    make({ leaverEmail: 'someone-else@example.com' }), ctx);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /different leaver email/); });
