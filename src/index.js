@@ -156,7 +156,7 @@ export function refusedCheck(exitId, message, forbidden = false) {
     passed: result.rules.filter(r => r.pass).length, total: result.rules.length,
     receiptHash: null, receiptWritten: false, forbidden,
     explanation: `${message}\nNo receipt was written: refused checks never touch the receipt chain.\n${explain(result)}`,
-    sources: {}, scope: null, receiptVerdict: null,
+    sources: [], scope: null, receiptVerdict: null,
     graphContext: 'Teamwork Graph: not queried for a refused check.', graph: null,
     record, riskRanked: [] };
 }

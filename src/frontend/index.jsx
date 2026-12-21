@@ -200,7 +200,7 @@ const App = () => {
           {(result.rules || []).map(r => (
             <Text key={r.key}>{r.pass ? '✓' : '✗'} {r.key}: {r.detail}</Text>
           ))}
-          {result.sources?.map(s => (
+          {(Array.isArray(result.sources) ? result.sources : []).map(s => (
             <Stack key={s.surface} space="space.050">
               <Text>Source {s.surface}: {s.status} [{s.source}{s.checkedAt ? ' @ ' + s.checkedAt : ''}] {s.detail}</Text>
               {s.evidence?.identities?.map((i, n) => (

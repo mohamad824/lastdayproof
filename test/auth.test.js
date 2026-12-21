@@ -41,7 +41,7 @@ test('P0: unauthorized check writes NO receipt and leaves chain unchanged', asyn
     liveRecord: async () => { throw new Error('must not inspect live'); } };
   const r = await checkByPayload({ exitId: 'EXIT-1' }, { accountId: '712020:stranger' }, deps);
   assert.equal(r.forbidden, true); assert.equal(r.verdict, 'UNVERIFIED');
-  assert.equal(r.receiptHash, null); assert.equal(r.receiptWritten, false);
+  assert.equal(r.receiptHash, null); assert.equal(r.receiptWritten, false); assert.deepEqual(r.sources, []); // panel maps sources; {} crashed blank
   assert.equal(appends, 0); assert.deepEqual(chainBefore, ['receipt:aaa', 'head:EXIT-1=aaa']);
   const anon = await checkByPayload({ exitId: 'EXIT-1' }, {}, deps);
   assert.equal(anon.forbidden, true); assert.equal(appends, 0);
