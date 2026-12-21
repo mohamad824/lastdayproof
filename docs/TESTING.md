@@ -190,3 +190,27 @@ receipts, testing entry points, CI jobs) so README/docs cannot
 silently regress to stale or overclaimed states. Dated historical
 sections keep their at-the-time counts and verdicts; the
 `Current suite:` marker is the single current claim.
+
+## 7-item audit checklist (21 Dec 2026)
+
+Full table with exact evidence: `docs/AUDIT-REPORT.md`
+("7-item audit checklist (21 Dec 2026)"), audited at commit
+`d511388`, production v5.17.0. Current suite: 313/313 tests.
+Summary: (1) unit/regression PASS — `npm test` 313/313, CI
+`npm ci` success on run 50760179642, local `npm ci` BLOCKED by the
+root-owned npm cache/EPERM + timeout in an isolated copy (lockfile
+hash unchanged, local success not claimed); (2) `npm run check:docs`
+PASS (`ok: true`, repo 4.13.1, deployed 5.17.0, testClaim 313), with
+`docs/SECURITY-SCAN.md` updated from the stale 19 Dec-only state;
+(3) `forge lint` PASS, `No issues found.`; (4) security scan
+**FAIL — ran, not clean**: CI Gitleaks `no leaks found` (latest
+commit only, `--log-opts=-1`), Semgrep 0 findings from 292 rules,
+CodeQL analyze success with 13 open high-severity alerts, OSV 28
+known vulnerabilities in 12 packages (continue-on-error); local
+scanners not installed, not claimed; (5) live integration PASS with
+boundary — installations version 5 Up-to-date read-only today plus
+recorded live SEALED 21/21 labelled-test-leaver / Auth0 READY 5/5 /
+authenticated MCP 4-tools proof, `forge tunnel` not run (needs a
+live UI session, development only), no new UI click claimed;
+(6) Playwright PASS 3/3, local harness labelled, not live proof;
+(7) evidence verifier PASS 24/24, genuine verifies, tamper rejected.
