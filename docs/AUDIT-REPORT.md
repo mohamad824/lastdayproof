@@ -310,7 +310,7 @@ Demo video: https://youtu.be/rO4c173HZu4. Real IdP production run
 not proven (Auth0 non-production test tenant; local-test-idp is
 not production Okta). auth0-free-tenant-kit Enterprise-plan
 boundary and auth0-four-surfaces READY 5/5 as recorded in
-docs/EVIDENCE.md. Current suite: 313/313 tests. Added after
+docs/EVIDENCE.md. Current suite: 320/320 tests. Added after
 v5.16.0 and deployed in production v5.17.0 on 21 Dec 2026:
 security regressions + fixes (shadow
 exclusion, attestation separation of duties, empty chain),
@@ -341,7 +341,7 @@ delegatedAccess remain UNVERIFIED live without signed evidence.
 
 ## Adversarial offboarding audit (21 Dec 2026)
 
-Current suite: 313/313 tests. Adversarial offboarding suite
+Current suite: 320/320 tests. Adversarial offboarding suite
 (`npm run test:adversarial`) 6/6: revoked-access return, shadow
 identity, app-account exclusion, per-surface token/session/
 delegated/group checks, resurrection, and incomplete-evidence
@@ -358,7 +358,7 @@ sessions, no real employee has been SEALED.
 ## 7-item audit checklist (21 Dec 2026)
 
 Audited at commit `d511388`, production v5.17.0, repo v4.13.1.
-Current suite: 313/313 tests. No deploy, no manifest/scope/
+Current suite: 320/320 tests. No deploy, no manifest/scope/
 installation-link/video change, no application code changed in this
 audit; documentation only. CI evidence below is GitHub Actions run
 [50760179642](https://github.com/mohamad824/lastdayproof/actions/runs/50760179642)
@@ -384,3 +384,26 @@ live SEALED remains scoped to the labelled test leaver, and for a
 real exit sessionsDevices, apiTokens, automation,
 credentialExposure, delegatedAccess remain UNVERIFIED live without
 signed evidence.
+
+## Security-scan fixes (21 Dec 2026, repo only — production v5.17.0 unchanged)
+
+Owner-approved fix pass for the item-4 FAIL above (13 CodeQL high
+alerts + OSV 28 vulnerabilities / 12 packages at commit `d511388`).
+Fixes first, dismissal only for proven false positives with written
+triage; nothing hidden. This change is repo-only: production
+v5.17.0 / development v5.2.0 are unchanged until the coordinator
+deploys; manifest, scopes, installation link, and video unchanged.
+Current suite: 320/320 tests (7 new in
+`test/security-scan-fixes.test.js`).
+
+| Category | Before | Fix in this change |
+|---|---|---|
+| `js/insufficient-password-hash` ×5 | local test IdP stored passwords as salted SHA-256; receipt/evidence SHA-256 + HMAC flagged via `apiTokens`/`sign`/`passwordGrant` taint | Real credential storage fixed properly: local test IdP passwords now scrypt (N=16384, r=8, p=1, 64-byte, per-user 16-byte salt, timing-safe compare); artifact credentials (high-entropy random) keep SHA-256 lookup digests under the name `credentialDigest`. Receipt/evidence hashing renamed `integrityDigest` with comments stating it is not password storage (deterministic, publicly recomputable integrity over secret-stripped metadata; authenticity from Ed25519/HMAC signatures). Any alert that still fires on those integrity digests after CI re-scan is a proven false positive (no password/credential value is hashed; `apiTokens` is a surface-metadata object, token values never enter the record) and is dismissed on GitHub with that written reason, recorded in docs/SECURITY-SCAN.md. |
+| `js/incomplete-url-substring-sanitization` ×5 | `includes('mzul7734.atlassian.net')` / `includes(video URL)` doc-claim checks in `connector/check-consistency.mjs` | Replaced with `hasExactHost` / `hasExactUrl`: URLs parsed with `new URL()`, hostname compared exactly against the allowlist (userinfo rejected), bare hostname tokens matched exactly with lookalike-rejecting boundaries. Adversarial tests: `evil-<host>`, `<host>.evil.example`, `<host>@evil.example`, `evil.example/<host>`, lookalike video host/path all rejected; exact claims still pass (`check:docs` ok). |
+| `js/clear-text-logging` ×3 | operator CLIs printed attestation JSON, signed token-metadata evidence, and the OAuth authorize URL (state+code_challenge) / state-file path on stdout | New `connector/redact.mjs`: every structured operator print passes `redactForOperator` (secret/state/code/challenge/token/password/private-key fields print as `[redacted]`; public key, signature, and surface metadata preserved). OAuth authorize URL is no longer printed: it is written to `authorize-url.txt` (0600) beside the state file, stdout shows only a redacted URL, and the state-file path is no longer printed. Regression tests assert state/challenge never reach stdout and the 0600 file carries the URL. Any alert that still fires on the redacted operator delivery channel after CI re-scan is a proven false positive (intended output to the operator who supplied the inputs, secret fields redacted, private key/token values never present) and is dismissed with that written reason, recorded in docs/SECURITY-SCAN.md. |
+| OSV 28 vulns / 12 packages | cross-spawn 7.0.6, css-what 6.2.2, diff 7.0.0, minimatch 10.2.6, prosemirror-view 1.41.5/1.41.9 (runtime), semver 6.3.1/7.8.5, terser 5.51.2, uuid 8.3.2, websocket-driver 0.7.5/0.8.0 (almost all dev-transitive via `@forge/cli`) | `npm update` within semver (@babel/core 7.29.21, plugin-transform-react-jsx 7.29.17) plus tested npm `overrides` pinning each listed package to a fixed release: cross-spawn ^7.1.1 (7.1.2), css-what ^8.1.0, diff ^8.0.3 (8.0.4), minimatch@10 -> ^11.0.8 (deduped 11.0.18), prosemirror-view 1.42.3 exact (first fixed; deps compatible with installed prosemirror-model 1.25.9), semver@^6 -> ^6.3.2 / semver@^7 -> ^7.8.6, terser ^5.51.3 (5.51.4), uuid ^11.1.1, websocket-driver ^0.8.3. No major Forge upgrade. API smoke checks pass for every overridden major (pretty-error/css-select, diff createPatch, cross-spawn sync, websocket-driver/sockjs load, minimatch 11, terser minify, prosemirror-view EditorView). Local `npm audit` is blocked by the egress proxy (403 policy_denied on the audit endpoint), so OSV after-state is verified by the CI OSV-Scanner step, recorded in docs/SECURITY-SCAN.md. |
+
+Gitleaks (no leaks) and Semgrep (0 findings) were already clean and
+are re-run by CI on this change. Remaining risk after this pass is
+whatever the CI re-scan still reports; it is recorded honestly in
+docs/SECURITY-SCAN.md, not claimed clean in advance.

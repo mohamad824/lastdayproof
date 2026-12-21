@@ -4,6 +4,48 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+
+// Exact-host / exact-URL claim checks (21 Dec 2026, CodeQL
+// js/incomplete-url-substring-sanitization). A site or video claim in
+// the docs counts only when a parsed URL's hostname matches exactly
+// (allowlist) or a bare hostname token matches exactly with host-token
+// boundaries. Lookalikes never count: evil-<host>, <host>.evil.example,
+// <host>@evil.example (userinfo), evil.example/<host> (path), or a
+// video URL on a lookalike host / with a different path.
+const URL_IN_TEXT = /https?:\/\/[^\s)\]>"'`]+/gi;
+export function hasExactHost(text, host) {
+  const wanted = host.toLowerCase();
+  const urls = String(text).match(URL_IN_TEXT) || [];
+  for (const raw of urls) {
+    try {
+      const u = new URL(raw.replace(/[.,;:]+$/, ''));
+      if (!u.username && !u.password && u.hostname.toLowerCase() === wanted)
+        return true;
+    } catch { /* unparseable URL candidate: not a claim */ }
+  }
+  // Bare hostname mentions: strip URLs first so a host appearing only
+  // in a URL path/query/userinfo cannot count, then require exact
+  // token equality with boundaries that reject lookalike prefixes,
+  // suffix domains, userinfo (@), and path embedding (/).
+  const bare = String(text).replace(URL_IN_TEXT, ' ');
+  const token = new RegExp(
+    `(?<![A-Za-z0-9.@/-])${wanted.replace(/\./g, '\\.')}(?![A-Za-z0-9@-])(?!\\.[A-Za-z0-9])`, 'i');
+  return token.test(bare);
+}
+export function hasExactUrl(text, expected) {
+  const want = new URL(expected);
+  for (const raw of String(text).match(URL_IN_TEXT) || []) {
+    try {
+      const u = new URL(raw.replace(/[.,;:]+$/, ''));
+      if (u.protocol === want.protocol && !u.username && !u.password &&
+          u.hostname.toLowerCase() === want.hostname.toLowerCase() &&
+          u.pathname === want.pathname)
+        return true;
+    } catch { /* unparseable URL candidate: not a claim */ }
+  }
+  return false;
+}
+
 export function checkConsistency(root = process.cwd()) {
   const read = p => readFileSync(join(root, p), 'utf8');
   const pkg = JSON.parse(read('package.json'));
@@ -38,9 +80,9 @@ export function checkConsistency(root = process.cwd()) {
   // Authenticated external MCP tools/list PROVEN 21 Dec 2026 on
   // mzul7734.atlassian.net (exactly 4 tools); README+EVIDENCE must keep
   // stating the proven claim with its site, never silently drop it.
-  if (!/authenticated[^.]*tools\/list[^.]*PROVEN/i.test(readme) || !readme.includes('mzul7734.atlassian.net'))
+  if (!/authenticated[^.]*tools\/list[^.]*PROVEN/i.test(readme) || !hasExactHost(readme, 'mzul7734.atlassian.net'))
     problems.push('README must state authenticated MCP tools/list PROVEN on mzul7734');
-  if (!/authenticated[^.]*tools\/list[^.]*PROVEN/i.test(evidence) || !evidence.includes('mzul7734.atlassian.net'))
+  if (!/authenticated[^.]*tools\/list[^.]*PROVEN/i.test(evidence) || !hasExactHost(evidence, 'mzul7734.atlassian.net'))
     problems.push('EVIDENCE.md must state authenticated MCP tools/list PROVEN on mzul7734');
   // Current-state claims must not regress to pre-receipt / pre-video wording,
   // and the recorded live receipt + demo video must stay in sync everywhere.
@@ -93,7 +135,7 @@ export function checkConsistency(root = process.cwd()) {
       !/not.*click-verified in the\s+live tenant/i.test(evidence))
     problems.push('EVIDENCE missing headless-click-test scope / live-click-not-verified statement');
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit]])
-    if (!text.includes('https://youtu.be/rO4c173HZu4')) problems.push(`${name} missing demo video link`);
+    if (!hasExactUrl(text, 'https://youtu.be/rO4c173HZu4')) problems.push(`${name} missing demo video link`);
   // Real IdP/Admin run must stay explicitly unproven until credentials exist.
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit]])
     if (!/real IdP[^\n]*(not proven|unproven|no real-IdP|not claimed|no real IdP)/i.test(text) &&
@@ -126,10 +168,10 @@ export function checkConsistency(root = process.cwd()) {
   // and unqualified "all/every access revoked" phrasing must never return
   // to README/docs/skill — SEALED is scoped and demo-only live today.
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence]])
-    if (!text.includes('mzul7734.atlassian.net') ||
+    if (!hasExactHost(text, 'mzul7734.atlassian.net') ||
         !/brand-new/.test(text) || !/clean-site/i.test(text))
       problems.push(`${name} missing consistent clean-site (brand-new mzul7734.atlassian.net) claim`);
-  if (!evidence.includes('mzul7734.atlassian.net') ||
+  if (!hasExactHost(evidence, 'mzul7734.atlassian.net') ||
       !/not an empty tenant/.test(evidence))
     problems.push('EVIDENCE clean-site claim must keep not-an-empty-tenant qualifier');
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence]])

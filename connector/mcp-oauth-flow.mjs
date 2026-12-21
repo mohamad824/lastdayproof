@@ -25,13 +25,16 @@
 //
 // Usage:
 //   node connector/mcp-oauth-flow.mjs prepare [--variant=bb-scopes]
-//     -> discovery + ONE DCR client (profile ai.dcr3p), prints
-//        AUTHORIZE_URL=... Open in a browser signed in to Atlassian,
+//     -> discovery + ONE DCR client (profile ai.dcr3p), writes the
+//        authorize URL (state+challenge) to a 0600 file and prints
+//        only its path + a redacted URL. Open the file's URL in a
+//        browser signed in to Atlassian,
 //        pick a site where LastDayProof is installed and "Expose tools
 //        to MCP-compatible apps" is Enabled, approve consent. Browser
 //        lands on the Pages callback showing the full callback URL.
 //   node connector/mcp-oauth-flow.mjs status
-//     -> re-prints the SAME pending AUTHORIZE_URL (never a new flow).
+//     -> re-writes the SAME pending authorize URL to the 0600 file
+//        (never a new flow); stdout stays redacted.
 //   node connector/mcp-oauth-flow.mjs exchange '<callback_url>' --tools-list-only
 //     -> verifies state, exchanges once, MCP initialize + tools/list,
 //        then stops: fully read-only, no tool is invoked at all. This is
@@ -44,12 +47,14 @@
 //   node connector/mcp-oauth-flow.mjs prepare --force-new
 //     -> abandon a pending/expired flow and register a fresh one.
 //
-// Never prints code, verifier, client secret, or any token. Tokens live
+// Never prints code, state, challenge, verifier, client secret, or any
+// token (authorize URL goes to a 0600 file, stdout redacted). Tokens live
 // in process memory only and are not persisted.
 import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { redactUrl } from './redact.mjs';
 
 const APP_ID = 'f4f9b85e-e38a-4f7b-ab65-26359c5602da';
 const RESOURCE = `https://mcp.atlassian.com/forge/${APP_ID}`;
@@ -157,6 +162,18 @@ function saveState(state) {
 function loadState() {
   return existsSync(STATE_PATH) ? JSON.parse(readFileSync(STATE_PATH, 'utf8')) : null;
 }
+// The authorize URL carries state + code_challenge: never print it in
+// clear text (CodeQL js/clear-text-logging, 21 Dec 2026). The full URL
+// is written to a 0600 file beside the state file for the operator to
+// open locally; stdout shows only the redacted URL + that path.
+const AUTHORIZE_URL_PATH = join(dirname(STATE_PATH), 'authorize-url.txt');
+function printAuthorizeUrl(authorizeUrl) {
+  mkdirSync(dirname(AUTHORIZE_URL_PATH), { recursive: true, mode: 0o700 });
+  writeFileSync(AUTHORIZE_URL_PATH, `${authorizeUrl}\n`, { mode: 0o600 });
+  chmodSync(AUTHORIZE_URL_PATH, 0o600);
+  console.log('AUTHORIZE_URL_FILE=authorize-url.txt beside the state file (0600; open locally, contains state+challenge)');
+  console.log(`AUTHORIZE_URL_REDACTED=${redactUrl(authorizeUrl)}`);
+}
 async function fetchJson(url, init = {}) {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
   return { res, body: await res.json().catch(() => ({})) };
@@ -169,7 +186,7 @@ async function prepare(forceNew, variant = 'bb-scopes') {
   if (existing && !existing.consumed && !forceNew) {
     console.log('PENDING_FLOW=yes (refusing a second DCR; this is the one clean flow)');
     console.log(`CREATED_AT=${existing.createdAt} VARIANT=${existing.variant}`);
-    console.log(`AUTHORIZE_URL=${existing.authorizeUrl}`);
+    printAuthorizeUrl(existing.authorizeUrl);
     console.log('Use exchange with the callback URL from THIS authorize URL, or prepare --force-new to abandon it.');
     return;
   }
@@ -213,8 +230,7 @@ async function prepare(forceNew, variant = 'bb-scopes') {
   console.log(`RESOURCE=${RESOURCE}`);
   console.log(`REDIRECT_URI=${REDIRECT_URI}`);
   console.log(`SCOPE=${scopes.join(' ')}`);
-  console.log(`STATE_FILE=${STATE_PATH}`);
-  console.log(`AUTHORIZE_URL=${authorize.toString()}`);
+  printAuthorizeUrl(authorize.toString());
 }
 
 async function mcpCall(token, sessionId, payload) {
@@ -334,6 +350,7 @@ async function exchange(callbackUrl, includeRevocation, toolsListOnly = false) {
     if (!includeRevocation) console.log('TOOL_CALL request_revocation SKIPPED (posts a Jira comment; --include-revocation-request to call)');
   } finally {
     rmSync(STATE_PATH, { force: true });
+    rmSync(AUTHORIZE_URL_PATH, { force: true });
     console.log('FLOW_STATE=deleted (single-use flow closed)');
   }
 }
@@ -350,7 +367,7 @@ try {
     if (!flow) console.log('PENDING_FLOW=no');
     else {
       console.log(`PENDING_FLOW=${flow.consumed ? 'consumed' : 'yes'} CREATED_AT=${flow.createdAt} VARIANT=${flow.variant}`);
-      console.log(`AUTHORIZE_URL=${flow.authorizeUrl}`);
+      printAuthorizeUrl(flow.authorizeUrl);
     }
   } else if (mode === 'exchange') {
     const url = rest.find((a) => !a.startsWith('--'));

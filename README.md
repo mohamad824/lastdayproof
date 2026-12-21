@@ -21,7 +21,7 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v5.17.0 deployed 21 Dec 2026 (Forge major 5, installations Up-to-date: production mzul7734.atlassian.net — the brand-new clean site — and one-atlas-h3p9x.atlassian.net, Jira+Confluence each; development v5.2.0 from the same source on freshmandate.atlassian.net, Up-to-date; manifest/scopes/installation link unchanged); repo v4.13.1 — the security fixes + frontend honesty-text sync that followed v5.16.0 are now deployed in production v5.17.0 (21 Dec 2026). **Live SEALED 21/21 proven 21 Dec 2026** for a labelled test leaver only (suspended test account, groups emptied, signed five-surface Auth0 bundle bound to its accountId, Auth0 test artifacts with zero live sessions, test-manager attestation; receipt `d688b5f9…`); no real employee has been SEALED, and for a real exit without signed external evidence sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED live. Current suite: 313/313 tests (`npm test`, incl. 51 adversarial scenarios + security regressions + 6 adversarial offboarding scenarios), 3 Playwright e2e tests over a local harness (real frontend + real core engine, mocked Forge bridge/react — not live Atlassian proof; docs/TESTING.md), evidence verifier with tamper rejection (`npm run verify:evidence`), `npm run check:docs` ok; GitHub Actions runs tests, check:docs, Playwright e2e, evidence verifier, Gitleaks, OSV, Semgrep, CodeQL on every push. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md. Testing: docs/TESTING.md.
+Status: production v5.17.0 deployed 21 Dec 2026 (Forge major 5, installations Up-to-date: production mzul7734.atlassian.net — the brand-new clean site — and one-atlas-h3p9x.atlassian.net, Jira+Confluence each; development v5.2.0 from the same source on freshmandate.atlassian.net, Up-to-date; manifest/scopes/installation link unchanged); repo v4.13.1 — the security fixes + frontend honesty-text sync that followed v5.16.0 are now deployed in production v5.17.0 (21 Dec 2026). **Live SEALED 21/21 proven 21 Dec 2026** for a labelled test leaver only (suspended test account, groups emptied, signed five-surface Auth0 bundle bound to its accountId, Auth0 test artifacts with zero live sessions, test-manager attestation; receipt `d688b5f9…`); no real employee has been SEALED, and for a real exit without signed external evidence sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED live. Current suite: 320/320 tests (`npm test`, incl. 51 adversarial scenarios + security regressions + 6 adversarial offboarding scenarios), 3 Playwright e2e tests over a local harness (real frontend + real core engine, mocked Forge bridge/react — not live Atlassian proof; docs/TESTING.md), evidence verifier with tamper rejection (`npm run verify:evidence`), `npm run check:docs` ok; GitHub Actions runs tests, check:docs, Playwright e2e, evidence verifier, Gitleaks, OSV, Semgrep, CodeQL on every push. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md. Testing: docs/TESTING.md.
 
 ## Latest evidence (21 Dec 2026)
 
@@ -47,7 +47,19 @@ Status: production v5.17.0 deployed 21 Dec 2026 (Forge major 5, installations Up
   one-atlas-h3p9x.atlassian.net; development v5.2.0 same source on
   freshmandate.atlassian.net. Manifest, scopes, and installation link
   unchanged.
-- **Tests**: Current suite: 313/313 tests (`npm test`); adversarial
+- **Security-scan fixes in repo, not yet deployed** (21 Dec 2026;
+  production v5.17.0 unchanged until the coordinator deploys):
+  CodeQL's 13 high alerts and OSV's 28 vulnerabilities addressed by
+  code/dependency fixes, not dismissal — scrypt password KDF in the
+  local test IdP, exact-host/exact-URL doc claim checks (lookalike
+  hosts rejected), operator-output redaction with the OAuth
+  authorize URL (state+challenge) written to a 0600 file instead of
+  stdout, integrity-digest renaming for receipt/evidence SHA-256
+  (not password storage), and npm overrides pinning every OSV-listed
+  transitive package to a fixed release (incl. runtime
+  prosemirror-view 1.42.3). Exact before/after scan state:
+  docs/SECURITY-SCAN.md + docs/AUDIT-REPORT.md.
+- **Tests**: Current suite: 320/320 tests (`npm test`); adversarial
   offboarding suite 6/6 (`npm run test:adversarial` — revoked user
   cannot regain access, shadow identity detected, app account not
   mistaken for a human, apiTokens/sessionsDevices/delegatedAccess/
@@ -649,7 +661,7 @@ rejection yourself: `npm run verify:evidence` (docs/TESTING.md).
 
 ## Testing (21 Dec 2026)
 
-Current suite: 313/313 tests. Playwright e2e (`npm run test:e2e`,
+Current suite: 320/320 tests. Playwright e2e (`npm run test:e2e`,
 3 tests) drives the real frontend in Chromium over a local harness
 — real core engine verdicts, mocked `@forge/react`/`@forge/bridge`,
 labelled not live Atlassian proof. Security regressions pin the

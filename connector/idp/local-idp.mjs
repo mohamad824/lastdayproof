@@ -20,15 +20,28 @@
 // to a production IdP admin API; the vendor-specific endpoint mapping for
 // production is documented in docs/CONNECTORS.md and is NOT exercised here.
 //
-// Secrets discipline: passwords and artifact credentials are stored only as
-// salted/hash digests; raw credential values are returned exactly once, at
+// Secrets discipline: passwords are stored only as scrypt KDF hashes
+// (per-user random salt, timing-safe compare — never a fast hash);
+// artifact credentials are high-entropy random values stored only as
+// SHA-256 lookup digests. Raw credential values are returned exactly once, at
 // issuance, to the caller that just authenticated. Inventory responses are
 // metadata only (id, type, status, timestamps) — never credential values.
 import { createServer } from 'node:http';
-import { createHash, generateKeyPairSync, randomBytes, sign as cryptoSign,
-  timingSafeEqual } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes, scryptSync,
+  sign as cryptoSign, timingSafeEqual } from 'node:crypto';
 
-const sha256 = s => createHash('sha256').update(String(s)).digest('hex');
+// Integrity/lookup digest for high-entropy artifact credentials only.
+// This is NOT password storage: passwords use scrypt below.
+const credentialDigest = s => createHash('sha256').update(String(s)).digest('hex');
+// Password KDF (21 Dec 2026, CodeQL js/insufficient-password-hash):
+// scrypt N=16384 r=8 p=1, 64-byte output, per-user 16-byte random salt.
+const hashPassword = (password, salt) =>
+  scryptSync(String(password), salt, 64, { N: 16384, r: 8, p: 1 }).toString('hex');
+const passwordMatches = (password, salt, expectedHex) => {
+  const given = Buffer.from(hashPassword(password, salt), 'hex');
+  const expected = Buffer.from(String(expectedHex || ''), 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+};
 const b64url = buf => Buffer.from(buf).toString('base64url');
 const nowIso = () => new Date().toISOString();
 
@@ -42,13 +55,13 @@ export function createLocalIdp({ adminKey = randomBytes(32).toString('hex') } = 
   const users = new Map();       // id -> user record (password salted hash only)
   const byUsername = new Map();  // username -> id
   const artifacts = new Map();   // artifact id -> record (credential hash only)
-  const byCredentialHash = new Map(); // sha256(credential) -> artifact id
+  const byCredentialHash = new Map(); // credentialDigest(credential) -> artifact id
   let issuer = null; // set on listen()
 
   const issueArtifact = (userId, type, device) => {
     const credential = randomBytes(32).toString('base64url');
     const rec = { id: `art_${randomBytes(9).toString('hex')}`, userId, type,
-      credentialHash: sha256(credential), status: 'ACTIVE',
+      credentialHash: credentialDigest(credential), status: 'ACTIVE',
       device: device || null, createdAt: nowIso(), revokedAt: null,
       lastSeenAt: nowIso() };
     artifacts.set(rec.id, rec);
@@ -56,7 +69,7 @@ export function createLocalIdp({ adminKey = randomBytes(32).toString('hex') } = 
     return { rec, credential };
   };
   const findByCredential = credential =>
-    artifacts.get(byCredentialHash.get(sha256(credential || ''))) || null;
+    artifacts.get(byCredentialHash.get(credentialDigest(credential || ''))) || null;
   const artifactAlive = rec => !!rec && rec.status === 'ACTIVE' &&
     users.get(rec.userId)?.active === true;
   const touch = rec => { rec.lastSeenAt = nowIso(); };
@@ -146,7 +159,7 @@ export function createLocalIdp({ adminKey = randomBytes(32).toString('hex') } = 
           if (byUsername.has(username)) return send(res, 409, { error: 'username exists' });
           const salt = randomBytes(16).toString('hex');
           const user = { id: `usr_${randomBytes(9).toString('hex')}`, username,
-            salt, passwordHash: sha256(`${salt}:${password}`), active: true,
+            salt, passwordHash: hashPassword(password, salt), active: true,
             createdAt: nowIso(), deactivatedAt: null };
           users.set(user.id, user); byUsername.set(username, user.id);
           return send(res, 201, { id: user.id, username, active: true });
@@ -204,7 +217,7 @@ export function createLocalIdp({ adminKey = randomBytes(32).toString('hex') } = 
         if (body.grant_type === 'password') {
           const user = users.get(byUsername.get(body.username));
           const ok = user && user.active &&
-            sha256(`${user.salt}:${body.password || ''}`) === user.passwordHash;
+            passwordMatches(body.password || '', user.salt, user.passwordHash);
           if (!ok) return send(res, 400, { error: 'invalid_grant',
             error_description: 'invalid credentials or user deactivated' });
           const device = body.device || 'unknown-device';

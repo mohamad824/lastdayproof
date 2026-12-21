@@ -36,6 +36,35 @@ with conclusion success — but the scan is **not clean**:
   install was done; local scan results are not claimed for 21 Dec.
   CI is the evidence.
 
+## Fix pass (21 Dec 2026, repo only — production v5.17.0 unchanged)
+
+Owner-approved remediation of the 13 CodeQL alerts + 28 OSV
+vulnerabilities above, by code/dependency fixes first (full table in
+docs/AUDIT-REPORT.md, "Security-scan fixes"):
+
+- Password storage: local test IdP passwords moved from salted
+  SHA-256 to scrypt (N=16384, r=8, p=1, per-user salt, timing-safe
+  compare). Receipt/evidence SHA-256 renamed `integrityDigest` —
+  integrity over secret-stripped metadata, not password storage.
+- URL checks: `includes()` site/video claim checks replaced with
+  `new URL()` exact-hostname allowlist + exact bare-host token
+  matching; lookalike hosts/paths rejected by adversarial tests.
+- Clear-text logging: operator prints pass through
+  `connector/redact.mjs` (secret/state/code/challenge/token fields
+  redacted); the OAuth authorize URL (state+challenge) is written
+  to a 0600 file instead of stdout, which shows a redacted URL.
+- Dependencies: @babel patch updates within semver plus npm
+  overrides pinning every OSV-listed package to a fixed release
+  (cross-spawn 7.1.2, css-what 8.1.0, diff 8.0.4, minimatch
+  11.0.18 deduped, prosemirror-view 1.42.3, semver 6.3.2/7.8.6,
+  terser 5.51.4, uuid 11.1.1, websocket-driver 0.8.3).
+- Tests: Current suite: 320/320 tests (7 new security-scan
+  regression tests). Local `npm audit` blocked by egress proxy
+  (403 policy_denied); after-state verified by CI re-scan
+  (CodeQL/OSV/Gitleaks/Semgrep) on the fix commit — exact results
+  and any false-positive dismissals with reasons are recorded here
+  once that run completes. Until then the scan is not claimed clean.
+
 ## Historical (19 Dec 2026)
 
 - Gitleaks 8.24.3: 47 commits scanned at scan time (historical count;

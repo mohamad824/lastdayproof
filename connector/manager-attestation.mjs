@@ -11,6 +11,7 @@
 //   node connector/manager-attestation.mjs
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { managerAttestationEnvelope } from '../src/core/manager-attestation.js';
+import { redactForOperator } from './redact.mjs';
 const req = k => { const v = process.env[k]; if (!v) { console.error(`${k} required`); process.exit(2); } return v; };
 const now = new Date();
 const payload = { exitId: req('EXIT_ID'), leaverAccountId: req('LEAVER_ACCOUNT_ID'),
@@ -26,4 +27,7 @@ const attestation = { payload,
   publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
   signature: { alg: 'ed25519',
     value: sign(null, Buffer.from(managerAttestationEnvelope(payload)), privateKey).toString('base64') } };
-console.log(JSON.stringify(attestation));
+// Operator delivery channel, redacted: public key + signature + payload
+// only; the private key never enters this object and any secret-named
+// field would print as [redacted] (connector/redact.mjs).
+console.log(JSON.stringify(redactForOperator(attestation)));

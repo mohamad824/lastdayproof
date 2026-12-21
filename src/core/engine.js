@@ -10,7 +10,19 @@ export function canonical(value) {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
   return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
 }
-export const sha256 = s => createHash('sha256').update(s).digest('hex');
+// Integrity digest for receipt/evidence hash-chaining (21 Dec 2026,
+// CodeQL js/insufficient-password-hash triage): SHA-256 over canonical
+// non-secret evidence/receipt metadata. This is NOT password storage
+// and never hashes a password or credential value — secret-bearing
+// fields are stripped before evidence reaches the engine
+// (stripSecrets in detectors.js), and the only password storage in
+// this repo (local test IdP) uses scrypt. A fast hash is the correct
+// primitive here: the digest must be deterministic and publicly
+// recomputable so any verifier can check receipt integrity/order.
+export const integrityDigest = s =>
+  createHash('sha256').update(s).digest('hex');
+// Back-compat alias for existing importers; same integrity digest.
+export const sha256 = integrityDigest;
 
 // Each surface must report access === 'revoked' from a readable source.
 const SURFACES = [
@@ -135,12 +147,12 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
   else if (surfaceUnavailable) verdict = 'UNVERIFIED';
   else if (failed.length) verdict = 'OPEN';
   else verdict = 'SEALED';
-  const contextHash = sha256(canonical({ record, checkTime, unavailableSources }));
+  const contextHash = integrityDigest(canonical({ record, checkTime, unavailableSources }));
   const receipt = {
     exitId: record?.id, verdict, rules, failedRules: failed.map(r => r.key),
     contextHash, policyVersion: POLICY_VERSION, checkTime: checkTime || null,
     unavailableSources, source: record?.source || 'live',
-    evidenceDigest: sha256(canonical(record?.surfaces || {})),
+    evidenceDigest: integrityDigest(canonical(record?.surfaces || {})),
     evidenceAt: record?.evidenceAt || null,
     scope: { included: scope.included, excluded: scope.excluded,
       criticalBaseline: CRITICAL_SURFACES, criticalExcluded: scope.criticalExcluded,
@@ -155,7 +167,7 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
         detail: e.reason, source: 'scope', checkedAt: null, evidence: null })),
     ],
   };
-  receipt.hash = sha256(canonical(receipt));
+  receipt.hash = integrityDigest(canonical(receipt));
   return { verdict, rules, failedRules: receipt.failedRules, receipt,
     replayBundle: { record, checkTime, unavailableSources } };
 }
@@ -166,8 +178,8 @@ export function evaluateExit(record, checkTime, unavailableSources = []) {
 export function receiptHashValid(receipt) {
   if (!receipt?.hash) return false;
   const { hash, ...rest } = receipt;
-  return hash === sha256(canonical({ ...receipt, hash: undefined })) ||
-    hash === sha256(canonical(rest));
+  return hash === integrityDigest(canonical({ ...receipt, hash: undefined })) ||
+    hash === integrityDigest(canonical(rest));
 }
 export function replayDecision(bundle, receipt) {
   const again = evaluateExit(bundle.record, bundle.checkTime, bundle.unavailableSources);
@@ -180,7 +192,7 @@ export function replayDecision(bundle, receipt) {
 
 export function chainReceipt(receipt, prevHash) {
   const chained = { ...receipt, prevHash: prevHash || null };
-  chained.hash = sha256(canonical({ ...chained, hash: undefined }));
+  chained.hash = integrityDigest(canonical({ ...chained, hash: undefined }));
   return chained;
 }
 export function verifyChain(receipts) {

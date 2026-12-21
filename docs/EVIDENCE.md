@@ -2,7 +2,7 @@
 
 Deployed production version: 5.17.0
 Repo version: 4.13.1
-Current suite: 313/313 tests. The security fixes + frontend honesty-text sync that followed production v5.16.0 are deployed in production v5.17.0 on 21 Dec 2026 (development v5.2.0 from the same source; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
+Current suite: 320/320 tests. The security fixes + frontend honesty-text sync that followed production v5.16.0 are deployed in production v5.17.0 on 21 Dec 2026 (development v5.2.0 from the same source; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
 
 - Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
   (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
@@ -998,7 +998,7 @@ alternate-path-revoked, alternate-path-revoked-unverified.
 
 ## Testing hardening (21 Dec 2026, deployed in production v5.17.0)
 
-Current suite: 313/313 tests (301 + 6 security regressions + 6 adversarial offboarding scenarios:
+Current suite: 320/320 tests (301 + 6 security regressions + 6 adversarial offboarding scenarios + 7 security-scan fixes:
 shadow known-identity display-name/email-lookalike exclusion,
 manager-attestation revoker/admin self-attestation by email,
 empty receipt chain, bundle checksum tamper, e2e SHA-256 shim
@@ -1024,7 +1024,7 @@ Guide: docs/TESTING.md.
 ## Adversarial offboarding + Bruno + Playwright (21 Dec 2026)
 
 Six named scenarios (`npm run test:adversarial`, 6/6; full suite
-Current suite: 313/313 tests): (1) revoked user cannot regain
+Current suite: 320/320 tests): (1) revoked user cannot regain
 access — every reopening path OPEN, lying verified+active never
 passes; (2) shadow identity detected — active duplicate OPEN,
 low-confidence UNVERIFIED needs-identity-review, inactive duplicate

@@ -39,11 +39,11 @@
 // end-to-end; it is NOT a production Okta/Entra/Google Workspace run and
 // upgrades no live surface. Production needs the vendor admin-API adapter
 // + org admin credential described in docs/CONNECTORS.md.
-import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import { sessionSurface } from '../../src/core/detectors.js';
 import { buildSignedEvidence, completenessFor,
   generateConnectorKeyPair } from '../../src/core/signed-evidence.js';
-import { canonical, chainReceipt, sha256, verifyChain,
+import { canonical, chainReceipt, integrityDigest, sha256, verifyChain,
   POLICY_VERSION } from '../../src/core/engine.js';
 import { buildAccessSnapshot, buildResurrectionReceipt,
   detectResurrection } from '../../src/core/resurrection.js';
@@ -443,8 +443,10 @@ export async function runIdpRevocationProof({ baseUrl, adminToken, userId,
     evidenceDigest: afterEvidence?.digest || null,
     revokedCount: revokeResult?.revokedCount ?? null,
     steps, readbacks, error: failure,
-    evidenceDigestOfSteps: createHash('sha256')
-      .update(canonical({ steps, readbacks })).digest('hex'),
+    // Integrity digest over step/readback metadata only (action,
+    // status, detail strings — no credential values are recorded in
+    // steps); not password storage.
+    evidenceDigestOfSteps: integrityDigest(canonical({ steps, readbacks })),
   }, receipts.at(-1)?.hash || null));
 
   return { ok: verified, verdict, live: false, demo: false,

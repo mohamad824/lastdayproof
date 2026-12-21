@@ -16,6 +16,7 @@
 // present (never their values) and exits 2 while any required one is absent.
 import { buildSignedEvidence, completenessFor } from '../src/core/signed-evidence.js';
 import { mapAtlassianApiTokens, paginateCursor } from './lib.mjs';
+import { redactForOperator } from './redact.mjs';
 const env = process.env;
 const REQUIRED = ['ATLASSIAN_ADMIN_API_KEY', 'SUBJECT_ACCOUNT_ID', 'CONNECTOR_PRIVATE_KEY_PEM'];
 if (process.argv.includes('--check')) {
@@ -75,5 +76,8 @@ const sign = (surface, list) => buildSignedEvidence({ connectorId, source, surfa
   completeness: completenessFor(list,
     `Atlassian Admin API Access full org token list (${pages} page(s), ${tokens.length} token(s) org-wide), filtered to subject`,
     `org ${org} api-tokens`, now, connectorId) });
-console.log(JSON.stringify({ apiTokens: sign('apiTokens', items),
-  credentialExposure: sign('credentialExposure', credItems) }, null, 2));
+// Signed metadata-only evidence for the operator, redacted: token
+// values and the org API key / connector private key never enter this
+// object; any secret-named field would print as [redacted].
+console.log(JSON.stringify(redactForOperator({ apiTokens: sign('apiTokens', items),
+  credentialExposure: sign('credentialExposure', credItems) }), null, 2));

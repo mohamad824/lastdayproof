@@ -10,7 +10,14 @@ export function canonical(value) {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
   return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
 }
-export const payloadDigest = payload => createHash('sha256').update(canonical(payload)).digest('hex');
+// Evidence integrity digest (not password storage): SHA-256 over the
+// canonical signed-evidence payload, which is secret-stripped at build
+// time (stripSecrets below / buildSignedEvidence). Deterministic and
+// publicly recomputable by design so verifiers can check the digest
+// inside the signed envelope; authenticity comes from the Ed25519 /
+// HMAC signature over that envelope, not from this digest.
+export const payloadDigest = payload =>
+  createHash('sha256').update(canonical(payload)).digest('hex');
 export const evidenceEnvelope = ev => canonical({ connectorId: ev.connectorId, surface: ev.surface,
   source: ev.source, checkedAt: ev.checkedAt, digest: ev.digest, payload: ev.payload });
 const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -250,6 +257,9 @@ export function verifyExternalEvidence(ev, checkedAt, surface, opts = {}) {
         : createPublicKey({ key: Buffer.from(String(trusted.publicKey || ''), 'base64'), format: 'der', type: 'spki' });
       verified = cryptoVerify(null, Buffer.from(envelope), key, sigBytes(ev.signature.value));
     } else if (trusted.secret) {
+      // HMAC-SHA256 signature verification over the evidence envelope
+      // (message authentication with the registered connector secret),
+      // not password hashing/storage.
       const expected = createHmac('sha256', trusted.secret).update(envelope).digest();
       const given = sigBytes(ev.signature.value);
       verified = given.length === expected.length && timingSafeEqual(given, expected);
