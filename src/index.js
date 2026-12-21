@@ -22,7 +22,7 @@ import { validateSealedBundle, validateSeparation, normalizeExitId } from './cor
 import { verifyManagerAttestation } from './core/manager-attestation.js';
 import { bundleSubjectAccountId, selectBoundUser, selectDirectoryBoundUser,
   fetchAllDirectoryUsers, mergeCanonicalUser, activeState } from './core/account-binding.js';
-import { bindAdmin } from './core/admin-binding.js';
+import { bindAdmin, bundleTrustDigest, bundleCanonicalDigest } from './core/admin-binding.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -317,6 +317,19 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   // manager attestation inside the bundle (Ed25519, operator-registered
   // public key) replaces the attestor-email lookup. Either path must
   // name an attestor distinct from revoker and leaver.
+  // Paste-transport checksum (optional but exact when supplied): the
+  // canonical SHA-256 of the parsed bundle. A mangled paste is refused
+  // here with both digests named, before any lookup or storage —
+  // never stored to surface later as an opaque UNVERIFIED.
+  const bundleDigest = bundle ? bundleCanonicalDigest(bundle) : null;
+  const expectedDigest = String(payload?.bundleSha256 || '').trim().toLowerCase();
+  if (expectedDigest && (!/^[0-9a-f]{64}$/.test(expectedDigest) ||
+      expectedDigest !== bundleDigest))
+    return { ok: false, bundleDigest,
+      error: `bundle checksum mismatch (nothing stored): expected canonical SHA-256 ${expectedDigest}, pasted bundle canonical SHA-256 is ${bundleDigest}; re-paste the exact bundle JSON` };
+  const bundleTrust = bundle ? bundleTrustDigest(bundle,
+    sanitizeTrustedConnectors(bundle.trustedConnectors ||
+      (bundle.trustedConnector ? [bundle.trustedConnector] : []))) : null;
   const signedAttestation = bundle?.managerAttestation || null;
   if (!signedAttestation && !attestorEmail.includes('@')) return { ok: false,
     error: 'attestor required: attestor (manager) email, or a signed managerAttestation in the bundle (no Atlassian account needed)' };
@@ -380,7 +393,8 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
     if (res.status < 400) me = await res.json().catch(() => null);
   } catch { me = null; }
   const adminProbe = bindAdmin({ principal, me, exitId,
-    leaverAccountId: null, attestation: signedAttestation || attestorEmail });
+    leaverAccountId: null, attestation: signedAttestation || attestorEmail,
+    bundleDigest: bundleTrust });
   if (!adminProbe.ok) return { ok: false, error: adminProbe.error };
   const admin = adminProbe.binding;
   // Pre-verify the signed attestation against the bundle subject so
@@ -437,7 +451,8 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   }
   const bound = bindAdmin({ principal, me, exitId,
     leaverAccountId: user.accountId,
-    attestation: signedAttestation || attestation });
+    attestation: signedAttestation || attestation,
+    bundleDigest: bundleTrust });
   if (!bound.ok) return { ok: false, accountId: user.accountId, error: bound.error };
   const sep = validateSeparation({ attestorId: attestation.by,
     revokerId: revoker.accountId, leaverId: user.accountId });
@@ -494,6 +509,7 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   return { ok: true, exitId, accountId: user.accountId,
     attestorAccountId: attestation.by,
     revokerAccountId: revoker.accountId, adminBinding: bound.binding,
+    bundleDigest, bundleTrustDigest: bundleTrust,
     ...checked };
 });
 resolver.define('runDemoScenario', async ({ payload, context }) =>

@@ -54,6 +54,7 @@ const App = () => {
   const [exitId, setExitId] = useState('EXIT-SEALED-TEST');
   const [attestorEmail, setAttestorEmail] = useState('');
   const [revokedByEmail, setRevokedByEmail] = useState('');
+  const [bundleSha256, setBundleSha256] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { view.getContext().then(c => setModuleKey(c.moduleKey || '')); }, []);
   const run = async (key, payload) => { setBusy(true);
@@ -91,7 +92,8 @@ const App = () => {
           <Textfield placeholder="attestor (manager) email — distinct from revoker" value={attestorEmail} onChange={e => setAttestorEmail(e.target.value)} />
           <Textfield placeholder="revoker email (blank = you, the signed-in principal)" value={revokedByEmail} onChange={e => setRevokedByEmail(e.target.value)} />
           <TextArea placeholder="signed bundle JSON" value={sealedBundle} onChange={e => setSealedBundle(e.target.value)} />
-          <Button isDisabled={busy} onClick={() => run('submitSealedBundle', { exitId, email: sealedEmail, attestorEmail, revokedByEmail, bundle: sealedBundle })}>
+          <Textfield placeholder="bundle canonical SHA-256 checksum (optional, exact when supplied)" value={bundleSha256} onChange={e => setBundleSha256(e.target.value)} />
+          <Button isDisabled={busy} onClick={() => run('submitSealedBundle', { exitId, email: sealedEmail, attestorEmail, revokedByEmail, bundle: sealedBundle, bundleSha256 })}>
             Submit bundle + re-check SEALED
           </Button>
           <Heading size="medium">Live revoked-access proof (real tenant, not demo)</Heading>

@@ -15,6 +15,7 @@ const T = '2026-12-18T12:00:00.000Z';
 // Fixtures shaped like real Atlassian REST responses.
 const jiraOk = async path => {
   if (path.includes('/user?')) return { status: 200, body: { accountId: '712020:abc', active: false, applicationRoles: { items: [] } } };
+  if (path.includes('/users/search')) return { status: 200, body: [{ accountId: '712020:abc', displayName: 'Leaver', active: false, accountType: 'atlassian' }] };
   if (path.includes('/user/search')) return { status: 200, body: [{ accountId: '712020:abc', displayName: 'Leaver', active: false }] };
   if (path.includes('/user/groups')) return { status: 200, body: [] };
   if (path.includes('/search')) return { status: 200, body: { issues: [], total: 0, startAt: 0, maxResults: 50 } };
@@ -285,4 +286,41 @@ test('shadow pagination: >1000 candidates exhaustive, duplicate at 1001 found', 
   const { users, pages, complete } = await jiraUserSearchAll(paged, 'Rina');
   assert.equal(users.length, 1001); assert.equal(pages, 21); assert.equal(complete, true);
   assert.equal(users[1000].accountId, '712020:dup1001');
+});
+
+test('shadow directory: inactive duplicate only in all-users directory is disclosed, not hidden', async () => {
+  // /user/search is active-only: the dormant duplicate is invisible
+  // there. The all-users directory walk must surface it as an
+  // inactive candidate in evidence + detail (not access today, so
+  // verified stands, but never silently omitted).
+  const jira = async path => {
+    if (path.includes('/users/search')) return { status: 200, body: [
+      { accountId: '712020:abc', displayName: 'Rina Prameswari', active: false, accountType: 'atlassian' },
+      { accountId: '712020:dormant', displayName: 'Rina Prameswari', active: false, accountType: 'atlassian' },
+      { accountId: '557058:app', displayName: 'LastDayProof', active: true, accountType: 'app' } ] };
+    if (path.includes('/user/search')) return { status: 200, body: [
+      { accountId: '557058:app', displayName: 'LastDayProof', active: true, accountType: 'app' } ] };
+    return jiraOk(path);
+  };
+  const { surfaces } = await inspectAccess({ requestJira: jira, requestConfluence: confOk,
+    requestGraph: graphEmpty, accountId: '712020:abc', checkedAt: T,
+    employee: { name: 'Rina Prameswari', email: 'rina.prameswari@example.com' } });
+  assert.equal(surfaces.shadowIdentities.status, 'verified');
+  assert.match(surfaces.shadowIdentities.detail, /1 inactive candidate\(s\) disclosed/);
+  assert.equal(surfaces.shadowIdentities.evidence.directoryCandidates, 3);
+  assert.equal(surfaces.shadowIdentities.evidence.appAccountsExcluded.length, 1);
+  const dormant = surfaces.shadowIdentities.evidence.identities
+    .find(i => i.identity.accountId === '712020:dormant');
+  assert.equal(dormant.verificationStatus, 'inactive-candidate');
+});
+test('shadow directory: unreadable all-users directory -> unavailable, never verified', async () => {
+  const jira = async path => path.includes('/users/search')
+    ? { status: 403, body: { errorMessages: ['Forbidden'] } }
+    : jiraOk(path);
+  const { surfaces, unavailable } = await inspectAccess({ requestJira: jira,
+    requestConfluence: confOk, requestGraph: graphEmpty,
+    accountId: '712020:abc', checkedAt: T, employee: { name: 'Leaver' } });
+  assert.equal(surfaces.shadowIdentities.status, 'unavailable');
+  assert.match(surfaces.shadowIdentities.detail, /all-users directory incomplete/);
+  assert.ok(unavailable.includes('shadowIdentities'));
 });

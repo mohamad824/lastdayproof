@@ -17,9 +17,37 @@ export const attestationDigest = attestation =>
     ? managerAttestationEnvelope(attestation.payload)
     : canonical({ type: 'account-attestation', attestation })).digest('hex');
 
+// Bundle trust digest: connector public keys arrive inside the bundle
+// (operator-registered at submit, trust-on-first-use). That trust root
+// must never be silent: the submitting admin is bound to the exact
+// trustedConnectors + per-surface evidence digests + attestation, so
+// swapping a connector key or evidence envelope under the same record
+// changes this digest. It proves which verified admin registered
+// these exact trust roots; it does not by itself prove a key belongs
+// to a real vendor — that registration decision is the operator's and
+// is now explicit and auditable instead of implicit.
+export const bundleTrustDigest = (bundle, trustedConnectors) =>
+  createHash('sha256').update(canonical({
+    trustedConnectors: (trustedConnectors || []).map(c => ({
+      connectorId: c.connectorId, source: c.source || null,
+      surfaces: c.surfaces || [], alg: c.alg, keyId: c.keyId || null,
+      publicKey: c.publicKey })),
+    evidenceDigests: Object.fromEntries(
+      Object.entries(bundle?.externalEvidence || {})
+        .map(([k, v]) => [k, v?.digest || null])),
+    attestationDigest: attestationDigest(
+      bundle?.managerAttestation || null),
+  })).digest('hex');
+
+// Canonical bundle checksum for paste transport: sha256 of the
+// canonical JSON of the parsed bundle. Key order/whitespace in the
+// pasted text do not matter; any content change does.
+export const bundleCanonicalDigest = bundle =>
+  createHash('sha256').update(canonical(bundle)).digest('hex');
+
 // me = Jira /rest/api/3/myself body for the signed-in principal.
 export function bindAdmin({ principal, me, exitId, leaverAccountId,
-  attestation, now = new Date().toISOString() } = {}) {
+  attestation, bundleDigest = null, now = new Date().toISOString() } = {}) {
   if (!principal) return { ok: false, error: 'admin binding: signed-in principal required' };
   if (!me || typeof me !== 'object')
     return { ok: false, error: 'admin binding: /myself did not confirm the submitting admin; refusing to register attestation unbound' };
@@ -36,5 +64,9 @@ export function bindAdmin({ principal, me, exitId, leaverAccountId,
     adminAccountId: principal, adminEmail: email,
     adminName: me.displayName || email, exitId, leaverAccountId,
     attestationDigest: attestationDigest(attestation),
+    bundleDigest,
+    trustModel: bundleDigest
+      ? 'operator-registered-at-submit: admin bound to exact connector keys + evidence digests (bundleDigest)'
+      : null,
     method: 'forge-principal+jira-myself', boundAt: now } };
 }

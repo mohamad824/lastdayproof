@@ -897,7 +897,7 @@ re-check verdict; not claimed here.
 ## Live SEALED attempt — UNVERIFIED 20/21, fix deployed (21 Dec 2026)
 
 The accountId-bound, manager-attested bundle for the suspended test
-leaver (`mzul7734+sealed-lastdayproof@gmail.com`, groups emptied) was
+leaver (labelled test alias, groups emptied) was
 submitted in the live tenant mzul7734.atlassian.net as
 `EXIT-SEALED-TEST`. Progression on 21 Dec 2026: UNVERIFIED 19/21
 checked 2026-12-21T05:32:50.987Z, receipt
@@ -915,3 +915,42 @@ sessions, test-manager attestation; not a real employee, not a
 production tenant. **SEALED live is still unproven** until the same
 fresh bundle is resubmitted in the tenant and the re-check returns
 SEALED 21/21; this section records 20/21, not SEALED.
+
+## SEALED hardening — directory shadow, bundle trust, checksum (21 Dec 2026)
+
+Deeper-cause follow-through after the 20/21 live attempt, closing the
+remaining latent blockers before resubmit:
+
+- Shadow search completeness: active-only `/user/search` can never
+  return an inactive duplicate/alias account. Shadow inspection now
+  also walks the all-users directory (`/users/search`, active +
+  inactive + deleted) exhaustively and merges it; an incomplete
+  directory is unavailable (fail-closed), inactive candidates are
+  disclosed by name in the verified detail and evidence (resurrection
+  watch applies), and only active candidates block SEALED. Tenant-
+  shaped simulation (admin + attestor + suspended leaver + own app
+  account + Automation app account) returns shadow verified with both
+  role identities and both app accounts excluded and listed.
+- Bundle trust root made explicit: connector keys arrive inside the
+  bundle (operator-registered at submit). The submitting admin
+  binding now carries `bundleDigest` (SHA-256 over the exact
+  trustedConnectors + per-surface evidence digests + attestation) and
+  a named `trustModel`, so swapping a connector key or evidence
+  envelope under the same record changes the digest. This proves
+  which verified admin registered these exact trust roots; key-to-
+  vendor binding remains the operator registration decision, now
+  auditable instead of silent.
+- Paste transport checksum: submit accepts an optional canonical
+  bundle SHA-256 (UI field); when supplied, a mismatch is refused
+  before any lookup/storage with both digests named. The fresh
+  attested bundle (checkedAt 2026-12-21T05:34:36.354Z) gates verified
+  on all five surfaces locally and its canonical digest is
+  `741c922ef1466ead739b4f7828f2249e5bb39dd0c2285611dd059e3c6ab1c03d`.
+
+Tests 301/301, check:docs ok, forge lint clean, production v5.16.0
+deployed 21 Dec 2026, installations Up-to-date (major 5) including
+mzul7734.atlassian.net. Honest scope unchanged: labelled test leaver,
+Auth0 test artifacts, test-manager attestation. **SEALED live is
+still unproven** until the fresh bundle is resubmitted in the tenant
+(exitId EXIT-SEALED-TEST, attestor/revoker blank, checksum above) and
+the re-check returns SEALED 21/21.

@@ -144,8 +144,10 @@ export function correlateShadowIdentities(employee, candidates, { source, checke
   if (review.length) return { status: 'unavailable', access: 'unknown', source, checkedAt,
     detail: `${review.length} low-confidence identity candidate(s) need human review before SEALED: ${review.map(fmt).join(', ')}`,
     evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded, appAccountsExcluded: appExcluded } };
+  const inactive = identities.filter(i => i.verificationStatus === 'inactive-candidate');
   return { status: 'verified', access: 'revoked', source, checkedAt,
     detail: `identity correlation over searched ${JSON.stringify(searched || [])} found no active duplicate/alias candidate` +
+      (inactive.length ? ` (${inactive.length} inactive candidate(s) disclosed, not access today, resurrection watch applies: ${inactive.map(fmt).join(', ')})` : '') +
       (knownExcluded.length ? ` (${knownExcluded.length} known role identit${knownExcluded.length === 1 ? 'y' : 'ies'} excluded by exact match, listed in evidence: ${knownExcluded.map(k => `${k.displayName || k.accountId} [${k.role}]`).join(', ')})` : '') +
       (appExcluded.length ? ` (${appExcluded.length} non-human app account(s) excluded, listed in evidence: ${appExcluded.map(k => k.displayName || k.accountId).join(', ')})` : ''),
     evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded, appAccountsExcluded: appExcluded } };

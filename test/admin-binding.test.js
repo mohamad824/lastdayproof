@@ -53,3 +53,26 @@ test('manager attestation bound to named admin: only that admin registers', () =
     { ...ctx, adminEmail: 'other@example.com' }).ok, false); });
 test('unbound manager attestation still verifies (server binding applies)', () => {
   assert.equal(verifyManagerAttestation(make(), ctx).ok, true); });
+
+test('bundle trust digest: key/evidence swap changes digest; canonical checksum is key-order invariant', async () => {
+  const { bundleTrustDigest, bundleCanonicalDigest } =
+    await import('../src/core/admin-binding.js');
+  const bundle = { externalEvidence: { sessionsDevices: { digest: 'a'.repeat(64) } },
+    managerAttestation: att };
+  const trusted = [{ connectorId: 'c1', source: 'auth0-management-api',
+    surfaces: ['sessionsDevices'], alg: 'ed25519', keyId: null, publicKey: 'KEY1' }];
+  const d1 = bundleTrustDigest(bundle, trusted);
+  assert.match(d1, /^[0-9a-f]{64}$/);
+  assert.notEqual(d1, bundleTrustDigest(bundle,
+    [{ ...trusted[0], publicKey: 'KEY2' }]));
+  assert.notEqual(d1, bundleTrustDigest(
+    { ...bundle, externalEvidence: { sessionsDevices: { digest: 'b'.repeat(64) } } },
+    trusted));
+  const bound = bindAdmin({ ...base, bundleDigest: d1 });
+  assert.equal(bound.binding.bundleDigest, d1);
+  assert.match(bound.binding.trustModel, /operator-registered-at-submit/);
+  assert.equal(bundleCanonicalDigest({ a: 1, b: { c: 2, d: 3 } }),
+    bundleCanonicalDigest({ b: { d: 3, c: 2 }, a: 1 }));
+  assert.notEqual(bundleCanonicalDigest({ a: 1 }),
+    bundleCanonicalDigest({ a: 2 }));
+});

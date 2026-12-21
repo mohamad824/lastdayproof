@@ -5,6 +5,7 @@
 // this connector is the independent verification against Atlassian sources.
 import { parseGraph } from './teamwork-graph.js';
 import { correlateShadowIdentities, sessionSurface, credentialSurface, delegatedSurface, inventorySurface } from './core/detectors.js';
+import { fetchAllDirectoryUsers } from './core/account-binding.js';
 const src = (status, detail, checkedAt, evidence) => ({
   status, access: status === 'verified' ? 'revoked' : status === 'open' ? 'active' : 'unknown',
   detail, source: 'atlassian-api', checkedAt, evidence: evidence || null,
@@ -173,11 +174,46 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
       searchPages += pages;
       for (const u of users) if (u?.accountId) found.set(u.accountId, u);
     }
+    // /user/search is ACTIVE-only: an inactive duplicate/alias account
+    // is never returned by it, so shadow correlation over active search
+    // alone cannot see the exact dormant account that could later be
+    // reactivated. Walk the all-users directory (/users/search: active
+    // + inactive + deleted) exhaustively and merge; an incomplete
+    // directory throws -> unavailable, never verified on a partial
+    // candidate inventory. Inactive candidates are disclosed in the
+    // evidence/detail; only active candidates block SEALED.
+    const directory = await fetchAllDirectoryUsers(
+      async (startAt, maxResults) => {
+        const res = await requestJira(
+          `/rest/api/3/users/search?startAt=${startAt}&maxResults=${maxResults}`);
+        const status = res?.status ?? 200;
+        let body = res?.body ?? res;
+        if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
+        return { status, users: status < 400 ? body : null };
+      });
+    if (directory.error)
+      throw new Error(`shadow all-users directory incomplete: ${directory.error}`);
+    for (const u of directory.users) {
+      if (!u?.accountId) continue;
+      const prev = found.get(u.accountId);
+      // Active-search rows are richer (email); directory rows supply
+      // accountType/active for accounts active search cannot see.
+      found.set(u.accountId, prev
+        ? { ...u, ...prev,
+            accountType: prev.accountType || u.accountType,
+            active: prev.active ?? u.active }
+        : u);
+    }
     const result = correlateShadowIdentities(
       { name, email, accountId, aliases: employee?.aliases || [] },
-      [...found.values()], { source: 'atlassian-api', checkedAt, searched: queries, knownIdentities });
-    result.evidence = { ...result.evidence, searchPages, candidatesExamined: found.size,
-      pagination: 'exhaustive startAt walk until short page; incomplete would be unavailable' };
+      [...found.values()], { source: 'atlassian-api', checkedAt,
+        searched: [...queries, 'users/search (all users incl. inactive)'],
+        knownIdentities });
+    result.evidence = { ...result.evidence, searchPages,
+      directoryPages: directory.pages,
+      directoryCandidates: directory.users.length,
+      candidatesExamined: found.size,
+      pagination: 'exhaustive startAt walk until short page (active search + all-users directory); incomplete would be unavailable' };
     return result;
   });
   // No official Forge/Atlassian API exposes another user's sessions, refresh
