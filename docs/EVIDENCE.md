@@ -719,3 +719,14 @@ in the tenant. SEALED still additionally needs an inactive Atlassian
 account (jira/confluence/groups/shadowIdentities verified for the same
 person); no live person has been SEALED and Step 2 SEALED remains
 demo-scenario only. Tests: 257/257.
+
+## Suspended test user — SEALED not yet (21 Dec 2026)
+
+A labelled test user was suspended as the next step toward a live
+SEALED scenario. Suspension alone is not SEALED: no live person has
+been SEALED yet. SEALED still requires evidence bound to that same
+person's Atlassian accountId, submitted and re-checked in the tenant
+with jira/confluence/groups/shadowIdentities verified and all five
+external surfaces verified for that person. Until that re-check
+returns SEALED, the verdict remains unproven and Step 2 SEALED
+remains demo-scenario only.
