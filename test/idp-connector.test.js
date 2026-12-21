@@ -94,8 +94,11 @@ test('JWT nuance: signature verifies before AND after revoke; death is proven by
     assert.equal(proof.readbacks.accessTokenSignatureBefore, true);
     assert.equal(proof.readbacks.accessTokenSignatureAfter, true);
     assert.equal(proof.verdict, 'VERIFIED-REVOKED');
-    // Tampered JWT does not verify.
-    const tampered = s.artifacts.accessToken.slice(0, -2) + 'xx';
+    // Tampered JWT does not verify. Flip the FIRST signature character:
+    // trailing base64url characters can carry only padding bits, so
+    // editing the tail sometimes decodes to the identical signature.
+    const [h, p, sig] = s.artifacts.accessToken.split('.');
+    const tampered = `${h}.${p}.${sig[0] === 'A' ? 'B' : 'A'}${sig.slice(1)}`;
     assert.equal(verifyAccessTokenSignature(tampered, jwks).valid, false);
   } finally { await s.idp.close(); }
 });
