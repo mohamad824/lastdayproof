@@ -801,3 +801,25 @@ Tests 283/283, check:docs ok, forge lint clean, production v5.11.0
 deployed 21 Dec 2026. Live SEALED still requires the tenant submit
 (signed manager attestation in the bundle, attestor email blank) +
 re-check verdict; not claimed here.
+
+## Binding admin attestation (21 Dec 2026)
+
+The submitting admin is now bound to the attestation they register.
+`submitSealedBundle` verifies the signed-in admin via Jira `/myself`
+(same accountId as the Forge principal, verified active, named email;
+`src/core/admin-binding.js`) before anything is stored, and stores an
+`adminBinding` on the record: admin accountId/email/name, exitId,
+leaver accountId, SHA-256 digest of the exact manager-attestation
+envelope (or account-attestor identity), method
+`forge-principal+jira-myself`, boundAt. Mismatch, inactive/unknown
+active, unnamed admin, or admin == leaver refuses registration.
+Revoker defaults to that verified admin identity (no longer a bare
+principal id). A signed manager attestation may additionally name
+`adminAccountId`/`adminEmail` inside the signed payload
+(`ADMIN_ACCOUNT_ID`/`ADMIN_EMAIL` in `npm run attest:manager`); when
+named, only that admin can register it. Scope, stated plainly: this
+proves which verified active account attested to this exact exit
+statement at submit time; it does not prove an org-admin role, and
+binding the manager key to a real-world manager remains the
+operator's registration decision. Tests 288/288. Live SEALED still
+requires the tenant submit + re-check verdict; not claimed here.

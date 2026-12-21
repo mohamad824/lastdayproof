@@ -18,7 +18,9 @@ const payload = { exitId: req('EXIT_ID'), leaverAccountId: req('LEAVER_ACCOUNT_I
   attestorName: process.env.ATTESTOR_NAME || req('ATTESTOR_EMAIL'),
   employmentStatus: 'ended',
   lastDay: process.env.LAST_DAY || new Date(now - 864e5).toISOString(),
-  attestedAt: now.toISOString(), label: process.env.LABEL || null };
+  attestedAt: now.toISOString(), label: process.env.LABEL || null,
+  ...(process.env.ADMIN_ACCOUNT_ID ? { adminAccountId: process.env.ADMIN_ACCOUNT_ID } : {}),
+  ...(process.env.ADMIN_EMAIL ? { adminEmail: process.env.ADMIN_EMAIL } : {}) };
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const attestation = { payload,
   publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),

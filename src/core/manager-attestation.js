@@ -16,7 +16,8 @@ export const managerAttestationEnvelope = payload =>
 
 const DAY = 864e5;
 export function verifyManagerAttestation(att, { exitId, leaverAccountId,
-  leaverEmail, revokerId, now = Date.now() } = {}) {
+  leaverEmail, revokerId, adminAccountId = null, adminEmail = null,
+  now = Date.now() } = {}) {
   const p = att?.payload;
   if (!p || typeof p !== 'object')
     return { ok: false, error: 'managerAttestation.payload required' };
@@ -27,6 +28,15 @@ export function verifyManagerAttestation(att, { exitId, leaverAccountId,
     return { ok: false, error: 'manager attestation: attestor is the leaver; self-attestation cannot seal' };
   if (p.exitId !== exitId)
     return { ok: false, error: `manager attestation bound to exit ${p.exitId || 'nothing'}, not ${exitId}` };
+  // Optional admin binding inside the signed payload: when the manager
+  // named the admin who may register this attestation, only that admin
+  // (verified server-side) can submit it — a copied bundle cannot be
+  // registered by a different admin.
+  if (p.adminAccountId && adminAccountId && p.adminAccountId !== adminAccountId)
+    return { ok: false, error: 'manager attestation bound to a different admin accountId' };
+  if (p.adminEmail && adminEmail &&
+      String(p.adminEmail).toLowerCase() !== String(adminEmail).toLowerCase())
+    return { ok: false, error: 'manager attestation bound to a different admin email' };
   if (p.leaverAccountId !== leaverAccountId)
     return { ok: false, error: 'manager attestation bound to a different leaver accountId' };
   if (p.employmentStatus !== 'ended' || !Number.isFinite(Date.parse(p.lastDay)) ||
@@ -53,5 +63,7 @@ export function verifyManagerAttestation(att, { exitId, leaverAccountId,
     return { ok: false, error: 'attestor and revoker are the same identity; separation of duties requires two distinct people' };
   return { ok: true, attestorId, attestorEmail: email,
     attestorName: p.attestorName || email, attestedAt: p.attestedAt,
-    lastDay: p.lastDay, label: p.label || null };
+    lastDay: p.lastDay, label: p.label || null,
+    adminAccountId: p.adminAccountId || null,
+    adminEmail: p.adminEmail || null };
 }

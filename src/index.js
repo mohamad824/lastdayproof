@@ -20,6 +20,7 @@ import { buildAccessSnapshot, detectResurrection, establishBaseline } from './co
 import { validateSealedBundle, validateSeparation, normalizeExitId } from './core/sealed-bundle.js';
 import { verifyManagerAttestation } from './core/manager-attestation.js';
 import { bundleSubjectAccountId, selectBoundUser, mergeCanonicalUser, activeState } from './core/account-binding.js';
+import { bindAdmin } from './core/admin-binding.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -336,6 +337,19 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
     return { user: merged.user, boundBy: bound.boundBy,
       canonical: merged.canonical };
   };
+  // Binding admin attestation: the submitting admin is verified via
+  // Jira /myself (same accountId as the Forge principal, active, named
+  // email) before anything is registered; the binding digest is stored
+  // on the record. Unbound attestation registration is refused.
+  let me = null;
+  try {
+    const res = await api.asUser().requestJira(route`/rest/api/3/myself`);
+    if (res.status < 400) me = await res.json().catch(() => null);
+  } catch { me = null; }
+  const adminProbe = bindAdmin({ principal, me, exitId,
+    leaverAccountId: null, attestation: signedAttestation || attestorEmail });
+  if (!adminProbe.ok) return { ok: false, error: adminProbe.error };
+  const admin = adminProbe.binding;
   const leaver = await resolveUser(email, bundleSubjectAccountId(bundle));
   if (leaver.error) return { ok: false, error: leaver.error };
   const user = leaver.user;
@@ -354,7 +368,7 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   }
   // Revoker defaults to the signed-in principal (who performed the
   // revocation); an explicit revoker email resolves server-side too.
-  let revoker = { accountId: principal, emailAddress: null, displayName: null };
+  let revoker = { accountId: principal, emailAddress: admin.adminEmail, displayName: admin.adminName };
   if (revokedByEmail) {
     const r = await resolveUser(revokedByEmail);
     if (r.error) return { ok: false, accountId: user.accountId, error: `revoker: ${r.error}` };
@@ -366,7 +380,8 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   if (signedAttestation) {
     const va = verifyManagerAttestation(signedAttestation, { exitId,
       leaverAccountId: user.accountId, leaverEmail: email,
-      revokerId: revoker.accountId });
+      revokerId: revoker.accountId, adminAccountId: principal,
+      adminEmail: admin.adminEmail });
     if (!va.ok) return { ok: false, accountId: user.accountId, error: va.error };
     attestation = { by: va.attestorId, email: va.attestorEmail,
       name: va.attestorName, at: va.attestedAt, method: 'signed-manager-attestation',
@@ -376,6 +391,10 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
       name: attestor.user.displayName || attestorEmail, at: nowIso(),
       method: 'atlassian-account', recordedBy: principal };
   }
+  const bound = bindAdmin({ principal, me, exitId,
+    leaverAccountId: user.accountId,
+    attestation: signedAttestation || attestation });
+  if (!bound.ok) return { ok: false, accountId: user.accountId, error: bound.error };
   const sep = validateSeparation({ attestorId: attestation.by,
     revokerId: revoker.accountId, leaverId: user.accountId });
   if (!sep.ok) return { ok: false, accountId: user.accountId, error: sep.error };
@@ -394,7 +413,7 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
     revokedBy: revoker.accountId,
     revokedByEmail: revoker.emailAddress || revokedByEmail || null,
     revokedByName: revoker.displayName || null,
-    submittedBy: principal,
+    submittedBy: principal, adminBinding: bound.binding,
     issueKey: payload?.issueKey || null, lineage: [],
     scope: { included: LIVE_SCOPE, excluded: [] },
     externalEvidence: sanitizeEvidence(bundle.externalEvidence),
@@ -407,7 +426,8 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   const checked = await runCheck(await liveRecord(record), context);
   return { ok: true, exitId, accountId: user.accountId,
     attestorAccountId: attestation.by,
-    revokerAccountId: revoker.accountId, ...checked };
+    revokerAccountId: revoker.accountId, adminBinding: bound.binding,
+    ...checked };
 });
 resolver.define('runDemoScenario', async ({ payload, context }) =>
   runCheck(demoRecord(payload?.scenario), context));
