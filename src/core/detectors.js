@@ -38,13 +38,46 @@ export function stripSecrets(value) {
 // verification status. High/medium active candidates block SEALED (OPEN,
 // pending human identity review); low-confidence similarity is UNVERIFIED
 // (needs review, not proof of same person, not proof of absence).
-export function correlateShadowIdentities(employee, candidates, { source, checkedAt, searched }) {
+export function correlateShadowIdentities(employee, candidates, { source, checkedAt, searched, knownIdentities }) {
   const name = employee?.name || '', email = employee?.email || '';
   const aliases = new Set((employee?.aliases || []).map(a => norm(a)));
   const tokens = nameTokens(name);
   const identities = [];
+  // Known role identities on the exit record (revoker, attestor,
+  // submitting admin) are distinct named people, not unknown duplicate
+  // accounts: a plus-alias test tenant otherwise flags the admin and
+  // the attestor as low-confidence "shadow" candidates purely from the
+  // shared mailbox base token, making SEALED unreachable. Exclusion is
+  // exact-match only (accountId, exact email, or displayName exactly
+  // equal to the known email / its local-part when Atlassian hides the
+  // candidate email) and every exclusion is listed in the evidence —
+  // never silently dropped. A known identity that is ALSO an exact
+  // email match for the leaver still blocks: that is a real duplicate.
+  const known = (knownIdentities || []).filter(k => k && (k.accountId || k.email));
+  const knownExcluded = [];
+  const knownMatch = u => {
+    for (const k of known) {
+      if (k.accountId && u.accountId === k.accountId)
+        return { role: k.role || 'known-identity', basis: 'accountId matches known role identity on exit record' };
+      const kEmail = String(k.email || '').toLowerCase();
+      if (kEmail && u.emailAddress && norm(u.emailAddress) === norm(kEmail))
+        return { role: k.role || 'known-identity', basis: 'email matches known role identity on exit record' };
+      if (kEmail && u.displayName &&
+          (norm(u.displayName) === norm(kEmail) ||
+           norm(u.displayName) === norm(localPart(kEmail))))
+        return { role: k.role || 'known-identity', basis: 'displayName exactly matches known role identity email/local-part (candidate email hidden by Atlassian)' };
+    }
+    return null;
+  };
   for (const u of candidates || []) {
     if (!u?.accountId || u.accountId === employee?.accountId) continue;
+    const km = knownMatch(u);
+    if (km && !(email && norm(u.emailAddress) === norm(email))) {
+      knownExcluded.push({ accountId: u.accountId,
+        displayName: u.displayName || null, emailAddress: u.emailAddress || null,
+        active: u.active !== false, role: km.role, basis: km.basis });
+      continue;
+    }
     const evidence = [];
     let confidence = null;
     const sameEmail = email && norm(u.emailAddress) === norm(email);
@@ -89,13 +122,14 @@ export function correlateShadowIdentities(employee, candidates, { source, checke
     `${i.identity.emailAddress ? ' <' + i.identity.emailAddress + '>' : ''} [confidence=${i.confidence}; ${i.relationshipEvidence.join('; ')}]`;
   if (blocking.length) return { status: 'open', access: 'active', source, checkedAt,
     detail: `${blocking.length} active shadow-identity candidate(s), not proven same person: ${blocking.map(fmt).join(', ')}`,
-    evidence: { identities, searched: searched || [] } };
+    evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded } };
   if (review.length) return { status: 'unavailable', access: 'unknown', source, checkedAt,
     detail: `${review.length} low-confidence identity candidate(s) need human review before SEALED: ${review.map(fmt).join(', ')}`,
-    evidence: { identities, searched: searched || [] } };
+    evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded } };
   return { status: 'verified', access: 'revoked', source, checkedAt,
-    detail: `identity correlation over searched ${JSON.stringify(searched || [])} found no active duplicate/alias candidate`,
-    evidence: { identities, searched: searched || [] } };
+    detail: `identity correlation over searched ${JSON.stringify(searched || [])} found no active duplicate/alias candidate` +
+      (knownExcluded.length ? ` (${knownExcluded.length} known role identit${knownExcluded.length === 1 ? 'y' : 'ies'} excluded by exact match, listed in evidence: ${knownExcluded.map(k => `${k.displayName || k.accountId} [${k.role}]`).join(', ')})` : ''),
+    evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded } };
 }
 
 // --- Shared authorized-evidence gate -------------------------------------

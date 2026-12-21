@@ -845,3 +845,32 @@ searched leaver email to the bundle subject accountId
 Tests 296/296, check:docs ok, forge lint clean, production v5.13.0
 deployed 21 Dec 2026. Live SEALED still requires the tenant submit +
 re-check verdict; not claimed here.
+
+## Shadow + sessions 19/21 fix (21 Dec 2026)
+
+Live re-check reached 19/21 with `shadow_identities_cleared` and
+`sessions_devices_revoked` failing. Shadow root cause reproduced
+locally: the plus-alias test tenant shares one mailbox base token
+across leaver (`mzul7734+sealed-…`), admin/revoker (`mzul7734@…`),
+and attestor (`mzul7734+attester-…`), so identity correlation flagged
+both distinct role accounts as low-confidence shadow candidates and
+SEALED was unreachable. Fix: known role identities on the exit record
+(revoker, attestor, submitting admin, submitter, record owner) are
+excluded from shadow candidates by exact match only (accountId, exact
+email, or displayName exactly equal to the known email/local-part
+when Atlassian hides the candidate email); every exclusion is listed
+in the shadow evidence (`knownIdentitiesExcluded`), an unknown
+lookalike still blocks, and a known identity carrying the leaver's
+exact email still blocks as a real duplicate. Sessions: the signed
+Auth0 sessionsDevices evidence verifies through the production gate
+locally, so `submitSealedBundle` now runs all five external surfaces
+through the same detector gates before storing anything — mangled,
+stale, digest/signature-invalid, or completeness-unproven evidence
+is refused at submit with the exact surface and reason, never stored
+to surface later as an opaque 19/21. Fresh Auth0 run 21 Dec 2026
+(private_key_jwt, no client secret): sessions VERIFIED-REVOKED
+checked 2026-12-21T05:34:31Z, four surfaces verified, preflight
+READY 5/5; fresh attested bundle regenerated (labelled test-manager
+attestation, test leaver scope unchanged). Tests 297/297,
+check:docs ok. Live SEALED still requires the tenant submit +
+re-check verdict; not claimed here.

@@ -49,6 +49,43 @@ test('shadow: inactive candidate and self excluded -> verified', () => {
   assert.equal(s.status, 'verified');
   assert.equal(s.evidence.identities[0].verificationStatus, 'inactive-candidate');
 });
+test('shadow: known revoker/attestor/admin exact-match excluded, listed; unknown lookalike still blocks', () => {
+  // Plus-alias test tenant: leaver mzul7734+sealed-…, admin
+  // mzul7734@…, attestor mzul7734+attester-… all share the base token,
+  // so without known-identity exclusion both role accounts flag as
+  // low-confidence shadow candidates and SEALED is unreachable (19/21).
+  const leaver = { name: 'mzul7734+sealed-lastdayproof',
+    email: 'mzul7734+sealed-lastdayproof@gmail.com', accountId: '712020:leaver' };
+  const cands = [
+    { accountId: '712020:admin', displayName: 'M Zul', emailAddress: 'mzul7734@gmail.com', active: true },
+    { accountId: '712020:attester', displayName: 'mzul7734+attester-lastdayproof', active: true },
+  ];
+  const known = [
+    { accountId: '712020:admin', email: 'mzul7734@gmail.com', role: 'revoker' },
+    { email: 'mzul7734+attester-lastdayproof@gmail.com', role: 'attestor' },
+  ];
+  const blocked = correlateShadowIdentities(leaver, cands,
+    { source: 'atlassian-api', checkedAt: T, searched: ['mzul7734'] });
+  assert.equal(blocked.status, 'unavailable');
+  const s = correlateShadowIdentities(leaver, cands,
+    { source: 'atlassian-api', checkedAt: T, searched: ['mzul7734'], knownIdentities: known });
+  assert.equal(s.status, 'verified');
+  assert.equal(s.evidence.knownIdentitiesExcluded.length, 2);
+  assert.deepEqual(s.evidence.knownIdentitiesExcluded.map(k => k.role).sort(),
+    ['attestor', 'revoker']);
+  // An unknown lookalike sharing the token still blocks.
+  const unknown = correlateShadowIdentities(leaver,
+    [...cands, { accountId: '712020:other', displayName: 'mzul7734+other-lastdayproof', active: true }],
+    { source: 'atlassian-api', checkedAt: T, searched: ['mzul7734'], knownIdentities: known });
+  assert.equal(unknown.status, 'unavailable');
+  // A known identity carrying the leaver's exact email is a real
+  // duplicate and still blocks, never excluded.
+  const dup = correlateShadowIdentities(leaver,
+    [{ accountId: '712020:admin', displayName: 'M Zul',
+       emailAddress: 'mzul7734+sealed-lastdayproof@gmail.com', active: true }],
+    { source: 'atlassian-api', checkedAt: T, searched: ['mzul7734'], knownIdentities: known });
+  assert.equal(dup.status, 'open');
+});
 test('session: ACTIVE item open; all REVOKED verified; missing type UNVERIFIED', () => {
   const mk = items => sessionSurface(signed('sessionsDevices', 'idp', 'idp-connector', items), T, opts);
   const all = SESSION_TYPES.map(type => ({ type, status: 'REVOKED', revokedAt: T }));

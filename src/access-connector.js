@@ -76,7 +76,7 @@ export async function jiraUserSearchAll(requestJira, query, { pageSize = 50, max
     { incomplete: true, pages });
 }
 
-export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope, employee, externalEvidence, trustedConnectors }) {
+export async function inspectAccess({ requestJira, requestConfluence, requestGraph, accountId, checkedAt, scope, employee, externalEvidence, trustedConnectors, knownIdentities }) {
   const surfaces = {}; const unavailable = [];
   const put = (key, value) => { surfaces[key] = value;
     if (value.status === 'unavailable') unavailable.push(key); };
@@ -175,7 +175,7 @@ export async function inspectAccess({ requestJira, requestConfluence, requestGra
     }
     const result = correlateShadowIdentities(
       { name, email, accountId, aliases: employee?.aliases || [] },
-      [...found.values()], { source: 'atlassian-api', checkedAt, searched: queries });
+      [...found.values()], { source: 'atlassian-api', checkedAt, searched: queries, knownIdentities });
     result.evidence = { ...result.evidence, searchPages, candidatesExamined: found.size,
       pagination: 'exhaustive startAt walk until short page; incomplete would be unavailable' };
     return result;

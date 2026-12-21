@@ -13,7 +13,8 @@ import { fetchExitContext, formatGraphContext, GRAPH_QUERY } from './teamwork-gr
 import { buildRoute } from './forge-route.js';
 import { appendReceiptSerialized } from './receipt-store.js';
 import { principalOf, authorizeRecord, authorizeRegistration } from './core/auth.js';
-import { stripSecrets, SESSION_TYPES } from './core/detectors.js';
+import { stripSecrets, SESSION_TYPES, sessionSurface, credentialSurface,
+  delegatedSurface, inventorySurface } from './core/detectors.js';
 import { generateConnectorKeyPair, buildSignedEvidence, completenessFor } from './core/signed-evidence.js';
 import { runTestGroupProof, buildTestGroupReceipt, TEST_GROUP_CHAIN_ID } from './test-group-proof.js';
 import { buildAccessSnapshot, detectResurrection, establishBaseline } from './core/resurrection.js';
@@ -129,7 +130,18 @@ async function liveRecord(record) {
     { userId: `ari:cloud:identity::user/${accountId}` });
   const { surfaces, unavailable } = await inspectAccess({
     requestJira, requestConfluence, requestGraph,
-    accountId: record.employee?.accountId, checkedAt, scope: record.scope, employee: record.employee, externalEvidence: record.externalEvidence, trustedConnectors: trustedConnectorsFor(record) });
+    accountId: record.employee?.accountId, checkedAt, scope: record.scope, employee: record.employee, externalEvidence: record.externalEvidence, trustedConnectors: trustedConnectorsFor(record),
+    // Distinct named role identities are not shadow candidates (exact
+    // match only, exclusions listed in shadow evidence).
+    knownIdentities: [
+      { accountId: record.revokedBy, email: record.revokedByEmail, role: 'revoker' },
+      { accountId: String(record.attestation?.by || '').includes(':') ? null : record.attestation?.by,
+        email: record.attestation?.email, role: 'attestor' },
+      { accountId: record.adminBinding?.adminAccountId,
+        email: record.adminBinding?.adminEmail, role: 'submitting-admin' },
+      { accountId: record.submittedBy, role: 'submitter' },
+      { accountId: record.ownerAccountId, role: 'record-owner' },
+    ] });
   const chain = await loadChain(record.id);
   const previouslySealed = chain.some(r => r.verdict === 'SEALED');
   return { ...record, surfaces, unavailable, evidenceAt: checkedAt, previouslySealed,
@@ -432,6 +444,29 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   if (!sep.ok) return { ok: false, accountId: user.accountId, error: sep.error };
   const v = validateSealedBundle(bundle, user.accountId);
   if (!v.ok) return { ok: false, accountId: user.accountId, error: v.error };
+  // Verify every external surface through the same detector gates the
+  // re-check will use, BEFORE storing anything. A bundle whose
+  // sessionsDevices (or any surface) evidence is mangled in paste,
+  // stale, digest/signature-invalid, or completeness-unproven is
+  // refused here with the exact surface + reason — never stored to
+  // surface later as an opaque 19/21.
+  const gateOpts = { trustedConnectors: sanitizeTrustedConnectors(
+      bundle.trustedConnectors ||
+      (bundle.trustedConnector ? [bundle.trustedConnector] : [])),
+    subjectAccountId: user.accountId };
+  const gateNow = nowIso();
+  const gated = {
+    sessionsDevices: sessionSurface(bundle.externalEvidence.sessionsDevices, gateNow, gateOpts),
+    apiTokens: inventorySurface(bundle.externalEvidence.apiTokens, gateNow, 'apiTokens', 'API tokens', gateOpts),
+    automation: inventorySurface(bundle.externalEvidence.automation, gateNow, 'automation', 'automation rules owned', gateOpts),
+    credentialExposure: credentialSurface(bundle.externalEvidence.credentialExposure, gateNow, gateOpts),
+    delegatedAccess: delegatedSurface(bundle.externalEvidence.delegatedAccess, gateNow, gateOpts),
+  };
+  const gateFailed = Object.entries(gated)
+    .filter(([, s]) => s.status !== 'verified');
+  if (gateFailed.length) return { ok: false, accountId: user.accountId,
+    error: 'bundle evidence refused at submit (nothing stored): ' +
+      gateFailed.map(([k, s]) => `${k}=${s.status}: ${s.detail}`).join(' | ') };
   const existing = await kvs.get(`exit:${exitId}`);
   const reg = authorizeRegistration(existing, principal, exitId);
   if (!reg.ok) return { ok: false, error: reg.error, forbidden: true };
