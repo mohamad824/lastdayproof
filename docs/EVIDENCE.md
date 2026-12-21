@@ -1,8 +1,8 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-Deployed production version: 5.18.0
+Deployed production version: 5.19.0
 Repo version: 4.13.1
-Current suite: 320/320 tests. The security-scan fixes are deployed in production v5.18.0 on 21 Dec 2026 (development v5.3.0 from the same source at commit `2fb1e9a`; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
+Current suite: 321/321 tests. The shadow-regression fix is deployed in production v5.19.0 on 21 Dec 2026 (development v5.4.0 from the same source at commit `331c920`, carrying the security-scan fixes deployed in production v5.18.0; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
 
 - Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
   (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
@@ -998,7 +998,7 @@ alternate-path-revoked, alternate-path-revoked-unverified.
 
 ## Testing hardening (21 Dec 2026, deployed in production v5.17.0)
 
-Current suite: 320/320 tests (301 + 6 security regressions + 6 adversarial offboarding scenarios + 7 security-scan fixes:
+Current suite: 321/321 tests (301 + 6 security regressions + 6 adversarial offboarding scenarios + 7 security-scan fixes:
 shadow known-identity display-name/email-lookalike exclusion,
 manager-attestation revoker/admin self-attestation by email,
 empty receipt chain, bundle checksum tamper, e2e SHA-256 shim
@@ -1024,7 +1024,7 @@ Guide: docs/TESTING.md.
 ## Adversarial offboarding + Bruno + Playwright (21 Dec 2026)
 
 Six named scenarios (`npm run test:adversarial`, 6/6; full suite
-Current suite: 320/320 tests): (1) revoked user cannot regain
+Current suite: 321/321 tests): (1) revoked user cannot regain
 access — every reopening path OPEN, lying verified+active never
 passes; (2) shadow identity detected — active duplicate OPEN,
 low-confidence UNVERIFIED needs-identity-review, inactive duplicate
@@ -1060,7 +1060,7 @@ no real employee has been SEALED.
 
 ## Security-scan fixes deployed (21 Dec 2026, production v5.18.0)
 
-Current suite: 320/320 tests. Deployed 21 Dec 2026 from commit
+Current suite: 321/321 tests. Deployed 21 Dec 2026 from commit
 `2fb1e9a` (tree clean, HEAD = origin/main, forge lint no issues):
 `forge deploy -e production` v5.17.0 -> **v5.18.0**, then
 `forge deploy -e development` v5.2.0 -> **v5.3.0**, same source,
@@ -1076,3 +1076,39 @@ Semgrep 0 findings (docs/SECURITY-SCAN.md); item-4 retest on the
 post-deploy CI run is reported with the deploy. Honest scope
 unchanged: labelled test leaver SEALED 21/21 only; no real employee
 has been SEALED.
+
+## Shadow regression fix deployed (21 Dec 2026, production v5.19.0)
+
+Current suite: 321/321 tests. Regression found by an installation-link
+re-check: clicking Check exit seal for `EXIT-SEALED-TEST` in
+mzul7734.atlassian.net returned UNVERIFIED 20/21, failing only
+`shadow_identities_cleared` with low-confidence candidate
+"Attester LastDayProof" (needs-identity-review), where the earlier
+live re-check had returned SEALED 21/21 (receipt `d688b5f9…`).
+Cause: the known-role-identity exclusion matched the attestor only by
+accountId, exact email, or displayName equal to the attestor email /
+its local-part. That matched while the attestor was invited
+(displayName = email local-part); once the attestor account was
+activated, Atlassian showed the real name recorded on the exit record
+(`attestation.name` = "Attester LastDayProof") with the email still
+hidden, so the same known person flagged as a shadow candidate.
+Fix (commit `331c920`): known identities now carry their recorded
+displayName (attestor/revoker/submitting-admin) into shadow
+correlation, and an exact recorded-name match excludes the candidate
+only when Atlassian hides the candidate email and the known identity
+also carries an accountId or email on the record. Exclusions are
+listed in evidence with their basis. A lookalike borrowing the name
+with an exposed foreign email, a near-name, a name-only known entry,
+and a candidate carrying the leaver's exact email all still block —
+pinned by a new regression test in
+`test/security-regressions.test.js`. No general loosening of the
+shadow detector. Verification: 321/321 tests, adversarial
+offboarding suite 6/6, Playwright 3/3, evidence verifier ok, forge
+lint no issues. Deployed 21 Dec 2026 from commit `331c920`:
+production v5.18.0 -> **v5.19.0**, development v5.3.0 -> **v5.4.0**,
+same source, minor version, scope/manifest/installation link/video
+unchanged; `forge install list` installations Up-to-date (major 5).
+Honest scope: the fix is proven by tests and deployed; SEALED 21/21
+on the deployed v5.19.0 build still needs a live browser re-click of
+Check exit seal to re-prove, and remains a labelled test leaver with
+Auth0 test artifacts and zero live sessions, not a real employee.

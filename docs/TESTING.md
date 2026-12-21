@@ -1,6 +1,6 @@
 # Testing LastDayProof
 
-Current suite: 320/320 tests (`npm test`), plus 3 Playwright e2e tests
+Current suite: 321/321 tests (`npm test`), plus 3 Playwright e2e tests
 (`npm run test:e2e`), the adversarial offboarding suite
 (`npm run test:adversarial`, 6/6, also inside `npm test`), the Bruno
 evidence collection checks (`npm run test:bruno`, 25/25), and the

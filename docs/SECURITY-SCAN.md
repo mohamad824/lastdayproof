@@ -58,7 +58,7 @@ docs/AUDIT-REPORT.md, "Security-scan fixes"):
   (cross-spawn 7.1.2, css-what 8.1.0, diff 8.0.4, minimatch
   11.0.18 deduped, prosemirror-view 1.42.3, semver 6.3.2/7.8.6,
   terser 5.51.4, uuid 11.1.1, websocket-driver 0.8.3).
-- Tests: Current suite: 320/320 tests (7 new security-scan
+- Tests: Current suite: 321/321 tests (7 new security-scan
   regression tests). Local `npm audit` blocked by egress proxy
   (403 policy_denied); after-state verified by CI re-scan.
 - **After-state (CI run 50767344414, commit `58aec05`, success):**

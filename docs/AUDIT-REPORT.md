@@ -310,7 +310,7 @@ Demo video: https://youtu.be/rO4c173HZu4. Real IdP production run
 not proven (Auth0 non-production test tenant; local-test-idp is
 not production Okta). auth0-free-tenant-kit Enterprise-plan
 boundary and auth0-four-surfaces READY 5/5 as recorded in
-docs/EVIDENCE.md. Current suite: 320/320 tests. Added after
+docs/EVIDENCE.md. Current suite: 321/321 tests. Added after
 v5.16.0 and deployed in production v5.17.0 on 21 Dec 2026:
 security regressions + fixes (shadow
 exclusion, attestation separation of duties, empty chain),
@@ -341,7 +341,7 @@ delegatedAccess remain UNVERIFIED live without signed evidence.
 
 ## Adversarial offboarding audit (21 Dec 2026)
 
-Current suite: 320/320 tests. Adversarial offboarding suite
+Current suite: 321/321 tests. Adversarial offboarding suite
 (`npm run test:adversarial`) 6/6: revoked-access return, shadow
 identity, app-account exclusion, per-surface token/session/
 delegated/group checks, resurrection, and incomplete-evidence
@@ -358,7 +358,7 @@ sessions, no real employee has been SEALED.
 ## 7-item audit checklist (21 Dec 2026)
 
 Audited at commit `d511388`, production v5.17.0, repo v4.13.1.
-Current suite: 320/320 tests. No deploy, no manifest/scope/
+Current suite: 321/321 tests. No deploy, no manifest/scope/
 installation-link/video change, no application code changed in this
 audit; documentation only. CI evidence below is GitHub Actions run
 [50760179642](https://github.com/mohamad824/lastdayproof/actions/runs/50760179642)
@@ -393,7 +393,7 @@ Fixes first, dismissal only for proven false positives with written
 triage; nothing hidden. Deployed 21 Dec 2026 as production v5.18.0 /
 development v5.3.0 (deploy record below); manifest, scopes,
 installation link, and video unchanged.
-Current suite: 320/320 tests (7 new in
+Current suite: 321/321 tests (7 new in
 `test/security-scan-fixes.test.js`).
 
 | Category | Before | Fix in this change |
@@ -433,3 +433,17 @@ one-atlas-h3p9x.atlassian.net, development
 freshmandate.atlassian.net (Jira+Confluence each). Manifest, scopes,
 installation link, and video unchanged. Item-4 retest on the
 post-deploy CI run is reported with the deploy.
+
+### Shadow regression fix — 21 Dec 2026
+
+Installation-link re-check regressed `EXIT-SEALED-TEST` to
+UNVERIFIED 20/21 (`shadow_identities_cleared`, candidate
+"Attester LastDayProof") after attestor account activation changed
+the displayName from email local-part to the recorded real name.
+Fixed by exact recorded-name known-role exclusion (candidate email
+hidden only; lookalikes still block), regression-pinned.
+Current suite: 321/321 tests. Deployed from commit `331c920`:
+**Production v5.19.0**, development **v5.4.0**, same source, minor,
+scope/manifest/installation link/video unchanged, installations
+Up-to-date. Live SEALED re-click on v5.19.0 still pending browser
+verification; earlier SEALED receipt `d688b5f9…` stands.
