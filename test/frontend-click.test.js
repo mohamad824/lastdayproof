@@ -457,3 +457,14 @@ test('headless click: issue panel renders only Check exit seal (no live/demo but
   assert.match(after, /Verdict: OPEN/);
   await act(async () => { renderer.unmount(); });
 });
+
+test('headless click: submit SEALED error renders, UI not blank', async () => {
+  const invoke = async () => ({ ok: false, accountId: 'abc123',
+    error: 'bundle subjectAccountId mismatch' });
+  const { renderer, root, components } = await renderApp(invoke);
+  const after = await click(root, components, 'Submit bundle + re-check SEALED');
+  assert.match(after, /Submit\/check failed/);
+  assert.match(after, /bundle subjectAccountId mismatch/);
+  assert.match(after, /Resolved accountId: abc123/);
+  await act(async () => { renderer.unmount(); });
+});

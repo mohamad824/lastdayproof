@@ -54,7 +54,9 @@ const App = () => {
   const [busy, setBusy] = useState(false);
   useEffect(() => { view.getContext().then(c => setModuleKey(c.moduleKey || '')); }, []);
   const run = async (key, payload) => { setBusy(true);
-    try { setResult(await invoke(key, payload)); } finally { setBusy(false); } };
+    try { setResult(await invoke(key, payload)); }
+    catch (e) { setResult({ ok: false, error: String(e?.message || e) }); }
+    finally { setBusy(false); } };
   const isPanel = moduleKey === 'lastdayproof-panel';
   return (
     <Stack space="space.200">
@@ -175,12 +177,17 @@ const App = () => {
         </Stack>
       )}
       {busy && <Inline space="space.100"><Spinner /><Text>Running check…</Text></Inline>}
-      {result && (
+      {result?.error && !result.verdict && (
+        <SectionMessage appearance="error" title="Submit/check failed — nothing sealed">
+          <Text>{result.error}</Text>
+          {result.accountId && <Text>Resolved accountId: {result.accountId}</Text>}
+        </SectionMessage>)}
+      {result?.verdict && (
         <Stack space="space.100">
-          <SectionMessage appearance={banner[result.verdict]} title={`Verdict: ${result.verdict}`}>
-            <Text>{meaning[result.verdict]}</Text>
-            <Text>{result.passed}/{result.total} rules passed
-              {result.failedRules.length ? ` — failing: ${result.failedRules.join(', ')}` : ''}</Text>
+          <SectionMessage appearance={banner[result.verdict] || 'warning'} title={`Verdict: ${result.verdict}`}>
+            <Text>{meaning[result.verdict] || ''}</Text>
+            <Text>{result.passed ?? '?'}/{result.total ?? '?'} rules passed
+              {result.failedRules?.length ? ` — failing: ${result.failedRules.join(', ')}` : ''}</Text>
             {result.record?.source === 'demo-scenario' &&
               <Lozenge appearance="moved">DEMO-SCENARIO ONLY — not live proof: {result.record.scenario}</Lozenge>}
             {result.record?.source === 'demo-scenario' && result.verdict === 'SEALED' &&
@@ -190,14 +197,14 @@ const App = () => {
             <SectionMessage appearance="warning" title="Revocation request ≠ proof of revocation">
               <Text>Request status: {result.record.revocationRequest.status} via {result.record.revocationRequest.via}. {result.record.revocationRequest.note}</Text>
             </SectionMessage>)}
-          {result.rules.map(r => (
+          {(result.rules || []).map(r => (
             <Text key={r.key}>{r.pass ? '✓' : '✗'} {r.key}: {r.detail}</Text>
           ))}
           {result.sources?.map(s => (
             <Stack key={s.surface} space="space.050">
               <Text>Source {s.surface}: {s.status} [{s.source}{s.checkedAt ? ' @ ' + s.checkedAt : ''}] {s.detail}</Text>
               {s.evidence?.identities?.map((i, n) => (
-                <Text key={n}>Candidate {i.identity.displayName || i.identity.accountId} {i.identity.emailAddress || ''} confidence={i.confidence} status={i.verificationStatus} evidence: {i.relationshipEvidence.join('; ')}. {i.conclusion}</Text>
+                <Text key={n}>Candidate {i.identity.displayName || i.identity.accountId} {i.identity.emailAddress || ''} confidence={i.confidence} status={i.verificationStatus} evidence: {(i.relationshipEvidence||[]).join('; ')}. {i.conclusion}</Text>
               ))}
               {s.evidence?.items?.map((i, n) => (
                 <Text key={n}>{JSON.stringify(i)}</Text>
@@ -207,7 +214,7 @@ const App = () => {
           {result.record?.groundTruth && <SectionMessage appearance="warning" title="Demo ground truth: source was wrong">
               <Text>{result.record.groundTruth.apiTokens}. {result.record.groundTruth.note}</Text>
             </SectionMessage>}
-          {result.scope && <Text>Scope included: {result.scope.included.join(', ')}</Text>}
+          {result.scope && <Text>Scope included: {(result.scope.included||[]).join(', ')}</Text>}
           {result.scope?.criticalExcluded?.length > 0 && <Text>Critical baseline excluded: {result.scope.criticalExcluded.join(', ')} — SEALED impossible, verdict capped at UNVERIFIED/OPEN.</Text>}
           {result.scope?.excluded?.map(e => (
             <Text key={e.surface}>Excluded (not checked): {e.surface} — {e.reason}</Text>

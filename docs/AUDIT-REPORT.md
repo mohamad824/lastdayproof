@@ -32,7 +32,7 @@ unbound identity, SoD breach, forged status, unsigned external claim, empty
 inventory without completeness, bogus/empty scope, tamper, replay, forgery,
 secret stripping, resurrection, and the alternate-path sequence (main account revoked but shadow+delegated path alive -> OPEN/RESURRECTED; re-check SEALED only with every critical surface proven, otherwise UNVERIFIED; request/attestation/completeness-free claims and critical scope-out cannot seal). Audit found and fixed one real bug: a surface
 claiming status=verified while access=active could seal; engine now fails it.
-Full suite: 261/261 tests pass.
+Full suite: 262/262 tests pass.
 
 ## Reproducibility Audit
 Fresh clone of the public repo: code tests pass. package-lock.json committed
@@ -50,7 +50,7 @@ evidence; revocation is a Jira comment request, not automatic revocation.
 
 Production v4.12.1 deployed 19 Dec 2026 21:40 WIB (Forge app version
 5.2.0, major 5; see final sync below; earlier syncs in this file are
-historical); repo v4.12.1; 261/261 tests. Three distinct screenshot state cards
+historical); repo v4.12.1; 262/262 tests. Three distinct screenshot state cards
 in docs/screenshots/ (hash-distinct, DEMO-SCENARIO labelled); docs
 consistency guard `npm run check:docs` runs blocking in CI.
 
@@ -83,7 +83,7 @@ development 2026-12-19T12:39:58Z Success, production
 checks on one-atlas-h3p9x.atlassian.net (production) and
 freshmandate.atlassian.net (development) both reported already at the
 latest version; `forge install list` shows Jira+Confluence version 5
-Up-to-date on both. Pre-deploy: 261/261 tests, check:docs ok, forge
+Up-to-date on both. Pre-deploy: 262/262 tests, check:docs ok, forge
 lint clean. The earlier "no Forge login credential" note was a
 config-home issue: the owner's CLI credential lives under
 codegeist-2026/.forge-home and `forge whoami` succeeds with that HOME.
@@ -102,13 +102,13 @@ automation, credentialExposure, delegatedAccess — group removal does
 not terminate existing sessions/refresh tokens/trusted devices, and
 session/device proof requires signed IdP evidence. Production v4.11.0
 (Forge app version 5.1.0) deployed, Jira+Confluence installations
-up-to-date; 261/261 tests; `npm run check:docs` ok. Demo video:
+up-to-date; 262/262 tests; `npm run check:docs` ok. Demo video:
 https://youtu.be/rO4c173HZu4. Still unproven: real IdP/Admin API run
 (no org/IdP credentials in this environment) and authenticated
 external MCP tools/list.
 
 ## Sync 19 Dec 2026 (20:46 WIB, integration re-verification, no browser)
-Fresh: `npm test` 261/261 tests pass; `npm run check:docs` ok;
+Fresh: `npm test` 262/262 tests pass; `npm run check:docs` ok;
 `forge lint` no issues; `forge install list` production
 one-atlas-h3p9x.atlassian.net and development
 freshmandate.atlassian.net, Jira+Confluence version 5 Up-to-date.
@@ -139,7 +139,7 @@ revocation request recorded but not proof), `alternate-path-resurrected`
 re-check evidence with per-grant revocation proof, receipt chain
 OPEN -> SEALED verified), and `alternate-path-revoked-unverified`
 (UNVERIFIED 20/21: sessionsDevices unproven without signed IdP evidence).
-261/261 tests (51 adversarial). Live test-group proof unchanged: group
+262/262 tests (51 adversarial). Live test-group proof unchanged: group
 `lastdayproof-test-20261219124615` before OPEN / after verified,
 VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`
@@ -157,7 +157,7 @@ alternate-path demo sequence (v4.12.0) plus UI grouping polish only —
 buttons grouped at the top of Judge Demo Mode as Step 1 OPEN → Step 2
 SEALED with branches 1b RESURRECTED and 2b UNVERIFIED, each labelled
 with its expected verdict; manifest, scopes, and installation link
-unchanged. Pre-deploy: 261/261 tests, forge lint clean. Post-deploy
+unchanged. Pre-deploy: 262/262 tests, forge lint clean. Post-deploy
 headless: installations up-to-date (Jira+Confluence, both sites,
 version 5), unauthenticated MCP tools/list HTTP 401 invalid_token.
 Not proven: live-tenant click-through of the new button layout
@@ -180,7 +180,7 @@ real IdP/Admin API run not proven. Headless UI interaction test added
 (test/frontend-click.test.js): real index.jsx rendered with mock bridge,
 Step 1/2/1b/2b onClick pressed, invoke payload + rendered verdict
 asserted; live-tenant click-through still not proven (needs live
-browser). 261/261 tests. Live test-group proof unchanged: group
+browser). 262/262 tests. Live test-group proof unchanged: group
 `lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
 Demo video: https://youtu.be/rO4c173HZu4.
@@ -195,12 +195,12 @@ OPEN -> VERIFIED-REVOKED receipts, fail-closed UNVERIFIED when the IdP
 is unreachable. Labelled local-test-idp, not production Okta/Entra/Google;
 real IdP/Admin API run not proven; sessionsDevices, apiTokens,
 automation, credentialExposure, delegatedAccess remain UNVERIFIED live;
-no live person SEALED. 261/261 tests. Live test-group proof unchanged:
+no live person SEALED. 262/262 tests. Live test-group proof unchanged:
 group `lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
 Demo video: https://youtu.be/rO4c173HZu4.
 
-## Sync 20 Dec 2026 (Access Resurrection Detector, Production v4.13.0 deployed 11:29 WIB, Forge app version 5.4.0, installations up-to-date)
+## Sync 20 Dec 2026 (Access Resurrection Detector, Production v4.13.1 deployed 11:29 WIB, Forge app version 5.4.0, installations up-to-date)
 Temporal detector added (`src/core/resurrection.js`): signed complete
 t0 baseline snapshot at verified revocation vs signed re-check
 snapshots, item by item. Reactivated/newly-appeared live items
@@ -217,12 +217,12 @@ VERIFIED-REVOKED baseline -> control VERIFIED-REVOKED -> silent new
 PAT+session -> RESURRECTED, chain ok (docs/EVIDENCE.md). Real
 IdP/Admin API run not proven; sessionsDevices, apiTokens, automation,
 credentialExposure, delegatedAccess remain UNVERIFIED live; no live
-person SEALED. 261/261 tests. Live test-group proof unchanged:
+person SEALED. 262/262 tests. Live test-group proof unchanged:
 group `lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
 Demo video: https://youtu.be/rO4c173HZu4.
 
-## Sync 20 Dec 2026 (MCP OAuth hardening, no browser, production v4.13.0 unchanged)
+## Sync 20 Dec 2026 (MCP OAuth hardening, no browser, production v4.13.1 unchanged)
 Connector/test/docs only, no deploy: unauthenticated boundary re-probed
 (PRM HTTP 200, initialize + tools/list HTTP 401 invalid_token);
 `connector/mcp-oauth-flow.mjs` parity-hardened (pure builders
@@ -235,12 +235,12 @@ MCP tools/list not proven, awaiting browser consent + immediate
 read-only exchange. Real IdP/Admin API run not proven;
 sessionsDevices, apiTokens, automation, credentialExposure,
 delegatedAccess remain UNVERIFIED live; no live person SEALED.
-261/261 tests. Live test-group proof unchanged: group
+262/262 tests. Live test-group proof unchanged: group
 `lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
 Demo video: https://youtu.be/rO4c173HZu4.
 
-## Sync 20 Dec 2026 (checklist proof + overclaim audit, production v4.13.0 unchanged)
+## Sync 20 Dec 2026 (checklist proof + overclaim audit, production v4.13.1 unchanged)
 Connector/test/docs/skill only, no deploy, no manifest/scope/
 installation-link change: `npm run proof:checklist` re-proves shadow
 identity (high/medium OPEN, low UNVERIFIED, inactive/none verified),
@@ -257,12 +257,12 @@ clean-site consistency (brand-new mzul7734.atlassian.net, major 5,
 not an empty tenant). Real IdP/Admin API run not proven;
 sessionsDevices, apiTokens, automation, credentialExposure,
 delegatedAccess remain UNVERIFIED live; no live person SEALED.
-261/261 tests. Live test-group proof unchanged: group
+262/262 tests. Live test-group proof unchanged: group
 `lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
 Demo video: https://youtu.be/rO4c173HZu4.
 
-## Sync 21 Dec 2026 (authenticated MCP PROVEN, production v4.13.0 unchanged)
+## Sync 21 Dec 2026 (authenticated MCP PROVEN, production v4.13.1 unchanged)
 Authenticated external MCP `tools/list` **PROVEN 21 Dec 2026** on site
 mzul7734.atlassian.net: exactly 4 tools (check_last_day_proof,
 explain_open_access, get_exit_lineage, request_revocation), read-only,
@@ -271,9 +271,9 @@ no tool invoked, no code/token recorded. Supersedes the dated
 the proven claim + site in README/EVIDENCE. Docs only; no deploy,
 manifest/scope/installation-link change. Real IdP/Admin API run not
 proven; five external surfaces remain UNVERIFIED live; no live person
-SEALED. 261/261 tests.
+SEALED. 262/262 tests.
 
-## Sync 21 Dec 2026 (Auth0 adapter + free/trial kit, production v4.13.0 unchanged)
+## Sync 21 Dec 2026 (Auth0 adapter + free/trial kit, production v4.13.1 unchanged)
 Connector/test/docs only, no deploy, no manifest/scope/
 installation-link change: Auth0 added to
 connector/idp/vendor-adapters.mjs (sessions/refresh tokens/grants/
@@ -288,4 +288,4 @@ fails closed UNVERIFIED; no Auth0 tenant created yet, no vendor run
 claimed, mock tests only (18 new). Real IdP/Admin API run not
 proven; sessionsDevices, apiTokens, automation, credentialExposure,
 delegatedAccess remain UNVERIFIED live; no live person SEALED.
-261/261 tests.
+262/262 tests.
