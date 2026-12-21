@@ -317,15 +317,13 @@ test user with zero sessions/tokens proves the revoke+read-back path,
 not that a live session died — the before inventory in the output
 shows which.
 
-Honest label until that run actually happens: adapter + kit + mock
-tests only (`test/auth0-free-tenant.test.js`, 18 tests, synthetic
-fetch, including the 403 feature_not_enabled fail-closed case); **no
-Auth0 tenant has been created yet and no vendor run is claimed**. A
-completed run would prove the Auth0 vendor path end-to-end on a
-non-production tenant with a test leaver — stronger than
-local-test-idp, still not evidence about a real employee or a
-customer production tenant. sessionsDevices — **UNVERIFIED live**
-still; apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
+Live run completed 21 Dec 2026: VERIFIED-REVOKED on non-production
+tenant `dev-dtmnb0pir7p41xfg.us.auth0.com` (digest
+`0e188d1fd5dfab88ef9352d094f86fceda4785d5a85fdf2f93e3a91e064188b5`,
+docs/EVIDENCE.md). Honest scope: freshly created test leaver with
+zero live sessions/tokens, so the vendor revoke + read-back path is
+proven end-to-end, not that a live session died; still not evidence
+about a real employee or a customer production tenant. apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
 live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**.
 

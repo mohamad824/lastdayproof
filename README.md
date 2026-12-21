@@ -445,9 +445,7 @@ proven until a run answers, and a 403 feature_not_enabled fails
 closed UNVERIFIED with no evidence and no revoke call. The kit
 requires explicit non-production tenant confirmation (plan is not
 visible from the domain), touches only a labelled test leaver, and
-is mock-tested only (18 tests) — no Auth0 tenant created yet, no
-vendor run claimed. sessionsDevices —
-**UNVERIFIED live** still; apiTokens — **UNVERIFIED live**;
+was mock-tested (18 tests), then run live 21 Dec 2026 (below). apiTokens — **UNVERIFIED live**;
 automation — **UNVERIFIED live**; credentialExposure —
 **UNVERIFIED live**; delegatedAccess — **UNVERIFIED live**. No live
 person has been SEALED; Step 2 SEALED remains demo-scenario only.
@@ -487,3 +485,24 @@ request_revocation), read-only, no tool invoked. Clean-site installation claim r
 README/EVIDENCE: brand-new mzul7734.atlassian.net, production
 Up-to-date major 5, not an empty tenant. Real IdP/Admin API run not
 proven (Okta free tenant waits on a business email). 255/255 tests.
+
+## Auth0 vendor run — VERIFIED-REVOKED (21 Dec 2026)
+
+Real Auth0 Management API run on non-production tenant
+`dev-dtmnb0pir7p41xfg.us.auth0.com`, labelled test leaver
+labelled `lastdayproof-test` leaver, checked
+2026-12-21T03:28:26Z: verdict **VERIFIED-REVOKED** for the
+`sessionsDevices` surface. Grants, refresh tokens, sessions and
+remembered browsers were deleted/invalidated, the user was blocked,
+and complete read-backs were empty / `blocked=true`; signed evidence
+digest `0e188d1fd5dfab88ef9352d094f86fceda4785d5a85fdf2f93e3a91e064188b5`
+(connector `auth0-free-tenant-connector`, Ed25519). Honest scope: the
+freshly created test user had zero live sessions/tokens/grants before
+the run (before inventory was coverage-type UNVERIFIED), so this
+proves the vendor revoke + read-back + signed-evidence path
+end-to-end on a real external IdP — not that a live session died, not
+a real employee, and not a customer production tenant. Already-issued
+access tokens may live until expiry. The other four surfaces
+(apiTokens, automation, credentialExposure, delegatedAccess) remain
+UNVERIFIED live, no live person has been SEALED, and Step 2 SEALED
+remains demo-scenario only.
