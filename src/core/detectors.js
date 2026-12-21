@@ -70,10 +70,18 @@ export function correlateShadowIdentities(employee, candidates, { source, checke
     for (const k of known) {
       if (k.accountId && u.accountId === k.accountId)
         return { role: k.role || 'known-identity', basis: 'accountId matches known role identity on exit record' };
-      const kEmail = String(k.email || '').toLowerCase();
-      if (kEmail && u.emailAddress && norm(u.emailAddress) === norm(kEmail))
+      const kEmail = String(k.email || '').trim().toLowerCase();
+      // Exact email only: punctuation-insensitive matching would let a
+      // lookalike mailbox (dots/plus variants on another account) claim
+      // the known role identity and skip shadow correlation entirely.
+      if (kEmail && u.emailAddress &&
+          String(u.emailAddress).trim().toLowerCase() === kEmail)
         return { role: k.role || 'known-identity', basis: 'email matches known role identity on exit record' };
-      if (kEmail && u.displayName &&
+      // Display-name basis is ONLY for when Atlassian hides the
+      // candidate email. If an email is exposed and it is not the known
+      // identity's exact email, a shadow account cannot borrow the
+      // admin's local-part as its display name to be excluded.
+      if (kEmail && !u.emailAddress && u.displayName &&
           (norm(u.displayName) === norm(kEmail) ||
            norm(u.displayName) === norm(localPart(kEmail))))
         return { role: k.role || 'known-identity', basis: 'displayName exactly matches known role identity email/local-part (candidate email hidden by Atlassian)' };

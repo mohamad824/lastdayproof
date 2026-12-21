@@ -24,8 +24,12 @@ export function checkConsistency(root = process.cwd()) {
   if (deployed && deployed !== pkg.version &&
       !(readme.includes('deploy pending') && evidence.includes('deploy pending')))
     problems.push('repo ahead of production but deploy pending not stated in README+EVIDENCE');
-  const claims = [...readme.matchAll(/(\d+)\/(\d+) tests/g)].map(m => m[1]);
-  if (!claims.length || new Set(claims).size !== 1) problems.push(`README test claims inconsistent: ${claims.join(',')}`);
+  // Current test claim is the explicit "Current suite: N/N tests"
+  // marker; dated historical sections keep at-the-time counts.
+  const claims = [...readme.matchAll(/Current suite: (\d+)\/(\d+) tests/g)]
+    .map(m => m[1]);
+  if (!claims.length || new Set(claims).size !== 1)
+    problems.push(`README current-suite claims inconsistent: ${claims.join(',')}`);
   if (!readme.includes('check:docs')) problems.push('README missing check:docs guard mention');
   // Authenticated external MCP tools/list PROVEN 21 Dec 2026 on
   // mzul7734.atlassian.net (exactly 4 tools); README+EVIDENCE must keep
@@ -70,10 +74,17 @@ export function checkConsistency(root = process.cwd()) {
         'credentialExposure', 'delegatedAccess'])
       if (!new RegExp(`${surface}[^\\n]*UNVERIFIED live|${surface} — live UNVERIFIED`).test(text))
         problems.push(`${name} missing per-surface live UNVERIFIED for ${surface}`);
+  // Live SEALED 21/21 proven 21 Dec 2026 for a labelled test leaver
+  // only (zero live sessions, test-manager, receipt d688b5f9…): every
+  // current-state surface must carry that scope and the
+  // no-real-employee qualifier; Step 2 stays demo-scenario only.
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['frontend', frontend]])
     if (!/Step 2 SEALED[^.]*demo-scenario only|SEALED \(21\/21, demo only\)|demo-scenario only\)/.test(text) ||
-        !/no live person has been SEALED/i.test(text))
-      problems.push(`${name} missing Step-2-SEALED-is-demo-only / no-live-SEALED statement`);
+        !/labelled test leaver only/i.test(text) ||
+        !/zero live sessions/i.test(text) ||
+        !/no real employee has been SEALED/i.test(text) ||
+        !text.includes('d688b5f9'))
+      problems.push(`${name} missing Step-2-demo-only / scoped live-SEALED test-person statement`);
   if (!evidence.includes('test/frontend-click.test.js') ||
       !/not.*click-verified in the\s+live tenant/i.test(evidence))
     problems.push('EVIDENCE missing headless-click-test scope / live-click-not-verified statement');
@@ -144,13 +155,13 @@ export function checkConsistency(root = process.cwd()) {
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence]])
     if (!text.includes('VERIFIED-REVOKED') ||
         !/zero live sessions/.test(text) ||
-        !/no live person has been SEALED/.test(text))
-      problems.push(`${name} missing Auth0 live-run scope (VERIFIED-REVOKED / zero live sessions / no live SEALED)`);
+        !/no real employee has been SEALED/.test(text))
+      problems.push(`${name} missing Auth0 live-run scope (VERIFIED-REVOKED / zero live sessions / no real employee SEALED)`);
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
       ['CONNECTORS', connectors]])
     if (!text.includes('auth0-four-surfaces') ||
         !/READY 5\/5/.test(text) ||
-        !/no live person has been SEALED/.test(text))
+        !/no real employee has been SEALED/.test(text))
       problems.push(`${name} missing Auth0 four-surface READY 5/5 scope`);
   const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click',
     'as supporting evidence', 'verified live UI states', 'draft for distribution', '40 attack scenarios'];
@@ -158,8 +169,21 @@ export function checkConsistency(root = process.cwd()) {
   const adversarial = read('test/adversarial.test.js');
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit], ['CONNECTORS', connectors], ['PRIVACY', privacy], ['adversarial.test.js', adversarial]])
     for (const s of stale) if (text.includes(s)) problems.push(`${name} stale claim: ${s}`);
-  const allClaims = [readme, audit, evidence].flatMap(t => [...t.matchAll(/(\d+)\/(\d+) tests/g)].map(m => m[1]));
-  if (new Set(allClaims).size !== 1) problems.push(`test claims inconsistent across docs: ${allClaims.join(',')}`);
+  const allClaims = [readme, audit, evidence]
+    .flatMap(t => [...t.matchAll(/Current suite: (\d+)\/(\d+) tests/g)]
+      .map(m => m[1]));
+  if (allClaims.length < 3 || new Set(allClaims).size !== 1)
+    problems.push(`current-suite claims inconsistent across docs: ${allClaims.join(',')}`);
+  // Testing entry points + CI jobs must stay documented/wired.
+  const testing = read('docs/TESTING.md');
+  for (const needle of ['test:e2e', 'verify:evidence', 'not live Atlassian',
+      'security-regressions'])
+    if (!testing.includes(needle))
+      problems.push(`docs/TESTING.md missing ${needle}`);
+  const workflow = read('.github/workflows/audit.yml');
+  for (const needle of ['playwright', 'test:e2e', 'verify:evidence'])
+    if (!workflow.toLowerCase().includes(needle))
+      problems.push(`audit.yml missing CI step: ${needle}`);
   const shots = readdirSync(join(root, 'docs/screenshots')).filter(f => f.endsWith('.png')).sort();
   const hashes = shots.map(f => createHash('sha256').update(readFileSync(join(root, 'docs/screenshots', f))).digest('hex'));
   if (shots.length < 3 || new Set(hashes).size !== shots.length) problems.push('screenshots missing or duplicate');

@@ -16,6 +16,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run check:docs
+      - name: Evidence verifier (tamper rejection)
+        run: npm run verify:evidence
       - name: Gitleaks
         uses: gitleaks/gitleaks-action@v2
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
@@ -31,3 +33,25 @@ jobs:
         uses: github/codeql-action/init@v4
         with: { languages: javascript-typescript }
       - uses: github/codeql-action/analyze@v4
+  e2e:
+    name: Playwright e2e (local harness, real frontend + core)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright e2e
+        run: npm run test:e2e
+      - name: Upload e2e screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e/artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 14

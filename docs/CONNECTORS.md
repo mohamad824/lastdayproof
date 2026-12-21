@@ -390,3 +390,25 @@ in the tenant. SEALED still additionally needs an inactive Atlassian
 account (jira/confluence/groups/shadowIdentities verified for the same
 person); no live person has been SEALED and Step 2 SEALED remains
 demo-scenario only. Tests: 262/262.
+
+
+## Live SEALED outcome (21 Dec 2026)
+
+The five-surface signed bundle above was submitted in
+mzul7734.atlassian.net and the live re-check returned SEALED 21/21
+for the labelled test leaver only (zero live sessions,
+test-manager attestation, receipt `d688b5f9…`);
+no real employee has been SEALED. Supersedes the "no live person has been SEALED"
+statements in the dated sections above. For a real exit
+sessionsDevices — **UNVERIFIED live**; apiTokens — **UNVERIFIED
+live**; automation — **UNVERIFIED live**; credentialExposure —
+**UNVERIFIED live**; delegatedAccess — **UNVERIFIED live** until
+that person's signed evidence is submitted and re-checked. Live
+test-group proof unchanged: group
+`lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
+auth0-free-tenant-kit: Enterprise-plan boundary for session
+endpoints. auth0-four-surfaces READY 5/5 (labelled test leaver).
+local-test-idp proofs are not production Okta. Access
+Resurrection Detector: never-revoked vs resurrection,
+`proof:resurrection-local`.

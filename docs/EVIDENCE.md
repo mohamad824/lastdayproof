@@ -1,7 +1,8 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-Deployed production version: 4.13.1
+Deployed production version: 5.16.0
 Repo version: 4.13.1
+Current suite: 307/307 tests. Repo carries security fixes + frontend honesty-text sync after production v5.16.0 — deploy pending (no deploy performed for that change; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
 
 - Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
   (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
@@ -954,3 +955,63 @@ Auth0 test artifacts, test-manager attestation. **SEALED live is
 still unproven** until the fresh bundle is resubmitted in the tenant
 (exitId EXIT-SEALED-TEST, attestor/revoker blank, checksum above) and
 the re-check returns SEALED 21/21.
+
+
+## Live SEALED 21/21 — labelled test leaver (21 Dec 2026, current state)
+
+Supersedes the UNVERIFIED 20/21 record and every earlier "SEALED
+live still unproven" statement above. The fresh attested bundle
+(canonical SHA-256
+`741c922ef1466ead739b4f7828f2249e5bb39dd0c2285611dd059e3c6ab1c03d`,
+verified locally against the stored bundle file by checksum only)
+was resubmitted in the live tenant mzul7734.atlassian.net as
+`EXIT-SEALED-TEST` and the re-check returned **SEALED 21/21**,
+receipt `d688b5f9…`. Scope: labelled test leaver only — suspended
+test account, groups emptied, signed five-surface Auth0 bundle
+bound to its accountId, Auth0 test artifacts with zero live
+sessions, test-manager attestation. Not a real employee, not a
+production tenant; no real employee has been SEALED. For a real
+exit sessionsDevices — **UNVERIFIED live**; apiTokens —
+**UNVERIFIED live**; automation — **UNVERIFIED live**;
+credentialExposure — **UNVERIFIED live**; delegatedAccess —
+**UNVERIFIED live** until signed evidence bound to that person is
+submitted and re-checked. Step 2 SEALED remains demo-scenario
+only. Live test-group proof unchanged: group
+`lastdayproof-test-20261219124615`, membership OPEN before removal,
+verified absent after, VERIFIED-REVOKED receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
+Demo video: https://youtu.be/rO4c173HZu4. Authenticated external
+MCP tools/list PROVEN on mzul7734.atlassian.net (exactly 4 tools).
+Real IdP production run not proven: Auth0 artifacts are a
+non-production test tenant; local-test-idp proofs are not
+production Okta/Entra/Google. auth0-free-tenant-kit boundary:
+Enterprise-plan entitlements for session endpoints;
+auth0-four-surfaces READY 5/5 for the labelled test leaver.
+Access Resurrection Detector: never-revoked distinguished from
+resurrection, `proof:resurrection-local`, local-test-idp label.
+Clean-site claim: brand-new mzul7734.atlassian.net, not an empty
+tenant. Checklist proof: `proof:checklist`. Headless click test:
+test/frontend-click.test.js; not click-verified in the live tenant
+UI for the grouped demo buttons. Alternate-path scenarios:
+alternate-path-open, alternate-path-resurrected,
+alternate-path-revoked, alternate-path-revoked-unverified.
+
+## Testing hardening (21 Dec 2026, deploy pending)
+
+Current suite: 307/307 tests (301 + 6 security regressions:
+shadow known-identity display-name/email-lookalike exclusion,
+manager-attestation revoker/admin self-attestation by email,
+empty receipt chain, bundle checksum tamper, e2e SHA-256 shim
+vectors). Fixes are repo-only after production v5.16.0 — deploy
+pending, production unchanged, no manifest/scope/installation-link
+change. Playwright e2e: `npm run test:e2e`, 2 tests, real frontend
++ real core engine in Chromium, mocked Forge bridge/react, local
+harness only, not live Atlassian proof, screenshots in
+e2e/artifacts (gitignored). Evidence verifier:
+`npm run verify:evidence` — receipt-chain/bundle/signed-evidence/
+attestation tamper copies under the OS temp dir are rejected;
+recorded artifacts above are checked present and scoped. GitHub
+Actions audit workflow now also runs Playwright e2e + evidence
+verifier on every push/PR. `npm audit` locally: registry proxy
+403 policy_denied, no result claimed; OSV-Scanner runs in CI.
+Guide: docs/TESTING.md.

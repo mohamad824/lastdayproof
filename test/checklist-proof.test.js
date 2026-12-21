@@ -45,7 +45,8 @@ test('checklist 4 ceiling: unproven critical surface caps at UNVERIFIED, SEALED 
   assert.equal(u.ceilingVerdict, 'UNVERIFIED');
   assert.equal(u.sealedDemoVerdict, 'SEALED');
   assert.match(u.sealedDemoLabel, /demo-scenario only/);
-  assert.match(u.sealedDemoLabel, /no live person has been SEALED/);
+  assert.match(u.sealedDemoLabel, /labelled test leaver only/);
+  assert.match(u.sealedDemoLabel, /no real employee has been SEALED/);
 });
 
 test('checklist 5 MCP probe: PRM 200 resource match, unauth tools/list 401, authenticated NOT proven', async () => {

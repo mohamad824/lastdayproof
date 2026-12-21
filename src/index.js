@@ -438,8 +438,9 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   if (signedAttestation) {
     const va = verifyManagerAttestation(signedAttestation, { exitId,
       leaverAccountId: user.accountId, leaverEmail: email,
-      revokerId: revoker.accountId, adminAccountId: principal,
-      adminEmail: admin.adminEmail });
+      revokerId: revoker.accountId,
+      revokerEmail: revoker.emailAddress || revokedByEmail || null,
+      adminAccountId: principal, adminEmail: admin.adminEmail });
     if (!va.ok) return { ok: false, accountId: user.accountId, error: va.error };
     attestation = { by: va.attestorId, email: va.attestorEmail,
       name: va.attestorName, at: va.attestedAt, method: 'signed-manager-attestation',
@@ -674,7 +675,7 @@ resolver.define('runResurrectionDetectorDemo', async ({ context }) => {
     note: 'Demo-scenario snapshots signed with an ephemeral demo key; ' +
       'not live proof. Live, sessionsDevices/apiTokens/automation/' +
       'credentialExposure/delegatedAccess remain UNVERIFIED without ' +
-      'signed connector evidence; no live person has been SEALED.' };
+      'signed connector evidence for a real exit. Live SEALED 21/21 was proven 21 Dec 2026 for a labelled test leaver only (Auth0 test artifacts, zero live sessions, test-manager attestation, receipt d688b5f9…); no real employee has been SEALED.' };
 });
 resolver.define('proofStatus', async ({ payload, context }) => {
   const exitId = payload?.exitId || 'EXIT-DEMO-JUDGE';

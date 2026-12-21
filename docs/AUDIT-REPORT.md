@@ -289,3 +289,30 @@ claimed, mock tests only (18 new). Real IdP/Admin API run not
 proven; sessionsDevices, apiTokens, automation, credentialExposure,
 delegatedAccess remain UNVERIFIED live; no live person SEALED.
 262/262 tests.
+
+
+## Sync 21 Dec 2026 (live SEALED test person + testing hardening)
+
+Production v5.16.0 deployed 21 Dec 2026, installations Up-to-date
+including mzul7734.atlassian.net. Live re-check returned SEALED
+21/21 for the labelled test leaver only (Auth0 test artifacts,
+zero live sessions, test-manager attestation, receipt
+`d688b5f9…`, bundle canonical SHA-256
+`741c922ef1466ead739b4f7828f2249e5bb39dd0c2285611dd059e3c6ab1c03d`);
+no real employee has been SEALED. Supersedes the dated
+no-live-SEALED entries above. For a real exit sessionsDevices,
+apiTokens, automation, credentialExposure, delegatedAccess remain
+UNVERIFIED live without signed evidence. Live test-group proof
+unchanged: group `lastdayproof-test-20261219124615`,
+VERIFIED-REVOKED receipt
+`ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
+Demo video: https://youtu.be/rO4c173HZu4. Real IdP production run
+not proven (Auth0 non-production test tenant; local-test-idp is
+not production Okta). auth0-free-tenant-kit Enterprise-plan
+boundary and auth0-four-surfaces READY 5/5 as recorded in
+docs/EVIDENCE.md. Current suite: 307/307 tests. Added after
+v5.16.0, deploy pending: security regressions + fixes (shadow
+exclusion, attestation separation of duties, empty chain),
+Playwright e2e local harness (`npm run test:e2e`, not live proof),
+evidence verifier (`npm run verify:evidence`, tamper rejection),
+CI e2e + verifier jobs. Docs: docs/TESTING.md.

@@ -184,6 +184,10 @@ export function chainReceipt(receipt, prevHash) {
   return chained;
 }
 export function verifyChain(receipts) {
+  // An empty chain proves nothing: never report VERIFIED for zero
+  // receipts (a deleted/truncated-to-empty chain must fail closed).
+  if (!Array.isArray(receipts) || receipts.length === 0)
+    return { ok: false, count: 0, results: [] };
   let prev = null; const results = [];
   for (const r of receipts) {
     const ok = receiptHashValid(r) && (r.prevHash || null) === prev;

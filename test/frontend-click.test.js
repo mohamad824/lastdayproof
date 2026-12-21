@@ -233,7 +233,7 @@ function resurrectionDemo(at) {
     note: 'Demo-scenario snapshots signed with an ephemeral demo key; ' +
       'not live proof. Live, sessionsDevices/apiTokens/automation/' +
       'credentialExposure/delegatedAccess remain UNVERIFIED without ' +
-      'signed connector evidence; no live person has been SEALED.' };
+      'signed connector evidence for a real exit. Live SEALED 21/21 was proven 21 Dec 2026 for a labelled test leaver only (Auth0 test artifacts, zero live sessions, test-manager attestation, receipt d688b5f9…); no real employee has been SEALED.' };
 }
 
 function fullInvoke(calls) {
@@ -324,12 +324,13 @@ test('headless click: alternate-path Step1/Step2/1b/2b invoke payload + rendered
 
   // Honesty labels are rendered before any click.
   const before = allText(root);
-  assert.match(before, /Five external surfaces — live status: UNVERIFIED \(all five\)/);
+  assert.match(before, /Five external surfaces — live status for a real employee: UNVERIFIED \(all five\)/);
   for (const s of ['sessionsDevices', 'apiTokens', 'automation',
     'credentialExposure', 'delegatedAccess'])
     assert.match(before, new RegExp(`${s} — live UNVERIFIED`));
   assert.match(before, /Step 2 SEALED, is demo-scenario only and is NOT live proof/);
-  assert.match(before, /No live person has been SEALED/);
+  assert.match(before, /Live SEALED 21\/21 was proven 21 Dec 2026 for a labelled test leaver only/);
+  assert.match(before, /no real employee has been SEALED/);
 
   for (const [label, scenario, verdict, score] of STEPS) {
     const button = root.findAllByType(components.Button)
@@ -345,7 +346,7 @@ test('headless click: alternate-path Step1/Step2/1b/2b invoke payload + rendered
     assert.ok(after.includes(`${score} rules passed`), `${scenario} renders ${score}`);
     assert.match(after, new RegExp(`DEMO-SCENARIO ONLY — not live proof: ${scenario}`));
     if (verdict === 'SEALED')
-      assert.match(after, /This SEALED is a labelled demo-scenario\. Live, sessionsDevices/);
+      assert.match(after, /This SEALED is a labelled demo-scenario\. Live SEALED 21\/21 was proven 21 Dec 2026 for a labelled test leaver only/);
   }
   await act(async () => { renderer.unmount(); });
 });
@@ -356,7 +357,7 @@ test('headless click: runCheck / runLiveCheck / runSignedConnectorDemo payloads 
   const before = allText(root);
   // Honest labels before any click; the UI claims no local-test-idp label.
   assert.match(before, /Signed-connector demo \(labelled, not a real IdP\)/);
-  assert.match(before, /Five external surfaces — live status: UNVERIFIED \(all five\)/);
+  assert.match(before, /Five external surfaces — live status for a real employee: UNVERIFIED \(all five\)/);
   assert.ok(!before.includes('local-test-idp'),
     'UI renders no local-test-idp label (local proof only, docs/EVIDENCE.md)');
 
@@ -417,7 +418,7 @@ test('headless click: verifyChain / Resurrection Watch / Access Resurrection Det
   const { renderer, root, components } = await renderApp(fullInvoke(calls));
   const before = allText(root);
   assert.match(before, /Access Resurrection Detector \(temporal\)/);
-  assert.match(before, /Demo only — not live proof; no live person has been SEALED/);
+  assert.match(before, /Demo only — not live proof\. Live SEALED 21\/21 was proven/);
 
   let after = await click(root, components, 'Verify receipt chain');
   assert.deepEqual(calls.at(-1),
@@ -441,8 +442,8 @@ test('headless click: verifyChain / Resurrection Watch / Access Resurrection Det
   assert.match(after, /shadowIdentities: shadowIdentities:demo-shadow-1 \[newly-appeared, first seen/);
   assert.match(after,
     /Receipt chain VERIFIED \(integrity only — not source truth\): control [0-9a-f]{64} → resurrected [0-9a-f]{64}/);
-  assert.match(after, /not live proof\. Live, sessionsDevices\/apiTokens\/automation\/credentialExposure\/delegatedAccess remain UNVERIFIED/);
-  assert.match(after, /no live person has been SEALED/);
+  assert.match(after, /not live proof\. Live SEALED 21\/21 was proven 21 Dec 2026 for a labelled test leaver only/);
+  assert.match(after, /no real employee has been SEALED/);
   await act(async () => { renderer.unmount(); });
 });
 

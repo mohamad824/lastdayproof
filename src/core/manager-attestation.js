@@ -16,8 +16,8 @@ export const managerAttestationEnvelope = payload =>
 
 const DAY = 864e5;
 export function verifyManagerAttestation(att, { exitId, leaverAccountId,
-  leaverEmail, revokerId, adminAccountId = null, adminEmail = null,
-  now = Date.now() } = {}) {
+  leaverEmail, revokerId, revokerEmail = null, adminAccountId = null,
+  adminEmail = null, now = Date.now() } = {}) {
   const p = att?.payload;
   if (!p || typeof p !== 'object')
     return { ok: false, error: 'managerAttestation.payload required' };
@@ -65,6 +65,15 @@ export function verifyManagerAttestation(att, { exitId, leaverAccountId,
   const attestorId = `manager:${email}`;
   if (revokerId && attestorId === revokerId)
     return { ok: false, error: 'attestor and revoker are the same identity; separation of duties requires two distinct people' };
+  // The signed attestorId (manager:<email>) never equals an Atlassian
+  // accountId, so identity comparison alone lets the revoker (or the
+  // submitting admin) sign their own manager attestation under their
+  // own email and fill both roles. Compare emails too: attestor must
+  // be a different person from revoker and from the submitting admin.
+  if (revokerEmail && email === String(revokerEmail).trim().toLowerCase())
+    return { ok: false, error: 'attestor email is the revoker email; separation of duties requires two distinct people' };
+  if (adminEmail && email === String(adminEmail).trim().toLowerCase())
+    return { ok: false, error: 'attestor email is the submitting admin email; the admin cannot attest as the manager' };
   return { ok: true, attestorId, attestorEmail: email,
     attestorName: p.attestorName || email, attestedAt: p.attestedAt,
     lastDay: p.lastDay, label: p.label || null,

@@ -135,7 +135,7 @@ export function unverifiedChecks() {
     tokensNoEvidence: tokens?.status || 'n/a',
     ceilingVerdict: ceiling.verdict,
     sealedDemoVerdict: sealedDemo.verdict,
-    sealedDemoLabel: 'demo-scenario only; no live person has been SEALED',
+    sealedDemoLabel: 'demo-scenario only; live SEALED 21/21 proven 21 Dec 2026 for a labelled test leaver only (zero live sessions, test-manager); no real employee has been SEALED',
     pass: noEvidence.status === 'unavailable' &&
       digestOnly.status === 'unavailable' &&
       emptyUnsigned.status === 'unavailable' &&
