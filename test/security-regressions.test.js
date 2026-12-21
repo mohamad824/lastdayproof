@@ -43,6 +43,62 @@ test('shadow: punctuation-lookalike of known email is NOT the known identity', (
   assert.equal(s.status, 'open'); // exact-name active candidate blocks
 });
 
+test('shadow: activated attestor recorded name excluded; name-borrowing lookalike still blocks', () => {
+  // 21 Dec 2026 live regression: EXIT-SEALED-TEST re-check fell from
+  // SEALED 21/21 to UNVERIFIED 20/21 after the attestor activated
+  // their account — Atlassian replaced the invited displayName
+  // (email local-part) with the real recorded name
+  // "Attester LastDayProof", email still hidden, and the known-role
+  // exclusion no longer matched. Exact recorded-name match with a
+  // hidden candidate email excludes; everything else still blocks.
+  const sealedLeaver = { name: 'mzul7734+sealed-lastdayproof',
+    email: 'mzul7734+sealed-lastdayproof@gmail.com',
+    accountId: '712020:leaver' };
+  const attestorKnown = [{ email: 'mzul7734+attester-lastdayproof@gmail.com',
+    displayName: 'Attester LastDayProof', role: 'attestor' }];
+  const s = correlateShadowIdentities(sealedLeaver,
+    [{ accountId: '712020:attester', displayName: 'Attester LastDayProof',
+       active: true }],
+    { source: 'atlassian-api', checkedAt: T, searched: ['lastdayproof'],
+      knownIdentities: attestorKnown });
+  assert.equal(s.status, 'verified');
+  assert.equal(s.evidence.knownIdentitiesExcluded.length, 1);
+  assert.equal(s.evidence.knownIdentitiesExcluded[0].role, 'attestor');
+  assert.match(s.evidence.knownIdentitiesExcluded[0].basis, /recorded on exit record/);
+  // Same display name but an exposed foreign email: not excluded.
+  const borrow = correlateShadowIdentities(sealedLeaver,
+    [{ accountId: '712020:shadow3', displayName: 'Attester LastDayProof',
+       emailAddress: 'someone.else@example.com', active: true }],
+    { source: 'atlassian-api', checkedAt: T, searched: ['lastdayproof'],
+      knownIdentities: attestorKnown });
+  assert.equal(borrow.evidence.knownIdentitiesExcluded.length, 0);
+  assert.notEqual(borrow.status, 'verified');
+  // Similar but not exact recorded name: still blocks.
+  const similar = correlateShadowIdentities(sealedLeaver,
+    [{ accountId: '712020:shadow4', displayName: 'Attester LastDayProof Jr',
+       active: true }],
+    { source: 'atlassian-api', checkedAt: T, searched: ['lastdayproof'],
+      knownIdentities: attestorKnown });
+  assert.equal(similar.evidence.knownIdentitiesExcluded.length, 0);
+  assert.equal(similar.status, 'unavailable');
+  // Recorded name + leaver's exact email: real duplicate, still blocks.
+  const dup = correlateShadowIdentities(sealedLeaver,
+    [{ accountId: '712020:shadow5', displayName: 'Attester LastDayProof',
+       emailAddress: 'mzul7734+sealed-lastdayproof@gmail.com', active: true }],
+    { source: 'atlassian-api', checkedAt: T, searched: ['lastdayproof'],
+      knownIdentities: attestorKnown });
+  assert.equal(dup.evidence.knownIdentitiesExcluded.length, 0);
+  assert.equal(dup.status, 'open');
+  // A name-only known entry (no accountId/email) never excludes.
+  const nameOnly = correlateShadowIdentities(sealedLeaver,
+    [{ accountId: '712020:attester', displayName: 'Attester LastDayProof',
+       active: true }],
+    { source: 'atlassian-api', checkedAt: T, searched: ['lastdayproof'],
+      knownIdentities: [{ displayName: 'Attester LastDayProof', role: 'attestor' }] });
+  assert.equal(nameOnly.evidence.knownIdentitiesExcluded.length, 0);
+  assert.equal(nameOnly.status, 'unavailable');
+});
+
 const makeAttestation = (attestorEmail) => {
   const payload = { exitId: 'EXIT-SEALED-TEST',
     leaverAccountId: 'acct-leaver', leaverEmail: 'leaver@example.com',

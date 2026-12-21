@@ -92,6 +92,20 @@ export function correlateShadowIdentities(employee, candidates, { source, checke
           (norm(u.displayName) === norm(kEmail) ||
            norm(u.displayName) === norm(localPart(kEmail))))
         return { role: k.role || 'known-identity', basis: 'displayName exactly matches known role identity email/local-part (candidate email hidden by Atlassian)' };
+      // Recorded displayName basis (21 Dec 2026 regression): an invited
+      // attestor's displayName is the email local-part, so the basis
+      // above excluded them; once the attestor activates the account
+      // Atlassian shows the real name recorded on the exit record
+      // (attestation.name, e.g. "Attester LastDayProof") with the email
+      // still hidden, and the same known person suddenly blocked SEALED
+      // as a low-confidence candidate. Exact recorded-name match only,
+      // only when the candidate email is hidden (an exposed foreign
+      // email cannot borrow the name), and only for a known identity
+      // that also carries an accountId or email on the record — a
+      // name-only known entry never excludes anyone.
+      if ((k.accountId || kEmail) && k.displayName && !u.emailAddress &&
+          u.displayName && norm(u.displayName) === norm(k.displayName))
+        return { role: k.role || 'known-identity', basis: 'displayName exactly matches known role identity name recorded on exit record (candidate email hidden by Atlassian)' };
     }
     return null;
   };

@@ -134,11 +134,14 @@ async function liveRecord(record) {
     // Distinct named role identities are not shadow candidates (exact
     // match only, exclusions listed in shadow evidence).
     knownIdentities: [
-      { accountId: record.revokedBy, email: record.revokedByEmail, role: 'revoker' },
+      { accountId: record.revokedBy, email: record.revokedByEmail,
+        displayName: record.revokedByName, role: 'revoker' },
       { accountId: String(record.attestation?.by || '').includes(':') ? null : record.attestation?.by,
-        email: record.attestation?.email, role: 'attestor' },
+        email: record.attestation?.email,
+        displayName: record.attestation?.name, role: 'attestor' },
       { accountId: record.adminBinding?.adminAccountId,
-        email: record.adminBinding?.adminEmail, role: 'submitting-admin' },
+        email: record.adminBinding?.adminEmail,
+        displayName: record.adminBinding?.adminName, role: 'submitting-admin' },
       { accountId: record.submittedBy, role: 'submitter' },
       { accountId: record.ownerAccountId, role: 'record-owner' },
     ] });
