@@ -893,3 +893,25 @@ still blocks as a real duplicate path, and human accounts
 block. Tests 298/298, check:docs ok, forge lint clean, production
 v5.15.0 deployed 21 Dec 2026. Live SEALED still requires the tenant submit +
 re-check verdict; not claimed here.
+
+## Live SEALED attempt — UNVERIFIED 20/21, fix deployed (21 Dec 2026)
+
+The accountId-bound, manager-attested bundle for the suspended test
+leaver (`mzul7734+sealed-lastdayproof@gmail.com`, groups emptied) was
+submitted in the live tenant mzul7734.atlassian.net as
+`EXIT-SEALED-TEST`. Progression on 21 Dec 2026: UNVERIFIED 19/21
+checked 2026-12-21T05:32:50.987Z, receipt
+`94269497a06ceb6a67b057eff5e794a15fc1919b199ac4048e9fa7674b6b1fea`
+(shadow + sessionsDevices failing); after the v5.14.0 fix and a fresh
+Auth0 bundle (checkedAt 2026-12-21T05:34:36.354Z, READY 5/5),
+UNVERIFIED 20/21 checked 2026-12-21T05:36:48.572Z, receipt
+`4aa1a4e1f3d7c5b6e472798c988d2f87275ad1d5d3fb8d6385b0869517557142` —
+every rule passing except `shadow_identities_cleared`, whose sole
+candidate was this Forge app's own non-human "LastDayProof" account
+(`accountType: app`). The v5.15.0 app-account exclusion above was
+deployed for exactly that candidate. Honest scope unchanged:
+labelled test leaver, Auth0 test artifacts with zero prior live
+sessions, test-manager attestation; not a real employee, not a
+production tenant. **SEALED live is still unproven** until the same
+fresh bundle is resubmitted in the tenant and the re-check returns
+SEALED 21/21; this section records 20/21, not SEALED.
