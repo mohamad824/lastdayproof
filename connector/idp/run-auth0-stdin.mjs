@@ -19,13 +19,18 @@ import { generateConnectorKeyPair }
 
 const mode = process.argv[2] || '--run';
 const outPath = process.argv[3] || null;
+// --run-token: stdin carries a short-lived Management API token minted
+// by the Secure-Vault connector helper, so the client secret itself
+// never reaches this process at all.
+const tokenMode = mode === '--run-token';
 let secret = '';
 process.stdin.setEncoding('utf8');
 for await (const chunk of process.stdin) secret += chunk;
 secret = secret.trim();
 if (!secret) {
   console.error(JSON.stringify({ ok: false,
-    error: 'Auth0 M2M client secret missing on stdin' }));
+    error: tokenMode ? 'Auth0 Management API token missing on stdin'
+      : 'Auth0 M2M client secret missing on stdin' }));
   process.exit(2);
 }
 const keys = generateConnectorKeyPair();
@@ -33,7 +38,9 @@ const env = {
   AUTH0_DOMAIN: process.env.AUTH0_DOMAIN,
   AUTH0_CONFIRM_NON_PRODUCTION_TENANT: '1',
   AUTH0_M2M_CLIENT_ID: process.env.AUTH0_M2M_CLIENT_ID,
-  AUTH0_M2M_CLIENT_SECRET: secret,
+  ...(tokenMode
+    ? { AUTH0_MANAGEMENT_API_TOKEN: secret }
+    : { AUTH0_M2M_CLIENT_SECRET: secret }),
   AUTH0_TEST_USER_EMAIL: process.env.AUTH0_TEST_USER_EMAIL,
   AUTH0_TEST_USER_PASSWORD: randomBytes(24).toString('base64url'),
   SUBJECT_ACCOUNT_ID: process.env.SUBJECT_ACCOUNT_ID ||
@@ -48,8 +55,9 @@ if (mode === '--check') {
     null, 2));
   process.exit(plan.ready ? 0 : 1);
 }
-if (mode !== '--run') {
-  console.error('usage: run-auth0-stdin.mjs [--check|--run] [out.json]');
+if (mode !== '--run' && mode !== '--run-token') {
+  console.error('usage: run-auth0-stdin.mjs ' +
+    '[--check|--run|--run-token] [out.json]');
   process.exit(2);
 }
 const result = await runFreeTenantProof(env);
