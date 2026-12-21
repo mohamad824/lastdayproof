@@ -86,6 +86,38 @@ test('shadow: known revoker/attestor/admin exact-match excluded, listed; unknown
     { source: 'atlassian-api', checkedAt: T, searched: ['mzul7734'], knownIdentities: known });
   assert.equal(dup.status, 'open');
 });
+test('shadow: non-human app account excluded listed; app with leaver email still blocks; human namesake still blocks', () => {
+  // Live 19/21: Jira user search returns this Forge app's own user
+  // "LastDayProof" (accountType app); the invited leaver displayName is
+  // the email local-part, whose tokens include "lastdayproof", so the
+  // app itself flagged low-confidence and SEALED was unreachable.
+  const leaver = { name: 'mzul7734+sealed-lastdayproof',
+    email: 'mzul7734+sealed-lastdayproof@gmail.com', accountId: '712020:leaver' };
+  const app = { accountId: '557058:app', displayName: 'LastDayProof',
+    accountType: 'app', active: true };
+  const s = correlateShadowIdentities(leaver, [app],
+    { source: 'atlassian-api', checkedAt: T, searched: ['lastdayproof'] });
+  assert.equal(s.status, 'verified');
+  assert.equal(s.evidence.appAccountsExcluded.length, 1);
+  assert.equal(s.evidence.appAccountsExcluded[0].displayName, 'LastDayProof');
+  assert.match(s.detail, /non-human app account/);
+  // An app account carrying the leaver's exact email is a real
+  // duplicate path and still blocks, never excluded.
+  const dup = correlateShadowIdentities(leaver,
+    [{ ...app, emailAddress: 'mzul7734+sealed-lastdayproof@gmail.com' }],
+    { source: 'atlassian-api', checkedAt: T, searched: ['lastdayproof'] });
+  assert.equal(dup.status, 'open');
+  assert.equal(dup.evidence.appAccountsExcluded.length, 0);
+  // A human (atlassian/customer/unknown type) with the same display
+  // name is NOT excluded by the app rule.
+  for (const accountType of ['atlassian', 'customer', undefined]) {
+    const human = correlateShadowIdentities(leaver,
+      [{ accountId: '712020:human', displayName: 'LastDayProof', accountType, active: true }],
+      { source: 'atlassian-api', checkedAt: T, searched: ['lastdayproof'] });
+    assert.equal(human.status, 'unavailable', String(accountType));
+    assert.equal(human.evidence.appAccountsExcluded.length, 0);
+  }
+});
 test('session: ACTIVE item open; all REVOKED verified; missing type UNVERIFIED', () => {
   const mk = items => sessionSurface(signed('sessionsDevices', 'idp', 'idp-connector', items), T, opts);
   const all = SESSION_TYPES.map(type => ({ type, status: 'REVOKED', revokedAt: T }));

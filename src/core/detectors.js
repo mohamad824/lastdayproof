@@ -55,6 +55,17 @@ export function correlateShadowIdentities(employee, candidates, { source, checke
   // email match for the leaver still blocks: that is a real duplicate.
   const known = (knownIdentities || []).filter(k => k && (k.accountId || k.email));
   const knownExcluded = [];
+  // Non-human app accounts (accountType 'app', e.g. this Forge app's own
+  // "LastDayProof" user) are not duplicate/alias people: Jira user search
+  // returns them, and a leaver whose invited displayName is the email
+  // local-part ("mzul7734+sealed-lastdayproof") token-matches the app
+  // name, flagging the app itself as a low-confidence shadow candidate
+  // and making SEALED unreachable. App access is governed by the
+  // automation/apiTokens/delegated surfaces, not shadow identity.
+  // Excluded app accounts are listed in the evidence, never silently
+  // dropped; an app account carrying the leaver's exact email or a
+  // recorded alias still blocks as a real duplicate path.
+  const appExcluded = [];
   const knownMatch = u => {
     for (const k of known) {
       if (k.accountId && u.accountId === k.accountId)
@@ -78,12 +89,19 @@ export function correlateShadowIdentities(employee, candidates, { source, checke
         active: u.active !== false, role: km.role, basis: km.basis });
       continue;
     }
-    const evidence = [];
-    let confidence = null;
     const sameEmail = email && norm(u.emailAddress) === norm(email);
-    const sameName = name && norm(u.displayName) === norm(name);
     const aliasHit = aliases.has(norm(u.emailAddress)) || aliases.has(norm(localPart(u.emailAddress))) ||
       aliases.has(norm(u.displayName));
+    if (String(u.accountType || '').toLowerCase() === 'app' && !sameEmail && !aliasHit) {
+      appExcluded.push({ accountId: u.accountId,
+        displayName: u.displayName || null, emailAddress: u.emailAddress || null,
+        active: u.active !== false, accountType: u.accountType,
+        basis: 'non-human app account (accountType=app), not a duplicate/alias person; app access is governed by automation/apiTokens/delegated surfaces' });
+      continue;
+    }
+    const evidence = [];
+    let confidence = null;
+    const sameName = name && norm(u.displayName) === norm(name);
     const localTokens = tokens.length && tokens.every(t => norm(localPart(u.emailAddress)).includes(t));
     const someToken = tokens.some(t => norm(localPart(u.emailAddress)).includes(t) ||
       norm(u.displayName).includes(t));
@@ -122,14 +140,15 @@ export function correlateShadowIdentities(employee, candidates, { source, checke
     `${i.identity.emailAddress ? ' <' + i.identity.emailAddress + '>' : ''} [confidence=${i.confidence}; ${i.relationshipEvidence.join('; ')}]`;
   if (blocking.length) return { status: 'open', access: 'active', source, checkedAt,
     detail: `${blocking.length} active shadow-identity candidate(s), not proven same person: ${blocking.map(fmt).join(', ')}`,
-    evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded } };
+    evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded, appAccountsExcluded: appExcluded } };
   if (review.length) return { status: 'unavailable', access: 'unknown', source, checkedAt,
     detail: `${review.length} low-confidence identity candidate(s) need human review before SEALED: ${review.map(fmt).join(', ')}`,
-    evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded } };
+    evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded, appAccountsExcluded: appExcluded } };
   return { status: 'verified', access: 'revoked', source, checkedAt,
     detail: `identity correlation over searched ${JSON.stringify(searched || [])} found no active duplicate/alias candidate` +
-      (knownExcluded.length ? ` (${knownExcluded.length} known role identit${knownExcluded.length === 1 ? 'y' : 'ies'} excluded by exact match, listed in evidence: ${knownExcluded.map(k => `${k.displayName || k.accountId} [${k.role}]`).join(', ')})` : ''),
-    evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded } };
+      (knownExcluded.length ? ` (${knownExcluded.length} known role identit${knownExcluded.length === 1 ? 'y' : 'ies'} excluded by exact match, listed in evidence: ${knownExcluded.map(k => `${k.displayName || k.accountId} [${k.role}]`).join(', ')})` : '') +
+      (appExcluded.length ? ` (${appExcluded.length} non-human app account(s) excluded, listed in evidence: ${appExcluded.map(k => k.displayName || k.accountId).join(', ')})` : ''),
+    evidence: { identities, searched: searched || [], knownIdentitiesExcluded: knownExcluded, appAccountsExcluded: appExcluded } };
 }
 
 // --- Shared authorized-evidence gate -------------------------------------

@@ -874,3 +874,22 @@ READY 5/5; fresh attested bundle regenerated (labelled test-manager
 attestation, test leaver scope unchanged). Tests 297/297,
 check:docs ok. Live SEALED still requires the tenant submit +
 re-check verdict; not claimed here.
+
+## App-account shadow fix (21 Dec 2026)
+
+Deeper cause of the remaining shadow candidate: Jira user search
+returns non-human app accounts, including this Forge app's own
+"LastDayProof" user (`accountType: app`). The invited leaver's
+displayName is the email local-part (`mzul7734+sealed-lastdayproof`),
+whose tokens include "lastdayproof", so identity correlation flagged
+the app itself as a low-confidence shadow candidate. Fix: candidates
+with `accountType: app` are excluded as non-human (not a
+duplicate/alias person; app access is governed by the
+automation/apiTokens/delegated surfaces), every exclusion listed in
+the shadow evidence (`appAccountsExcluded`) and named in the detail.
+An app account carrying the leaver's exact email or a recorded alias
+still blocks as a real duplicate path, and human accounts
+(atlassian/customer/unknown type) with the same display name still
+block. Tests 298/298, check:docs ok, forge lint clean, production
+v5.15.0 deployed 21 Dec 2026. Live SEALED still requires the tenant submit +
+re-check verdict; not claimed here.
