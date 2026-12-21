@@ -146,6 +146,12 @@ export function checkConsistency(root = process.cwd()) {
         !/zero live sessions/.test(text) ||
         !/no live person has been SEALED/.test(text))
       problems.push(`${name} missing Auth0 live-run scope (VERIFIED-REVOKED / zero live sessions / no live SEALED)`);
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
+      ['CONNECTORS', connectors]])
+    if (!text.includes('auth0-four-surfaces') ||
+        !/READY 5\/5/.test(text) ||
+        !/no live person has been SEALED/.test(text))
+      problems.push(`${name} missing Auth0 four-surface READY 5/5 scope`);
   const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click',
     'as supporting evidence', 'verified live UI states', 'draft for distribution', '40 attack scenarios'];
   const privacy = read('docs/PRIVACY.md');

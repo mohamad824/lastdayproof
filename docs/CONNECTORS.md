@@ -354,3 +354,39 @@ live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
 only; no live person has been SEALED. Live test-group proof unchanged:
 group `lastdayproof-test-20261219124615`, VERIFIED-REVOKED receipt
 `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac`.
+
+## Auth0 four surfaces — signed evidence READY 5/5 (21 Dec 2026)
+
+Cause of the remaining gap: apiTokens, automation, credentialExposure
+and delegatedAccess had never had signed evidence submitted from a real
+external system. `connector/idp/auth0-four-surfaces.mjs`
+(`npm run idp:auth0-four-surfaces`, Management API token on stdin only,
+private_key_jwt auth, no client secret) now creates labelled test
+artifacts in the same non-production Auth0 tenant
+`dev-dtmnb0pir7p41xfg.us.auth0.com`, inventories, revokes, reads back
+and signs each surface through the production gate: apiTokens =
+client-grant deleted + read-back absent (consent-grant creation via
+Management API is 404, verified live); automation = Auth0 Action
+created (never bound), deleted + read-back absent; credentialExposure
+= client credential deleted + GET 404 (secret discarded, metadata
+only); delegatedAccess = role assigned to the labelled test leaver,
+unassigned/deleted + roles/organizations read-back. Recorded run
+2026-12-21T03:54:39Z: before counts 1/1/1/1, all four gates
+`verified`, combined with the sessionsDevices Auth0 evidence the
+five-surface preflight is **READY 5/5** (sessionsDevices, apiTokens,
+automation, credentialExposure, delegatedAccess). Digests: apiTokens
+`637391d38a5f1503d13f84f9dd9e97e552f8807a31a89f1ea7c382e8f9d948b7`,
+automation `c83295ff919c27e30b4d4b1a6e38f0de81c0be22e0c313068a7ed2effcf6f084`,
+credentialExposure `e4198a636c1170305fbf818f1d70469172a7dca80623db743757049bd67e52c9`,
+delegatedAccess `530e76693d493c5a2bf0963989b6a4d0220bfb5536f0420f879f5c5d8e6d5d0e`.
+Honest scope: Auth0 artifacts for a labelled test leaver — not
+Atlassian API tokens/automation ownership, not a secret-manager or
+mailbox inventory, not a real employee. For a live Atlassian person
+apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED live**;
+credentialExposure — **UNVERIFIED live**; delegatedAccess —
+**UNVERIFIED live**; sessionsDevices — **UNVERIFIED live** until
+evidence bound to that person's accountId is submitted and re-checked
+in the tenant. SEALED still additionally needs an inactive Atlassian
+account (jira/confluence/groups/shadowIdentities verified for the same
+person); no live person has been SEALED and Step 2 SEALED remains
+demo-scenario only. Tests: 257/257.
