@@ -71,6 +71,7 @@ test('four Auth0 surfaces verified through production gates, no secret leak',
     const r = await runFourSurfaces({
       baseUrl: 'https://tenant.us.auth0.com', token: 't',
       clientId: 'm2m', email: 'x+lastdayproof-test@example.com',
+      subjectAccountId: 'acct-test-9',
       fetchImpl: mockFetch(), suffix: 'test' });
     assert.equal(r.ok, true);
     assert.deepEqual(Object.values(r.gates),
@@ -81,6 +82,7 @@ test('four Auth0 surfaces verified through production gates, no secret leak',
 test('non-test email refused before any write', async () => {
   await assert.rejects(runFourSurfaces({
     baseUrl: 'https://tenant.us.auth0.com', token: 't', clientId: 'm2m',
-    email: 'real@example.com', fetchImpl: mockFetch() }),
+    email: 'real@example.com', subjectAccountId: 'acct-test-9',
+    fetchImpl: mockFetch() }),
     /lastdayproof-test/);
 });

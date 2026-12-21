@@ -38,8 +38,10 @@ export const SOURCE = 'auth0-management-api';
 const enc = encodeURIComponent;
 
 export async function runFourSurfaces({ baseUrl, token, clientId, email,
-  subjectAccountId = 'lastdayproof-test-leaver', fetchImpl = fetch,
+  subjectAccountId, fetchImpl = fetch,
   now = () => new Date().toISOString(), suffix }) {
+  if (!subjectAccountId || subjectAccountId === 'lastdayproof-test-leaver')
+    throw new Error('SUBJECT_ACCOUNT_ID (real Atlassian accountId) required; placeholder binding cannot seal a person');
   const tag = suffix || randomBytes(4).toString('hex');
   const steps = [];
   const step = (action, detail) => steps.push({ action, detail, at: now() });
@@ -281,8 +283,7 @@ if (process.argv[1] &&
       clientId: process.env.AUTH0_M2M_CLIENT_ID,
       email: process.env.AUTH0_TEST_USER_EMAIL ||
         'x+lastdayproof-test@example.com',
-      subjectAccountId: process.env.SUBJECT_ACCOUNT_ID ||
-        'lastdayproof-test-leaver' });
+      subjectAccountId: process.env.SUBJECT_ACCOUNT_ID });
     // Combine with a fresh sessionsDevices bundle if supplied, then
     // preflight all five through the production gate.
     let preflight = null;

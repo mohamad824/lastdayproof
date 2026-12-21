@@ -41,7 +41,7 @@ import { runTestGroupProof, buildTestGroupReceipt,
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const HOST = ['Button', 'Code', 'Heading', 'Inline', 'Lozenge',
-  'SectionMessage', 'Spinner', 'Stack', 'Text'];
+  'SectionMessage', 'Spinner', 'Stack', 'Text', 'TextArea', 'Textfield'];
 
 function loadApp(invoke, view) {
   const src = readFileSync(new URL('../src/frontend/index.jsx', import.meta.url), 'utf8');

@@ -17,6 +17,7 @@ import { stripSecrets, SESSION_TYPES } from './core/detectors.js';
 import { generateConnectorKeyPair, buildSignedEvidence, completenessFor } from './core/signed-evidence.js';
 import { runTestGroupProof, buildTestGroupReceipt, TEST_GROUP_CHAIN_ID } from './test-group-proof.js';
 import { buildAccessSnapshot, detectResurrection, establishBaseline } from './core/resurrection.js';
+import { validateSealedBundle } from './core/sealed-bundle.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -274,6 +275,52 @@ resolver.define('runLiveCheck', async ({ context }) => {
   const index = (await kvs.get('exit-index')) || [];
   if (!index.includes('EXIT-LIVE-CHECK')) await kvs.set('exit-index', [...index, 'EXIT-LIVE-CHECK']);
   return runCheck(await liveRecord(record), context);
+});
+
+// SEALED path: resolve the leaver by email via Jira user search (real
+// accountId, never caller-supplied), require inactive, validate the
+// signed 5-surface bundle is bound to that accountId, register the exit
+// record, then re-check live. Any mismatch fails closed, nothing stored.
+resolver.define('submitSealedBundle', async ({ payload, context }) => {
+  const principal = principalOf(context);
+  if (!principal) return { ok: false, error: 'Signed-in principal required.' };
+  const email = String(payload?.email || '').trim().toLowerCase();
+  if (!email.includes('@')) return { ok: false, error: 'leaver email required' };
+  let bundle = payload?.bundle;
+  if (typeof bundle === 'string') { try { bundle = JSON.parse(bundle); }
+    catch { return { ok: false, error: 'bundle is not valid JSON' }; } }
+  const res = await api.asUser().requestJira(route`/rest/api/3/user/search?query=${email}`);
+  if (res.status >= 400) return { ok: false, error: `user search HTTP ${res.status}` };
+  const users = await res.json().catch(() => []);
+  const user = (Array.isArray(users) ? users : []).find(u =>
+    String(u.emailAddress || '').toLowerCase() === email);
+  if (!user?.accountId) return { ok: false,
+    error: `no Jira user with email ${email}; accountId cannot be bound` };
+  if (user.active !== false) return { ok: false,
+    error: `leaver ${email} (${user.accountId}) still active; suspend first` };
+  const v = validateSealedBundle(bundle, user.accountId);
+  if (!v.ok) return { ok: false, accountId: user.accountId, error: v.error };
+  const exitId = payload?.exitId || 'EXIT-SEALED-TEST';
+  const existing = await kvs.get(`exit:${exitId}`);
+  const reg = authorizeRegistration(existing, principal, exitId);
+  if (!reg.ok) return { ok: false, error: reg.error, forbidden: true };
+  const record = { id: exitId,
+    employee: { name: user.displayName || email, accountId: user.accountId,
+      email },
+    ownerAccountId: reg.ownerAccountId, authorizedAccountIds: [],
+    employmentStatus: 'ended',
+    lastDay: new Date(Date.now() - 864e5).toISOString(),
+    attestation: { by: principal }, revokedBy: principal,
+    issueKey: null, lineage: [], scope: { included: LIVE_SCOPE, excluded: [] },
+    externalEvidence: sanitizeEvidence(bundle.externalEvidence),
+    trustedConnectors: sanitizeTrustedConnectors(
+      bundle.trustedConnectors ||
+      (bundle.trustedConnector ? [bundle.trustedConnector] : [])) };
+  await kvs.set(`exit:${exitId}`, record);
+  const index = (await kvs.get('exit-index')) || [];
+  if (!index.includes(exitId)) await kvs.set('exit-index', [...index, exitId]);
+  const checked = await runCheck(await liveRecord(record), context);
+  return { ok: true, exitId, accountId: user.accountId, ...checked };
 });
 resolver.define('runDemoScenario', async ({ payload, context }) =>
   runCheck(demoRecord(payload?.scenario), context));

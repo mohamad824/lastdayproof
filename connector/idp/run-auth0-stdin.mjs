@@ -43,8 +43,7 @@ const env = {
     : { AUTH0_M2M_CLIENT_SECRET: secret }),
   AUTH0_TEST_USER_EMAIL: process.env.AUTH0_TEST_USER_EMAIL,
   AUTH0_TEST_USER_PASSWORD: randomBytes(24).toString('base64url'),
-  SUBJECT_ACCOUNT_ID: process.env.SUBJECT_ACCOUNT_ID ||
-    'lastdayproof-test-leaver',
+  SUBJECT_ACCOUNT_ID: process.env.SUBJECT_ACCOUNT_ID,
   CONNECTOR_PRIVATE_KEY_PEM: keys.privateKey,
   CONNECTOR_PUBLIC_KEY: keys.publicKey,
 };

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Button, Code, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
+import ForgeReconciler, { Button, Code, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text, TextArea, Textfield } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 
 const appearance = { SEALED: 'success', OPEN: 'removed', UNVERIFIED: 'moved', RESURRECTED: 'removed' };
@@ -49,6 +49,8 @@ const App = () => {
   const [proof, setProof] = useState(null);
   const [chain, setChain] = useState(null);
   const [detector, setDetector] = useState(null);
+  const [sealedEmail, setSealedEmail] = useState('');
+  const [sealedBundle, setSealedBundle] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { view.getContext().then(c => setModuleKey(c.moduleKey || '')); }, []);
   const run = async (key, payload) => { setBusy(true);
@@ -76,6 +78,13 @@ const App = () => {
           <Text>Signed-connector demo (labelled, not a real IdP): generates an ephemeral Ed25519 connector keypair server-side, registers the public key, signs demo session/credential/delegated/token/automation inventories, and verifies them through the production signature + completeness gate on the live check. Proves the signed-evidence path end-to-end; real proof needs your IdP/admin connector (docs/CONNECTORS.md).</Text>
           <Button isDisabled={busy} onClick={() => run('runSignedConnectorDemo')}>
             Run signed-connector demo (labelled)
+          </Button>
+          <Heading size="medium">SEALED: submit accountId-bound evidence</Heading>
+          <Text>Leaver email is resolved server-side to the real Atlassian accountId; the leaver must already be inactive/suspended. Paste the signed 5-surface bundle JSON (externalEvidence + trustedConnectors) generated with SUBJECT_ACCOUNT_ID set to that accountId. Placeholder-bound evidence is rejected; verdict comes from the live re-check.</Text>
+          <Textfield placeholder="leaver email" value={sealedEmail} onChange={e => setSealedEmail(e.target.value)} />
+          <TextArea placeholder="signed bundle JSON" value={sealedBundle} onChange={e => setSealedBundle(e.target.value)} />
+          <Button isDisabled={busy} onClick={() => run('submitSealedBundle', { email: sealedEmail, bundle: sealedBundle })}>
+            Submit bundle + re-check SEALED
           </Button>
           <Heading size="medium">Live revoked-access proof (real tenant, not demo)</Heading>
           <Text>Creates a throwaway group named lastdayproof-test-* on this site, adds only you (the signed-in principal), reads membership back two ways (your group list and the group's member list; groups surface OPEN), removes you, reads back both ways again (verified: membership revoked), deletes the group, and reads your groups once more (name absent). Every run issues a hash-chained receipt on the EXIT-TEST-GROUP-PROOF chain — document the receipt hash below. Needs site administration; a 403 is reported honestly. Surface-level proof only — it does not seal any person's overall exit, no account is deleted, and no Admin API or IdP credential is used or claimed.</Text>
