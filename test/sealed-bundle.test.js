@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateSealedBundle, SEALED_SURFACES }
+import { validateSealedBundle, SEALED_SURFACES, validateSeparation, normalizeExitId }
   from '../src/core/sealed-bundle.js';
 const bundle = subject => ({ trustedConnectors: [{ connectorId: 'c' }],
   externalEvidence: Object.fromEntries(SEALED_SURFACES.map(s =>
@@ -17,3 +17,17 @@ test('placeholder accountId rejected', () =>
 test('missing surface rejected', () => {
   const b = bundle('acct-9'); delete b.externalEvidence.automation;
   assert.match(validateSealedBundle(b, 'acct-9').error, /automation/); });
+
+test('separation: distinct attestor/revoker, neither leaver, accepted', () =>
+  assert.equal(validateSeparation({ attestorId: 'mgr', revokerId: 'it', leaverId: 'gone' }).ok, true));
+test('separation: same person both roles rejected (old submit bug)', () => {
+  const r = validateSeparation({ attestorId: 'principal', revokerId: 'principal', leaverId: 'gone' });
+  assert.equal(r.ok, false); assert.match(r.error, /separation of duties/); });
+test('separation: self-attestation and self-revocation rejected', () => {
+  assert.equal(validateSeparation({ attestorId: 'gone', revokerId: 'it', leaverId: 'gone' }).ok, false);
+  assert.equal(validateSeparation({ attestorId: 'mgr', revokerId: 'gone', leaverId: 'gone' }).ok, false);
+  assert.equal(validateSeparation({ revokerId: 'it', leaverId: 'gone' }).ok, false); });
+test('exitId normalized and validated', () => {
+  assert.equal(normalizeExitId(' exit-sealed-test '), 'EXIT-SEALED-TEST');
+  assert.equal(normalizeExitId('KAN-4'), null);
+  assert.equal(normalizeExitId(''), null); });

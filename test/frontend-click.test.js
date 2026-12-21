@@ -361,7 +361,7 @@ test('headless click: runCheck / runLiveCheck / runSignedConnectorDemo payloads 
     'UI renders no local-test-idp label (local proof only, docs/EVIDENCE.md)');
 
   let after = await click(root, components, 'Check exit seal');
-  assert.deepEqual(calls.at(-1), { key: 'runCheck', payload: undefined });
+  assert.deepEqual(calls.at(-1), { key: 'runCheck', payload: { exitId: 'EXIT-SEALED-TEST' } });
   assert.match(after, /Verdict: OPEN/);
   assert.ok(after.includes('20/21 rules passed'), after.slice(0, 400));
   assert.match(after, /failing: api_tokens_revoked/);
@@ -453,7 +453,7 @@ test('headless click: issue panel renders only Check exit seal (no live/demo but
   const labels = root.findAllByType(components.Button).map(b => textOf(b));
   assert.deepEqual(labels, ['Check exit seal']);
   const after = await click(root, components, 'Check exit seal');
-  assert.deepEqual(calls, [{ key: 'runCheck', payload: undefined }]);
+  assert.deepEqual(calls, [{ key: 'runCheck', payload: { exitId: 'EXIT-SEALED-TEST' } }]);
   assert.match(after, /Verdict: OPEN/);
   await act(async () => { renderer.unmount(); });
 });

@@ -741,3 +741,24 @@ require SUBJECT_ACCOUNT_ID (placeholder refused), and the app resolver
 server-side, requires inactive, rejects any surface not bound to that
 accountId, registers the exit record and re-checks live. SEALED itself
 is still unproven until that re-check returns SEALED in the tenant.
+
+### exitId / attestor / revoker fix (21 Dec 2026)
+
+Cause of the KAN-4 panel verdict UNVERIFIED 2/21: (1) "Check exit
+seal" sent no exitId, so the check was refused against an unknown
+record (employment/identity/attestation all empty) instead of
+inspecting the registered EXIT-SEALED-TEST record; (2)
+`submitSealedBundle` stored the signed-in principal as BOTH attestor
+and revoker, so `separation_of_duties` could never pass. Fix: the UI
+carries an exitId field (default EXIT-SEALED-TEST) used by both Check
+exit seal and bundle submit; submit now requires an attestor
+(manager) email, resolves attestor/revoker/leaver accountIds
+server-side, requires attestor and revoker active, distinct from each
+other and from the leaver (revoker defaults to the signed-in
+principal), and rejects same-person roles before anything is stored
+(`validateSeparation`, also guarded in registerExit). Record stores
+attestation by/email/name/at + recordedBy and revokedBy
+accountId/email/name + submittedBy for audit. Tests 266/266,
+check:docs ok, forge lint clean, production v5.8.0 deployed
+21 Dec 2026. SEALED live still unproven until a bundle is submitted
+with a distinct active attestor and the re-check returns SEALED.

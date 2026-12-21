@@ -17,7 +17,7 @@ import { stripSecrets, SESSION_TYPES } from './core/detectors.js';
 import { generateConnectorKeyPair, buildSignedEvidence, completenessFor } from './core/signed-evidence.js';
 import { runTestGroupProof, buildTestGroupReceipt, TEST_GROUP_CHAIN_ID } from './test-group-proof.js';
 import { buildAccessSnapshot, detectResurrection, establishBaseline } from './core/resurrection.js';
-import { validateSealedBundle } from './core/sealed-bundle.js';
+import { validateSealedBundle, validateSeparation, normalizeExitId } from './core/sealed-bundle.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -179,6 +179,10 @@ resolver.define('getState', async ({ payload, context }) => {
 resolver.define('registerExit', async ({ payload, context }) => {
   if (!payload?.exitId || !payload?.employee?.accountId)
     return { ok: false, error: 'exitId and employee.accountId required' };
+  const sep = validateSeparation({ attestorId: payload.attestation?.by,
+    revokerId: payload.revokedBy, leaverId: payload.employee.accountId });
+  if ((payload.attestation?.by || payload.revokedBy) && !sep.ok)
+    return { ok: false, error: sep.error };
   const existing = await kvs.get(`exit:${payload.exitId}`);
   const reg = authorizeRegistration(existing, principalOf(context), payload.exitId);
   if (!reg.ok) return { ok: false, error: reg.error, forbidden: true };
@@ -286,21 +290,48 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   if (!principal) return { ok: false, error: 'Signed-in principal required.' };
   const email = String(payload?.email || '').trim().toLowerCase();
   if (!email.includes('@')) return { ok: false, error: 'leaver email required' };
+  const attestorEmail = String(payload?.attestorEmail || '').trim().toLowerCase();
+  if (!attestorEmail.includes('@')) return { ok: false,
+    error: 'attestor (manager) email required; separation of duties needs an attestor distinct from the revoker' };
+  const revokedByEmail = String(payload?.revokedByEmail || '').trim().toLowerCase();
+  const exitId = normalizeExitId(payload?.exitId || 'EXIT-SEALED-TEST');
+  if (!exitId) return { ok: false, error: 'exitId must look like EXIT-SEALED-TEST' };
   let bundle = payload?.bundle;
   if (typeof bundle === 'string') { try { bundle = JSON.parse(bundle); }
     catch { return { ok: false, error: 'bundle is not valid JSON' }; } }
-  const res = await api.asUser().requestJira(route`/rest/api/3/user/search?query=${email}`);
-  if (res.status >= 400) return { ok: false, error: `user search HTTP ${res.status}` };
-  const users = await res.json().catch(() => []);
-  const user = (Array.isArray(users) ? users : []).find(u =>
-    String(u.emailAddress || '').toLowerCase() === email);
-  if (!user?.accountId) return { ok: false,
-    error: `no Jira user with email ${email}; accountId cannot be bound` };
+  const resolveUser = async addr => {
+    const res = await api.asUser().requestJira(route`/rest/api/3/user/search?query=${addr}`);
+    if (res.status >= 400) return { error: `user search HTTP ${res.status}` };
+    const users = await res.json().catch(() => []);
+    const user = (Array.isArray(users) ? users : []).find(u =>
+      String(u.emailAddress || '').toLowerCase() === addr);
+    return user?.accountId ? { user }
+      : { error: `no Jira user with email ${addr}; accountId cannot be bound` };
+  };
+  const leaver = await resolveUser(email);
+  if (leaver.error) return { ok: false, error: leaver.error };
+  const user = leaver.user;
   if (user.active !== false) return { ok: false,
     error: `leaver ${email} (${user.accountId}) still active; suspend first` };
+  const attestor = await resolveUser(attestorEmail);
+  if (attestor.error) return { ok: false, accountId: user.accountId, error: `attestor: ${attestor.error}` };
+  if (attestor.user.active === false) return { ok: false, accountId: user.accountId,
+    error: `attestor ${attestorEmail} is inactive; manager attestation needs an active attestor` };
+  // Revoker defaults to the signed-in principal (who performed the
+  // revocation); an explicit revoker email resolves server-side too.
+  let revoker = { accountId: principal, emailAddress: null, displayName: null };
+  if (revokedByEmail) {
+    const r = await resolveUser(revokedByEmail);
+    if (r.error) return { ok: false, accountId: user.accountId, error: `revoker: ${r.error}` };
+    if (r.user.active === false) return { ok: false, accountId: user.accountId,
+      error: `revoker ${revokedByEmail} is inactive` };
+    revoker = r.user;
+  }
+  const sep = validateSeparation({ attestorId: attestor.user.accountId,
+    revokerId: revoker.accountId, leaverId: user.accountId });
+  if (!sep.ok) return { ok: false, accountId: user.accountId, error: sep.error };
   const v = validateSealedBundle(bundle, user.accountId);
   if (!v.ok) return { ok: false, accountId: user.accountId, error: v.error };
-  const exitId = payload?.exitId || 'EXIT-SEALED-TEST';
   const existing = await kvs.get(`exit:${exitId}`);
   const reg = authorizeRegistration(existing, principal, exitId);
   if (!reg.ok) return { ok: false, error: reg.error, forbidden: true };
@@ -310,8 +341,15 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
     ownerAccountId: reg.ownerAccountId, authorizedAccountIds: [],
     employmentStatus: 'ended',
     lastDay: new Date(Date.now() - 864e5).toISOString(),
-    attestation: { by: principal }, revokedBy: principal,
-    issueKey: null, lineage: [], scope: { included: LIVE_SCOPE, excluded: [] },
+    attestation: { by: attestor.user.accountId, email: attestorEmail,
+      name: attestor.user.displayName || attestorEmail, at: nowIso(),
+      recordedBy: principal },
+    revokedBy: revoker.accountId,
+    revokedByEmail: revoker.emailAddress || revokedByEmail || null,
+    revokedByName: revoker.displayName || null,
+    submittedBy: principal,
+    issueKey: payload?.issueKey || null, lineage: [],
+    scope: { included: LIVE_SCOPE, excluded: [] },
     externalEvidence: sanitizeEvidence(bundle.externalEvidence),
     trustedConnectors: sanitizeTrustedConnectors(
       bundle.trustedConnectors ||
@@ -320,7 +358,9 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   const index = (await kvs.get('exit-index')) || [];
   if (!index.includes(exitId)) await kvs.set('exit-index', [...index, exitId]);
   const checked = await runCheck(await liveRecord(record), context);
-  return { ok: true, exitId, accountId: user.accountId, ...checked };
+  return { ok: true, exitId, accountId: user.accountId,
+    attestorAccountId: attestor.user.accountId,
+    revokerAccountId: revoker.accountId, ...checked };
 });
 resolver.define('runDemoScenario', async ({ payload, context }) =>
   runCheck(demoRecord(payload?.scenario), context));

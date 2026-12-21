@@ -51,6 +51,9 @@ const App = () => {
   const [detector, setDetector] = useState(null);
   const [sealedEmail, setSealedEmail] = useState('');
   const [sealedBundle, setSealedBundle] = useState('');
+  const [exitId, setExitId] = useState('EXIT-SEALED-TEST');
+  const [attestorEmail, setAttestorEmail] = useState('');
+  const [revokedByEmail, setRevokedByEmail] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { view.getContext().then(c => setModuleKey(c.moduleKey || '')); }, []);
   const run = async (key, payload) => { setBusy(true);
@@ -67,7 +70,8 @@ const App = () => {
         <Lozenge appearance="moved">Control: deterministic rules</Lozenge>
         <Lozenge appearance="success">Trust: hash-chained receipt</Lozenge>
       </Inline>
-      <Button appearance="primary" isDisabled={busy} onClick={() => run('runCheck')}>
+      <Textfield placeholder="exitId (e.g. EXIT-SEALED-TEST)" value={exitId} onChange={e => setExitId(e.target.value)} />
+      <Button appearance="primary" isDisabled={busy} onClick={() => run('runCheck', { exitId })}>
         Check exit seal
       </Button>
       {!isPanel && (
@@ -82,10 +86,12 @@ const App = () => {
             Run signed-connector demo (labelled)
           </Button>
           <Heading size="medium">SEALED: submit accountId-bound evidence</Heading>
-          <Text>Leaver email is resolved server-side to the real Atlassian accountId; the leaver must already be inactive/suspended. Paste the signed 5-surface bundle JSON (externalEvidence + trustedConnectors) generated with SUBJECT_ACCOUNT_ID set to that accountId. Placeholder-bound evidence is rejected; verdict comes from the live re-check.</Text>
+          <Text>Leaver email is resolved server-side to the real Atlassian accountId; the leaver must already be inactive/suspended. Paste the signed 5-surface bundle JSON (externalEvidence + trustedConnectors) generated with SUBJECT_ACCOUNT_ID set to that accountId. Placeholder-bound evidence is rejected; verdict comes from the live re-check. Separation of duties: the attestor (manager) and revoker (IT) must be two distinct active people, neither the leaver — one person in both roles is rejected before anything is stored. Revoker defaults to you (the signed-in principal who performed the revocation); fill revoker email only if someone else revoked. The exitId above is the record registered and re-checked; Check exit seal inspects that same exitId.</Text>
           <Textfield placeholder="leaver email" value={sealedEmail} onChange={e => setSealedEmail(e.target.value)} />
+          <Textfield placeholder="attestor (manager) email — distinct from revoker" value={attestorEmail} onChange={e => setAttestorEmail(e.target.value)} />
+          <Textfield placeholder="revoker email (blank = you, the signed-in principal)" value={revokedByEmail} onChange={e => setRevokedByEmail(e.target.value)} />
           <TextArea placeholder="signed bundle JSON" value={sealedBundle} onChange={e => setSealedBundle(e.target.value)} />
-          <Button isDisabled={busy} onClick={() => run('submitSealedBundle', { email: sealedEmail, bundle: sealedBundle })}>
+          <Button isDisabled={busy} onClick={() => run('submitSealedBundle', { exitId, email: sealedEmail, attestorEmail, revokedByEmail, bundle: sealedBundle })}>
             Submit bundle + re-check SEALED
           </Button>
           <Heading size="medium">Live revoked-access proof (real tenant, not demo)</Heading>
