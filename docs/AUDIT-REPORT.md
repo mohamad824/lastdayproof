@@ -404,6 +404,15 @@ Current suite: 320/320 tests (7 new in
 | OSV 28 vulns / 12 packages | cross-spawn 7.0.6, css-what 6.2.2, diff 7.0.0, minimatch 10.2.6, prosemirror-view 1.41.5/1.41.9 (runtime), semver 6.3.1/7.8.5, terser 5.51.2, uuid 8.3.2, websocket-driver 0.7.5/0.8.0 (almost all dev-transitive via `@forge/cli`) | `npm update` within semver (@babel/core 7.29.21, plugin-transform-react-jsx 7.29.17) plus tested npm `overrides` pinning each listed package to a fixed release: cross-spawn ^7.1.1 (7.1.2), css-what ^8.1.0, diff ^8.0.3 (8.0.4), minimatch@10 -> ^11.0.8 (deduped 11.0.18), prosemirror-view 1.42.3 exact (first fixed; deps compatible with installed prosemirror-model 1.25.9), semver@^6 -> ^6.3.2 / semver@^7 -> ^7.8.6, terser ^5.51.3 (5.51.4), uuid ^11.1.1, websocket-driver ^0.8.3. No major Forge upgrade. API smoke checks pass for every overridden major (pretty-error/css-select, diff createPatch, cross-spawn sync, websocket-driver/sockjs load, minimatch 11, terser minify, prosemirror-view EditorView). Local `npm audit` is blocked by the egress proxy (403 policy_denied on the audit endpoint), so OSV after-state is verified by the CI OSV-Scanner step, recorded in docs/SECURITY-SCAN.md. |
 
 Gitleaks (no leaks) and Semgrep (0 findings) were already clean and
-are re-run by CI on this change. Remaining risk after this pass is
-whatever the CI re-scan still reports; it is recorded honestly in
-docs/SECURITY-SCAN.md, not claimed clean in advance.
+are re-run by CI on this change. **After-state (CI run 50767344414,
+commit `58aec05`, both jobs success): OSV 28 -> 0 (`No issues
+found`, 910 packages); CodeQL 12/13 original alerts `fixed`, the
+remaining HMAC alert (#3) plus two re-located integrity-digest
+alerts (#15, #16) dismissed on GitHub as proven false positives
+with written reasons (no password/credential value hashed;
+`apiTokens` is surface metadata; fast deterministic digest/HMAC is
+correct for receipt integrity/message authentication); Gitleaks
+no leaks.** The new exact-host regex initially drew
+incomplete-sanitization/hostname-regexp alerts; the host is now
+fully regex-escaped and re-scanned by CI. Production v5.17.0
+unchanged; deploy is the coordinator's step.

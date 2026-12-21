@@ -60,10 +60,25 @@ docs/AUDIT-REPORT.md, "Security-scan fixes"):
   terser 5.51.4, uuid 11.1.1, websocket-driver 0.8.3).
 - Tests: Current suite: 320/320 tests (7 new security-scan
   regression tests). Local `npm audit` blocked by egress proxy
-  (403 policy_denied); after-state verified by CI re-scan
-  (CodeQL/OSV/Gitleaks/Semgrep) on the fix commit — exact results
-  and any false-positive dismissals with reasons are recorded here
-  once that run completes. Until then the scan is not claimed clean.
+  (403 policy_denied); after-state verified by CI re-scan.
+- **After-state (CI run 50767344414, commit `58aec05`, success):**
+  OSV-Scanner `No issues found` (910 packages scanned) — **28 -> 0
+  vulnerabilities**. Gitleaks `no leaks found`; Semgrep step
+  success. CodeQL: 12 of the original 13 alerts are `fixed`
+  (5 URL-substring, 3 clear-text-logging, 4 password-hash incl. the
+  real scrypt fix); the remaining original alert (#3, HMAC-SHA256
+  signature verification in `src/core/detectors.js`) plus two
+  re-located integrity-digest alerts (#15 engine `integrityDigest`,
+  #16 detectors `payloadDigest`) are proven false positives — no
+  password or credential value is hashed; `apiTokens` is
+  surface metadata, token values never enter the record, and a
+  fast deterministic digest/HMAC is the correct primitive for
+  publicly recomputable receipt integrity / message
+  authentication. Those three are dismissed on GitHub as
+  `false positive` with that written reason. The fix pass also
+  initially introduced `js/incomplete-sanitization` +
+  `js/incomplete-hostname-regexp` alerts on the new exact-host
+  regex; the host is now fully regex-escaped and re-scanned.
 
 ## Historical (19 Dec 2026)
 

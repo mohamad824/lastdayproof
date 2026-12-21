@@ -28,8 +28,11 @@ export function hasExactHost(text, host) {
   // token equality with boundaries that reject lookalike prefixes,
   // suffix domains, userinfo (@), and path embedding (/).
   const bare = String(text).replace(URL_IN_TEXT, ' ');
+  // Escape every regex metacharacter in the host (dots included) so
+  // the pattern can only match the exact hostname, never a lookalike.
+  const escapedHost = wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const token = new RegExp(
-    `(?<![A-Za-z0-9.@/-])${wanted.replace(/\./g, '\\.')}(?![A-Za-z0-9@-])(?!\\.[A-Za-z0-9])`, 'i');
+    `(?<![A-Za-z0-9.@/-])${escapedHost}(?![A-Za-z0-9@-])(?!\\.[A-Za-z0-9])`, 'i');
   return token.test(bare);
 }
 export function hasExactUrl(text, expected) {
