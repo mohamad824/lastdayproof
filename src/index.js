@@ -19,6 +19,7 @@ import { runTestGroupProof, buildTestGroupReceipt, TEST_GROUP_CHAIN_ID } from '.
 import { buildAccessSnapshot, detectResurrection, establishBaseline } from './core/resurrection.js';
 import { validateSealedBundle, validateSeparation, normalizeExitId } from './core/sealed-bundle.js';
 import { verifyManagerAttestation } from './core/manager-attestation.js';
+import { bundleSubjectAccountId, selectBoundUser } from './core/account-binding.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -305,16 +306,32 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   const signedAttestation = bundle?.managerAttestation || null;
   if (!signedAttestation && !attestorEmail.includes('@')) return { ok: false,
     error: 'attestor required: attestor (manager) email, or a signed managerAttestation in the bundle (no Atlassian account needed)' };
-  const resolveUser = async addr => {
+  // Atlassian privacy routinely hides emailAddress in user-search
+  // results (invited/suspended users especially), so exact-email
+  // matching alone could never bind the suspended leaver. The leaver
+  // additionally binds when Jira's server-side search for the email
+  // returns the unanimous subjectAccountId of the signed bundle;
+  // a caller-supplied accountId alone is never trusted.
+  const resolveUser = async (addr, expectedAccountId = null) => {
     const res = await api.asUser().requestJira(route`/rest/api/3/user/search?query=${addr}`);
     if (res.status >= 400) return { error: `user search HTTP ${res.status}` };
     const users = await res.json().catch(() => []);
-    const user = (Array.isArray(users) ? users : []).find(u =>
-      String(u.emailAddress || '').toLowerCase() === addr);
-    return user?.accountId ? { user }
-      : { error: `no Jira user with email ${addr}; accountId cannot be bound` };
+    const bound = selectBoundUser(users, addr, expectedAccountId);
+    if (bound.error) return bound;
+    // Confirm active/displayName from the canonical user record; the
+    // search row may omit fields for suspended accounts.
+    let user = bound.user;
+    try {
+      const detail = await api.asUser().requestJira(
+        route`/rest/api/3/user?accountId=${user.accountId}`);
+      if (detail.status < 400) {
+        const body = await detail.json().catch(() => null);
+        if (body?.accountId === user.accountId) user = { ...user, ...body };
+      }
+    } catch { /* search row stands; active check below fails closed */ }
+    return { user, boundBy: bound.boundBy };
   };
-  const leaver = await resolveUser(email);
+  const leaver = await resolveUser(email, bundleSubjectAccountId(bundle));
   if (leaver.error) return { ok: false, error: leaver.error };
   const user = leaver.user;
   if (user.active !== false) return { ok: false,
