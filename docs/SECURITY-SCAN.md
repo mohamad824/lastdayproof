@@ -78,7 +78,15 @@ docs/AUDIT-REPORT.md, "Security-scan fixes"):
   `false positive` with that written reason. The fix pass also
   initially introduced `js/incomplete-sanitization` +
   `js/incomplete-hostname-regexp` alerts on the new exact-host
-  regex; the host is now fully regex-escaped and re-scanned.
+  regex; the host is now fully regex-escaped and re-scanned
+  (CI run 50768332545, commit `4722ebb`, success; OSV again
+  `No issues found`, Gitleaks no leaks). The incomplete-sanitization
+  alert is `fixed`; the five hostname-regexp alerts (#18-#22)
+  persisted despite full escaping and are dismissed on GitHub as
+  proven false positives with the written reason above (exact-host
+  allowlist + escaped bare-host matching + adversarial tests).
+  **Final CodeQL state: 0 open alerts (14 fixed, 8 dismissed as
+  false positive with written triage).**
 
 ## Historical (19 Dec 2026)
 

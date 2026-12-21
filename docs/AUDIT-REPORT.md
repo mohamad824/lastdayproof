@@ -414,5 +414,9 @@ with written reasons (no password/credential value hashed;
 correct for receipt integrity/message authentication); Gitleaks
 no leaks.** The new exact-host regex initially drew
 incomplete-sanitization/hostname-regexp alerts; the host is now
-fully regex-escaped and re-scanned by CI. Production v5.17.0
+fully regex-escaped and re-scanned by CI (run 50768332545,
+`4722ebb`, success; OSV `No issues found` again): sanitization
+alert fixed, five hostname-regexp alerts (#18-#22) dismissed as
+proven false positives with written reasons. Final CodeQL state:
+0 open (14 fixed, 8 dismissed false-positive). Production v5.17.0
 unchanged; deploy is the coordinator's step.
