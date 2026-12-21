@@ -542,3 +542,36 @@ in the tenant. SEALED still additionally needs an inactive Atlassian
 account (jira/confluence/groups/shadowIdentities verified for the same
 person); no live person has been SEALED and Step 2 SEALED remains
 demo-scenario only. Tests: 262/262.
+
+## Live SEALED attempt — UNVERIFIED 20/21, hardening deployed (21 Dec 2026)
+
+The accountId-bound, manager-attested bundle for the suspended
+labelled test leaver (groups emptied) was submitted live in
+mzul7734.atlassian.net as `EXIT-SEALED-TEST`. Progression:
+UNVERIFIED 19/21 checked 2026-12-21T05:32:50.987Z, receipt
+`94269497a06ceb6a67b057eff5e794a15fc1919b199ac4048e9fa7674b6b1fea`
+(shadow + sessionsDevices failing); after the v5.14.0 known-identity
+shadow exclusion, pre-submit five-surface gate, and a fresh Auth0
+bundle (checkedAt 2026-12-21T05:34:36.354Z, READY 5/5): UNVERIFIED
+20/21 checked 2026-12-21T05:36:48.572Z, receipt
+`4aa1a4e1f3d7c5b6e472798c988d2f87275ad1d5d3fb8d6385b0869517557142` —
+every rule passing except `shadow_identities_cleared`, whose sole
+candidate was this Forge app's own non-human "LastDayProof" account
+(`accountType: app`, token-matched to the leaver local-part). Fixes
+deployed since: v5.15.0 excludes non-human app accounts from shadow
+candidates (listed in evidence; exact-email/alias app accounts and
+human namesakes still block), and v5.16.0 adds all-users-directory
+shadow search including inactive accounts (incomplete directory
+fails closed, inactive candidates disclosed), admin binding to the
+exact bundle trust digest (connector keys + evidence), and an
+optional canonical bundle SHA-256 checksum refused on paste mismatch
+(fresh bundle digest
+`741c922ef1466ead739b4f7828f2249e5bb39dd0c2285611dd059e3c6ab1c03d`).
+Tests 301/301, check:docs ok, forge lint clean, production v5.16.0,
+installations Up-to-date including mzul7734.atlassian.net. Honest
+scope unchanged: labelled test leaver, Auth0 test artifacts with
+zero prior live sessions, test-manager attestation; not a real
+employee, not a production tenant. **SEALED live is still unproven**
+until the fresh bundle is resubmitted in the tenant (exitId
+EXIT-SEALED-TEST, attestor/revoker blank, checksum above) and the
+re-check returns SEALED 21/21. Full record: docs/EVIDENCE.md.
