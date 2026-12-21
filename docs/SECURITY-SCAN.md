@@ -36,7 +36,7 @@ with conclusion success — but the scan is **not clean**:
   install was done; local scan results are not claimed for 21 Dec.
   CI is the evidence.
 
-## Fix pass (21 Dec 2026, repo only — production v5.17.0 unchanged)
+## Fix pass (21 Dec 2026, deployed in production v5.18.0)
 
 Owner-approved remediation of the 13 CodeQL alerts + 28 OSV
 vulnerabilities above, by code/dependency fixes first (full table in
@@ -87,6 +87,18 @@ docs/AUDIT-REPORT.md, "Security-scan fixes"):
   allowlist + escaped bare-host matching + adversarial tests).
   **Final CodeQL state: 0 open alerts (14 fixed, 8 dismissed as
   false positive with written triage).**
+
+## Deploy (21 Dec 2026)
+
+The fix pass above was deployed 21 Dec 2026 from commit `2fb1e9a`:
+production v5.17.0 -> **v5.18.0**, development v5.2.0 -> **v5.3.0**,
+same source, minor version, scope unchanged, forge lint no issues;
+the dependency overrides bundled cleanly in the Forge deploy. All 3
+installations Up-to-date (major 5): production
+mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development
+freshmandate.atlassian.net. Manifest, scopes, installation link, and
+video unchanged. The post-deploy CI re-scan is the item-4 retest
+reported with the deploy.
 
 ## Historical (19 Dec 2026)
 

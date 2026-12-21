@@ -385,14 +385,14 @@ real exit sessionsDevices, apiTokens, automation,
 credentialExposure, delegatedAccess remain UNVERIFIED live without
 signed evidence.
 
-## Security-scan fixes (21 Dec 2026, repo only — production v5.17.0 unchanged)
+## Security-scan fixes (21 Dec 2026, deployed in production v5.18.0)
 
 Owner-approved fix pass for the item-4 FAIL above (13 CodeQL high
 alerts + OSV 28 vulnerabilities / 12 packages at commit `d511388`).
 Fixes first, dismissal only for proven false positives with written
-triage; nothing hidden. This change is repo-only: production
-v5.17.0 / development v5.2.0 are unchanged until the coordinator
-deploys; manifest, scopes, installation link, and video unchanged.
+triage; nothing hidden. Deployed 21 Dec 2026 as production v5.18.0 /
+development v5.3.0 (deploy record below); manifest, scopes,
+installation link, and video unchanged.
 Current suite: 320/320 tests (7 new in
 `test/security-scan-fixes.test.js`).
 
@@ -418,5 +418,18 @@ fully regex-escaped and re-scanned by CI (run 50768332545,
 `4722ebb`, success; OSV `No issues found` again): sanitization
 alert fixed, five hostname-regexp alerts (#18-#22) dismissed as
 proven false positives with written reasons. Final CodeQL state:
-0 open (14 fixed, 8 dismissed false-positive). Production v5.17.0
-unchanged; deploy is the coordinator's step.
+0 open (14 fixed, 8 dismissed false-positive).
+
+### Deploy record — 21 Dec 2026
+
+Deployed from commit `2fb1e9a` (tree clean, HEAD = origin/main,
+forge lint no issues): `forge deploy -e production` v5.17.0 ->
+**Production v5.18.0**, then `forge deploy -e development` v5.2.0 ->
+**v5.3.0**, same source, minor version, scope unchanged (no admin
+re-approval); the dependency overrides bundled cleanly in both
+Forge deploys. `forge install list`: all 3 installations
+**Up-to-date** (major 5) — production mzul7734.atlassian.net +
+one-atlas-h3p9x.atlassian.net, development
+freshmandate.atlassian.net (Jira+Confluence each). Manifest, scopes,
+installation link, and video unchanged. Item-4 retest on the
+post-deploy CI run is reported with the deploy.

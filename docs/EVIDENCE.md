@@ -1,8 +1,8 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-Deployed production version: 5.17.0
+Deployed production version: 5.18.0
 Repo version: 4.13.1
-Current suite: 320/320 tests. The security fixes + frontend honesty-text sync that followed production v5.16.0 are deployed in production v5.17.0 on 21 Dec 2026 (development v5.2.0 from the same source; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
+Current suite: 320/320 tests. The security-scan fixes are deployed in production v5.18.0 on 21 Dec 2026 (development v5.3.0 from the same source at commit `2fb1e9a`; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
 
 - Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
   (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
@@ -1057,3 +1057,22 @@ demo records and ephemeral keys; live proof remains the labelled
 test leaver SEALED 21/21 (receipt `d688b5f9…`), Auth0 five surfaces
 READY 5/5 with zero live sessions, test-manager attestation;
 no real employee has been SEALED.
+
+## Security-scan fixes deployed (21 Dec 2026, production v5.18.0)
+
+Current suite: 320/320 tests. Deployed 21 Dec 2026 from commit
+`2fb1e9a` (tree clean, HEAD = origin/main, forge lint no issues):
+`forge deploy -e production` v5.17.0 -> **v5.18.0**, then
+`forge deploy -e development` v5.2.0 -> **v5.3.0**, same source,
+minor version, scope unchanged (no admin re-approval); the npm
+dependency overrides bundled cleanly in both Forge deploys.
+`forge install list`: all 3 installations **Up-to-date** (major 5) —
+production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net,
+development freshmandate.atlassian.net (Jira+Confluence each).
+Manifest, scopes, installation link, and video unchanged. Scan
+state carried into this deploy: CodeQL 0 open (14 fixed, 8 dismissed
+false-positive with written triage), OSV 0, Gitleaks no leaks,
+Semgrep 0 findings (docs/SECURITY-SCAN.md); item-4 retest on the
+post-deploy CI run is reported with the deploy. Honest scope
+unchanged: labelled test leaver SEALED 21/21 only; no real employee
+has been SEALED.

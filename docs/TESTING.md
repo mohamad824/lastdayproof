@@ -36,10 +36,11 @@ by adversarial review and fixed in the same change:
   including a connector key swap.
 - The e2e `node:crypto` SHA-256 shim matches `node:crypto` vectors.
 
-These fixes followed production v5.16.0 and are deployed in
-production v5.17.0 on 21 Dec 2026 (development v5.2.0, same source;
-installations Up-to-date; manifest, scopes, and installation link
-unchanged).
+These fixes followed production v5.16.0, were deployed in
+production v5.17.0 on 21 Dec 2026, and are carried in current
+production v5.18.0 (development v5.3.0, deployed 21 Dec 2026, same
+source; installations Up-to-date; manifest, scopes, and installation
+link unchanged).
 
 `npm audit` note (21 Dec 2026): the local registry proxy rejects the
 audit endpoint (`403 policy_denied` on
