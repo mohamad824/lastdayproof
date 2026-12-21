@@ -2,7 +2,7 @@
 
 Deployed production version: 5.17.0
 Repo version: 4.13.1
-Current suite: 307/307 tests. The security fixes + frontend honesty-text sync that followed production v5.16.0 are deployed in production v5.17.0 on 21 Dec 2026 (development v5.2.0 from the same source; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
+Current suite: 313/313 tests. The security fixes + frontend honesty-text sync that followed production v5.16.0 are deployed in production v5.17.0 on 21 Dec 2026 (development v5.2.0 from the same source; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
 
 - Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
   (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
@@ -998,7 +998,7 @@ alternate-path-revoked, alternate-path-revoked-unverified.
 
 ## Testing hardening (21 Dec 2026, deployed in production v5.17.0)
 
-Current suite: 307/307 tests (301 + 6 security regressions:
+Current suite: 313/313 tests (301 + 6 security regressions + 6 adversarial offboarding scenarios:
 shadow known-identity display-name/email-lookalike exclusion,
 manager-attestation revoker/admin self-attestation by email,
 empty receipt chain, bundle checksum tamper, e2e SHA-256 shim
@@ -1020,3 +1020,40 @@ Actions audit workflow now also runs Playwright e2e + evidence
 verifier on every push/PR. `npm audit` locally: registry proxy
 403 policy_denied, no result claimed; OSV-Scanner runs in CI.
 Guide: docs/TESTING.md.
+
+## Adversarial offboarding + Bruno + Playwright (21 Dec 2026)
+
+Six named scenarios (`npm run test:adversarial`, 6/6; full suite
+Current suite: 313/313 tests): (1) revoked user cannot regain
+access — every reopening path OPEN, lying verified+active never
+passes; (2) shadow identity detected — active duplicate OPEN,
+low-confidence UNVERIFIED needs-identity-review, inactive duplicate
+disclosed; (3) app account excluded and listed in
+`appAccountsExcluded`, app with leaver email and human namesake
+still block; (4) apiTokens, sessionsDevices, delegatedAccess, and
+groups each checked individually through the signed-evidence gate
+(live OPEN, revoked-with-proof verified, dead-without-proof
+UNVERIFIED), credentialExposure/automation likewise; (5)
+resurrection after SEALED detected RESURRECTED per surface, control
+STILL_SEALED; (6) incomplete/tampered evidence never SEALED —
+critical-surface deletion/scope-out, missing/self attestation,
+stale evidence, unsigned claims, signed-evidence tamper matrix, and
+empty/tampered/reordered chains all fail closed. Playwright e2e
+3/3 (`npm run test:e2e`, local harness, real frontend + core, not
+live Atlassian proof) adds shadow/session/delegated OPEN,
+resurrection RESURRECTED, expired-proof UNVERIFIED from the user's
+seat. Bruno collection in `bruno/` (6 requests, `local`
+environment, no secret/token) checks the same verdicts over a local
+evidence server; `npm run test:bruno` executed them 25/25 via the
+Node runner (Bruno CLI itself not run: npx download did not finish
+within 90 s, lockfile unchanged). Forge CLI read-only: `forge lint`
+no issues; `forge install list` production
+one-atlas-h3p9x.atlassian.net + mzul7734.atlassian.net and
+development freshmandate.atlassian.net version 5 Up-to-date;
+production v5.17.0 / development v5.2.0 unchanged, no bug found, no
+application code changed, installation link/video untouched.
+Honest scope: local adversarial/harness/Bruno checks over labelled
+demo records and ephemeral keys; live proof remains the labelled
+test leaver SEALED 21/21 (receipt `d688b5f9…`), Auth0 five surfaces
+READY 5/5 with zero live sessions, test-manager attestation;
+no real employee has been SEALED.

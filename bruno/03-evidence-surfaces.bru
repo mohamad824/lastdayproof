@@ -1,0 +1,25 @@
+meta {
+  name: Surfaces each checked (tokens, sessions, delegated, groups)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/evidence/surfaces
+  body: none
+  auth: none
+}
+
+tests {
+  test("SEALED 21/21 with every named surface verified", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.verdict).to.equal("SEALED");
+    expect(body.passed).to.equal(21);
+    expect(body.total).to.equal(21);
+    for (const surface of ["apiTokens", "sessionsDevices", "delegatedAccess", "groups", "shadowIdentities", "credentialExposure", "automation"]) {
+      expect(body.surfaces[surface]).to.equal("verified");
+    }
+    expect(body.alternatePathOpenVerdict).to.equal("OPEN");
+  });
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Resurrection after revocation
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/evidence/resurrection
+  body: none
+  auth: none
+}
+
+tests {
+  test("access back after SEALED is RESURRECTED; control STILL_SEALED", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().verdict).to.equal("RESURRECTED");
+    expect(res.getBody().stillSealedControl).to.equal("STILL_SEALED");
+  });
+}

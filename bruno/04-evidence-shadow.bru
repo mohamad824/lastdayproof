@@ -1,0 +1,25 @@
+meta {
+  name: Shadow identity vs app account
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/evidence/shadow
+  body: none
+  auth: none
+}
+
+tests {
+  test("app excluded+listed; human namesake and shadow duplicate block", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.ok).to.equal(true);
+    expect(body.appAccount.status).to.equal("verified");
+    expect(body.appAccount.appAccountsExcluded).to.include("LastDayProof");
+    expect(body.humanNamesake.status).to.equal("unavailable");
+    expect(body.humanNamesake.appAccountsExcluded).to.equal(0);
+    expect(body.shadowDuplicate.status).to.equal("open");
+    expect(body.shadowDuplicate.confidence).to.equal("high");
+  });
+}

@@ -14,7 +14,7 @@
   "name": "lastdayproof",
   "private": true,
   "scripts": {
-    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js test/adversarial.test.js test/test-group-proof.test.js test/frontend-click.test.js test/idp-connector.test.js test/resurrection.test.js test/vendor-adapters.test.js test/preflight.test.js test/okta-free-tenant.test.js test/mcp-oauth-variants.test.js test/checklist-proof.test.js test/auth0-free-tenant.test.js test/auth0-four-surfaces.test.js test/sealed-bundle.test.js test/manager-attestation.test.js test/account-binding.test.js test/admin-binding.test.js test/security-regressions.test.js",
+    "test": "node --test test/engine.test.js test/demo.test.js test/index-import.test.js test/connector.test.js test/forge-route.test.js test/receipt-store.test.js test/auth.test.js test/monitor.test.js test/detectors.test.js test/connector-scripts.test.js test/privacy.test.js test/adversarial.test.js test/test-group-proof.test.js test/frontend-click.test.js test/idp-connector.test.js test/resurrection.test.js test/vendor-adapters.test.js test/preflight.test.js test/okta-free-tenant.test.js test/mcp-oauth-variants.test.js test/checklist-proof.test.js test/auth0-free-tenant.test.js test/auth0-four-surfaces.test.js test/sealed-bundle.test.js test/manager-attestation.test.js test/account-binding.test.js test/admin-binding.test.js test/security-regressions.test.js test/adversarial-offboarding-suite.test.js",
     "check:docs": "node connector/check-consistency.mjs",
     "proof:idp-local": "node connector/idp/run-local-proof.mjs",
     "proof:resurrection-local": "node connector/idp/run-resurrection-proof.mjs",
@@ -26,7 +26,10 @@
     "idp:auth0-four-surfaces": "node connector/idp/auth0-four-surfaces.mjs",
     "attest:manager": "node connector/manager-attestation.mjs",
     "test:e2e": "playwright test",
-    "verify:evidence": "node connector/verify-evidence.mjs"
+    "verify:evidence": "node connector/verify-evidence.mjs",
+    "test:adversarial": "node --test test/adversarial-offboarding-suite.test.js",
+    "test:bruno": "node connector/run-bruno-checks.mjs",
+    "bruno:serve": "node connector/bruno-evidence-server.mjs"
   },
   "type": "module",
   "version": "4.13.1",

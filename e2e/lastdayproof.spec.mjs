@@ -69,3 +69,40 @@ test('unreadable source fails closed UNVERIFIED; token-open is OPEN', async ({ p
     .toBeVisible();
   await expect(page.getByText(/failing: api_tokens_revoked/)).toBeVisible();
 });
+
+// Six-scenario offboarding story from the user's seat (21 Dec 2026):
+// shadow identity, session alive, delegated access, resurrection, and
+// expired proof each fail closed with the named rule; only the fully
+// revoked labelled demo seals. Local harness, not live proof.
+test('offboarding attacks fail closed: shadow/session/delegated OPEN, resurrection RESURRECTED, expired UNVERIFIED', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#harness-banner'))
+    .toContainText('NOT live Atlassian proof');
+
+  const cases = [
+    ['Shadow identity → OPEN', 'Verdict: OPEN',
+      /failing: .*shadow_identities_cleared/],
+    ['Session/device alive → OPEN', 'Verdict: OPEN',
+      /failing: .*sessions_devices_revoked/],
+    ['Delegated access → OPEN', 'Verdict: OPEN',
+      /failing: .*delegated_access_removed/],
+    ['Access resurrects → RESURRECTED', 'Verdict: RESURRECTED',
+      /failing: .*api_tokens_revoked/],
+    ['Proof expired → UNVERIFIED', 'Verdict: UNVERIFIED',
+      /failing: .*evidence_fresh/],
+  ];
+  for (const [button, verdict, failing] of cases) {
+    await page.getByRole('button', { name: button }).click();
+    await expect(page.getByRole('heading', { name: verdict }))
+      .toBeVisible();
+    await expect(page.getByText(failing)).toBeVisible();
+  }
+  await page.screenshot({ path: 'e2e/artifacts/offboarding-attacks.png',
+    fullPage: true });
+
+  // Control: fully revoked labelled demo seals 21/21.
+  await page.getByRole('button', { name: 'All revoked → SEALED' }).click();
+  await expect(page.getByRole('heading', { name: 'Verdict: SEALED' }))
+    .toBeVisible();
+  await expect(page.getByText(/21\/21 rules passed/)).toBeVisible();
+});

@@ -1,0 +1,20 @@
+meta {
+  name: Incomplete evidence never SEALED
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/evidence/incomplete
+  body: none
+  auth: none
+}
+
+tests {
+  test("missing sessions and expired proof are UNVERIFIED", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().missingSessionsVerdict).to.equal("UNVERIFIED");
+    expect(res.getBody().proofExpiredVerdict).to.equal("UNVERIFIED");
+    expect(res.getBody().neverSealed).to.equal(true);
+  });
+}

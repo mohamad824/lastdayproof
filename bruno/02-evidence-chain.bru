@@ -1,0 +1,21 @@
+meta {
+  name: Evidence chain verifies, tamper rejected
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/evidence/chain
+  body: none
+  auth: none
+}
+
+tests {
+  test("OPEN->SEALED chain verifies; tamper and empty chain rejected", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().ok).to.equal(true);
+    expect(res.getBody().verdicts).to.deep.equal(["OPEN", "SEALED"]);
+    expect(res.getBody().tamperRejected).to.equal(true);
+    expect(res.getBody().emptyChainRejected).to.equal(true);
+  });
+}

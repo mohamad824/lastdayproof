@@ -310,7 +310,7 @@ Demo video: https://youtu.be/rO4c173HZu4. Real IdP production run
 not proven (Auth0 non-production test tenant; local-test-idp is
 not production Okta). auth0-free-tenant-kit Enterprise-plan
 boundary and auth0-four-surfaces READY 5/5 as recorded in
-docs/EVIDENCE.md. Current suite: 307/307 tests. Added after
+docs/EVIDENCE.md. Current suite: 313/313 tests. Added after
 v5.16.0 and deployed in production v5.17.0 on 21 Dec 2026:
 security regressions + fixes (shadow
 exclusion, attestation separation of duties, empty chain),
@@ -328,8 +328,8 @@ and development freshmandate.atlassian.net (Jira+Confluence each),
 version 5, Up-to-date; manifest/scopes/installation link unchanged.
 Now in production: shadow-exclusion lookalike fixes,
 manager-attestation self-attestation rejection, empty-chain
-rejection, bundle-checksum tamper pinning. Current suite: 307/307
-tests; Playwright e2e 2/2 (local harness, not live proof); evidence
+rejection, bundle-checksum tamper pinning. Current suite: 313/313
+tests; Playwright e2e 3/3 (local harness, not live proof); evidence
 verifier 24/24 (`npm run verify:evidence`); check:docs ok; GitHub
 Actions audit pipeline green. Live SEALED 21/21 scope unchanged:
 labelled test leaver only (`EXIT-SEALED-TEST`, receipt `d688b5f9…`),
@@ -338,3 +338,19 @@ attestation, operator-registered trust root; no real employee has
 been SEALED, not a production tenant. For a real exit
 sessionsDevices, apiTokens, automation, credentialExposure,
 delegatedAccess remain UNVERIFIED live without signed evidence.
+
+## Adversarial offboarding audit (21 Dec 2026)
+
+Current suite: 313/313 tests. Adversarial offboarding suite
+(`npm run test:adversarial`) 6/6: revoked-access return, shadow
+identity, app-account exclusion, per-surface token/session/
+delegated/group checks, resurrection, and incomplete-evidence
+fail-closed — no bypass found, no application code changed,
+production v5.17.0 unchanged. Playwright e2e 3/3 (local harness,
+not live proof). Bruno collection (`bruno/`, no secret/token)
+25/25 via Node runner `npm run test:bruno`; Bruno CLI itself not
+run (npx download timed out at 90 s, lockfile unchanged). Forge
+CLI read-only: lint no issues, installations version 5 Up-to-date
+(production one-atlas-h3p9x + mzul7734, development freshmandate).
+Scope unchanged: labelled test leaver only, Auth0 zero live
+sessions, no real employee has been SEALED.

@@ -181,11 +181,12 @@ export function checkConsistency(root = process.cwd()) {
   // Testing entry points + CI jobs must stay documented/wired.
   const testing = read('docs/TESTING.md');
   for (const needle of ['test:e2e', 'verify:evidence', 'not live Atlassian',
-      'security-regressions'])
+      'security-regressions', 'test:adversarial', 'test:bruno', 'Bruno'])
     if (!testing.includes(needle))
       problems.push(`docs/TESTING.md missing ${needle}`);
   const workflow = read('.github/workflows/audit.yml');
-  for (const needle of ['playwright', 'test:e2e', 'verify:evidence'])
+  for (const needle of ['playwright', 'test:e2e', 'verify:evidence',
+      'test:adversarial', 'test:bruno'])
     if (!workflow.toLowerCase().includes(needle))
       problems.push(`audit.yml missing CI step: ${needle}`);
   const shots = readdirSync(join(root, 'docs/screenshots')).filter(f => f.endsWith('.png')).sort();

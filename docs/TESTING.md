@@ -1,8 +1,10 @@
 # Testing LastDayProof
 
-Current suite: 307/307 tests (`npm test`), plus 2 Playwright e2e tests
-(`npm run test:e2e`) and the evidence verifier
-(`npm run verify:evidence`). GitHub Actions
+Current suite: 313/313 tests (`npm test`), plus 3 Playwright e2e tests
+(`npm run test:e2e`), the adversarial offboarding suite
+(`npm run test:adversarial`, 6/6, also inside `npm test`), the Bruno
+evidence collection checks (`npm run test:bruno`, 25/25), and the
+evidence verifier (`npm run verify:evidence`). GitHub Actions
 (`.github/workflows/audit.yml`) runs all of them on every push/PR,
 alongside Gitleaks, OSV-Scanner, Semgrep, and CodeQL.
 
@@ -65,7 +67,11 @@ User-seat browser tests over a **local harness** (`e2e/`):
   19/21, Step 2 `alternate-path-revoked` → SEALED 21/21
   demo-scenario, verify the receipt chain (2 receipts), branch 2b →
   UNVERIFIED 20/21; second test: unreadable source fails closed
-  UNVERIFIED, active token is OPEN. Screenshots land in
+  UNVERIFIED, active token is OPEN; third test (21 Dec 2026):
+  shadow identity, session alive, and delegated access each OPEN
+  with the named failing rule, resurrection RESURRECTED, expired
+  proof UNVERIFIED, fully-revoked labelled demo SEALED 21/21
+  control. Screenshots land in
   `e2e/artifacts/` (gitignored).
 - Honest scope: this is a local harness, **not live Atlassian
   proof**. No tenant, Forge KVS, or Atlassian API is contacted;
@@ -101,6 +107,79 @@ silently manipulated; any failure exits non-zero. It checks:
    digest, and the live SEALED test-person receipt prefix `d688b5f9`
    with its labelled-test-leaver / zero-live-sessions /
    no-real-employee scope.
+
+## Adversarial offboarding suite — `npm run test:adversarial`
+
+`test/adversarial-offboarding-suite.test.js` (21 Dec 2026) names the
+six offboarding attack scenarios, each starting from a SEALED-capable
+labelled demo record or signed evidence from an ephemeral in-memory
+connector key (never printed/stored):
+
+1. Revoked user cannot regain access — groups/Jira/Confluence/token/
+   session/delegated/shadow reopening each yield OPEN; a lying
+   verified+active surface never passes; strangers cannot inspect
+   the exit record.
+2. Shadow identity detected — active exact-email duplicate OPEN
+   (high confidence), namesake OPEN, partial-token low confidence
+   UNVERIFIED needs-identity-review, inactive duplicate disclosed in
+   evidence (not hidden).
+3. App account not mistaken for a human — `accountType: app`
+   excluded and listed in `appAccountsExcluded`; an app carrying the
+   leaver's exact email still blocks OPEN; a human namesake still
+   blocks UNVERIFIED.
+4. apiTokens, sessionsDevices, delegatedAccess, and groups each
+   checked individually through the signed-evidence gate (live item
+   OPEN, revoked-with-proof verified, dead-without-proof
+   UNVERIFIED), plus credentialExposure/automation; the sealed
+   receipt lists each surface verified.
+5. Resurrection — token/session/group/shadow/delegated access back
+   after SEALED yields RESURRECTED with the surface named in the
+   risk ranking; unchanged control stays STILL_SEALED.
+6. Incomplete evidence never SEALED — deleting/scoping-out any
+   critical surface, missing/self attestation, stale evidence,
+   unsigned external claims, and signed-evidence payload/digest/
+   signature/stale/subject/surface/connector/completeness tamper all
+   fail closed UNVERIFIED/OPEN; empty/tampered/reordered receipt
+   chains never verify.
+
+Result 21 Dec 2026: 6/6 pass, no bug found, no application code
+changed, production v5.17.0 unchanged. Honest scope: local
+adversarial testing over the real core engine/detectors with
+labelled demo records and ephemeral keys — not live Atlassian proof.
+Live proof remains the labelled test leaver SEALED 21/21 with Auth0
+five surfaces READY 5/5 and groups emptied (docs/EVIDENCE.md); Auth0
+artifacts had zero live sessions; no real employee has been SEALED.
+
+## Bruno evidence collection — `npm run test:bruno`
+
+`bruno/` is a Bruno API-client collection (6 requests + `local`
+environment) against a local read-only evidence server
+(`connector/bruno-evidence-server.mjs`, `npm run bruno:serve`,
+http://127.0.0.1:8791) computed by the real core engine/detectors
+over labelled demo records: health, receipt-chain tamper rejection,
+per-surface verified status, shadow-vs-app-account, resurrection,
+and incomplete-evidence UNVERIFIED. No Atlassian/Auth0 tenant,
+secret, or token is contacted or required; `.bru` files contain
+only `{{baseUrl}}` placeholders and assertions.
+
+With Bruno CLI installed: `bru run bruno --env local`. Without it,
+`npm run test:bruno` (`connector/run-bruno-checks.mjs`) starts the
+same server on an ephemeral port, executes every collection request,
+asserts the same verdicts, and validates the `.bru` files carry no
+secret-like values — 25/25 checks, and the CI path. Honest note
+21 Dec 2026: Bruno CLI itself was not run here (`npx @usebruno/cli`
+did not finish downloading within 90 s and was stopped; lockfile
+unchanged); the Node runner executed the identical checks.
+
+## Forge CLI verification (read-only, 21 Dec 2026)
+
+`forge lint`: no issues. `forge install list`: production
+one-atlas-h3p9x.atlassian.net + mzul7734.atlassian.net and
+development freshmandate.atlassian.net (Jira+Confluence each),
+version 5, Up-to-date. `forge environments list`: production last
+deployed 2026-12-21T07:59:27Z, development 2026-12-21T08:00:35Z
+(production v5.17.0 / development v5.2.0). No deploy was needed:
+the adversarial suite found no bug and no application code changed.
 
 ## Docs consistency — `npm run check:docs`
 
