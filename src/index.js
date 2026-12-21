@@ -18,6 +18,7 @@ import { generateConnectorKeyPair, buildSignedEvidence, completenessFor } from '
 import { runTestGroupProof, buildTestGroupReceipt, TEST_GROUP_CHAIN_ID } from './test-group-proof.js';
 import { buildAccessSnapshot, detectResurrection, establishBaseline } from './core/resurrection.js';
 import { validateSealedBundle, validateSeparation, normalizeExitId } from './core/sealed-bundle.js';
+import { verifyManagerAttestation } from './core/manager-attestation.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -291,14 +292,19 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   const email = String(payload?.email || '').trim().toLowerCase();
   if (!email.includes('@')) return { ok: false, error: 'leaver email required' };
   const attestorEmail = String(payload?.attestorEmail || '').trim().toLowerCase();
-  if (!attestorEmail.includes('@')) return { ok: false,
-    error: 'attestor (manager) email required; separation of duties needs an attestor distinct from the revoker' };
   const revokedByEmail = String(payload?.revokedByEmail || '').trim().toLowerCase();
   const exitId = normalizeExitId(payload?.exitId || 'EXIT-SEALED-TEST');
   if (!exitId) return { ok: false, error: 'exitId must look like EXIT-SEALED-TEST' };
   let bundle = payload?.bundle;
   if (typeof bundle === 'string') { try { bundle = JSON.parse(bundle); }
     catch { return { ok: false, error: 'bundle is not valid JSON' }; } }
+  // Attestor without an Atlassian account/password/card: a signed
+  // manager attestation inside the bundle (Ed25519, operator-registered
+  // public key) replaces the attestor-email lookup. Either path must
+  // name an attestor distinct from revoker and leaver.
+  const signedAttestation = bundle?.managerAttestation || null;
+  if (!signedAttestation && !attestorEmail.includes('@')) return { ok: false,
+    error: 'attestor required: attestor (manager) email, or a signed managerAttestation in the bundle (no Atlassian account needed)' };
   const resolveUser = async addr => {
     const res = await api.asUser().requestJira(route`/rest/api/3/user/search?query=${addr}`);
     if (res.status >= 400) return { error: `user search HTTP ${res.status}` };
@@ -313,10 +319,13 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   const user = leaver.user;
   if (user.active !== false) return { ok: false,
     error: `leaver ${email} (${user.accountId}) still active; suspend first` };
-  const attestor = await resolveUser(attestorEmail);
-  if (attestor.error) return { ok: false, accountId: user.accountId, error: `attestor: ${attestor.error}` };
-  if (attestor.user.active === false) return { ok: false, accountId: user.accountId,
-    error: `attestor ${attestorEmail} is inactive; manager attestation needs an active attestor` };
+  let attestor = null;
+  if (!signedAttestation) {
+    attestor = await resolveUser(attestorEmail);
+    if (attestor.error) return { ok: false, accountId: user.accountId, error: `attestor: ${attestor.error}` };
+    if (attestor.user.active === false) return { ok: false, accountId: user.accountId,
+      error: `attestor ${attestorEmail} is inactive; manager attestation needs an active attestor` };
+  }
   // Revoker defaults to the signed-in principal (who performed the
   // revocation); an explicit revoker email resolves server-side too.
   let revoker = { accountId: principal, emailAddress: null, displayName: null };
@@ -327,7 +336,21 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
       error: `revoker ${revokedByEmail} is inactive` };
     revoker = r.user;
   }
-  const sep = validateSeparation({ attestorId: attestor.user.accountId,
+  let attestation;
+  if (signedAttestation) {
+    const va = verifyManagerAttestation(signedAttestation, { exitId,
+      leaverAccountId: user.accountId, leaverEmail: email,
+      revokerId: revoker.accountId });
+    if (!va.ok) return { ok: false, accountId: user.accountId, error: va.error };
+    attestation = { by: va.attestorId, email: va.attestorEmail,
+      name: va.attestorName, at: va.attestedAt, method: 'signed-manager-attestation',
+      label: va.label, recordedBy: principal };
+  } else {
+    attestation = { by: attestor.user.accountId, email: attestorEmail,
+      name: attestor.user.displayName || attestorEmail, at: nowIso(),
+      method: 'atlassian-account', recordedBy: principal };
+  }
+  const sep = validateSeparation({ attestorId: attestation.by,
     revokerId: revoker.accountId, leaverId: user.accountId });
   if (!sep.ok) return { ok: false, accountId: user.accountId, error: sep.error };
   const v = validateSealedBundle(bundle, user.accountId);
@@ -341,9 +364,7 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
     ownerAccountId: reg.ownerAccountId, authorizedAccountIds: [],
     employmentStatus: 'ended',
     lastDay: new Date(Date.now() - 864e5).toISOString(),
-    attestation: { by: attestor.user.accountId, email: attestorEmail,
-      name: attestor.user.displayName || attestorEmail, at: nowIso(),
-      recordedBy: principal },
+    attestation,
     revokedBy: revoker.accountId,
     revokedByEmail: revoker.emailAddress || revokedByEmail || null,
     revokedByName: revoker.displayName || null,
@@ -359,7 +380,7 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   if (!index.includes(exitId)) await kvs.set('exit-index', [...index, exitId]);
   const checked = await runCheck(await liveRecord(record), context);
   return { ok: true, exitId, accountId: user.accountId,
-    attestorAccountId: attestor.user.accountId,
+    attestorAccountId: attestation.by,
     revokerAccountId: revoker.accountId, ...checked };
 });
 resolver.define('runDemoScenario', async ({ payload, context }) =>

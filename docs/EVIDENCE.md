@@ -762,3 +762,23 @@ accountId/email/name + submittedBy for audit. Tests 266/266,
 check:docs ok, forge lint clean, production v5.8.0 deployed
 21 Dec 2026. SEALED live still unproven until a bundle is submitted
 with a distinct active attestor and the re-check returns SEALED.
+
+## Signed manager attestation — attestor without Atlassian account (21 Dec 2026)
+
+The attestor (manager) no longer needs an Atlassian account, password, or
+login card to seal an exit. `submitSealedBundle` accepts either an active
+attestor account named by email, or a signed `managerAttestation` inside
+the bundle: Ed25519 over exitId + leaver accountId/email +
+employmentStatus=ended + lastDay + attestedAt, verified server-side
+(`src/core/manager-attestation.js`), fresh (<=7 days), attestor distinct
+from revoker and leaver. Generator: `npm run attest:manager`
+(`connector/manager-attestation.mjs`, one-off keypair, private key
+discarded, only public key + signature printed). Trust scope: proves the
+holder of the operator-registered manager key signed this exact exit
+statement; binding that key to a real-world manager is the operator's
+registration decision (same model as trustedConnectors). Test
+attestations are labelled `test-manager`. Tests 271/271, forge lint
+clean, production v5.9.0 deployed 21 Dec 2026. A labelled test-manager
+attestation for EXIT-SEALED-TEST was generated and merged into the
+accountId-bound bundle; live SEALED still requires the tenant submit +
+re-check verdict and is not claimed here.
