@@ -1,8 +1,8 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-Deployed production version: 5.16.0
+Deployed production version: 5.17.0
 Repo version: 4.13.1
-Current suite: 307/307 tests. Repo carries security fixes + frontend honesty-text sync after production v5.16.0 — deploy pending (no deploy performed for that change; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
+Current suite: 307/307 tests. The security fixes + frontend honesty-text sync that followed production v5.16.0 are deployed in production v5.17.0 on 21 Dec 2026 (development v5.2.0 from the same source; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
 
 - Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
   (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
@@ -996,15 +996,20 @@ UI for the grouped demo buttons. Alternate-path scenarios:
 alternate-path-open, alternate-path-resurrected,
 alternate-path-revoked, alternate-path-revoked-unverified.
 
-## Testing hardening (21 Dec 2026, deploy pending)
+## Testing hardening (21 Dec 2026, deployed in production v5.17.0)
 
 Current suite: 307/307 tests (301 + 6 security regressions:
 shadow known-identity display-name/email-lookalike exclusion,
 manager-attestation revoker/admin self-attestation by email,
 empty receipt chain, bundle checksum tamper, e2e SHA-256 shim
-vectors). Fixes are repo-only after production v5.16.0 — deploy
-pending, production unchanged, no manifest/scope/installation-link
-change. Playwright e2e: `npm run test:e2e`, 2 tests, real frontend
+vectors). Fixes deployed 21 Dec 2026: production v5.16.0 -> v5.17.0
+(minor, scope unchanged) and development v5.2.0 from the same
+source; `forge install list` after deploy: production
+mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net and
+development freshmandate.atlassian.net (Jira+Confluence each),
+version 5, Up-to-date; no manifest/scope/installation-link change.
+Playwright 2/2 and evidence verifier 24/24 re-run locally
+21 Dec 2026; GitHub Actions audit pipeline green. Playwright e2e: `npm run test:e2e`, 2 tests, real frontend
 + real core engine in Chromium, mocked Forge bridge/react, local
 harness only, not live Atlassian proof, screenshots in
 e2e/artifacts (gitignored). Evidence verifier:

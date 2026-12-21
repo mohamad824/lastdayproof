@@ -21,7 +21,50 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v5.16.0 deployed 21 Dec 2026 (Forge major 5, installations Up-to-date including the brand-new clean site mzul7734.atlassian.net; manifest/scopes/installation link unchanged); repo v4.13.1 with security fixes + frontend honesty-text sync after v5.16.0 — deploy pending (no deploy performed for that change). **Live SEALED 21/21 proven 21 Dec 2026** for a labelled test leaver only (suspended test account, groups emptied, signed five-surface Auth0 bundle bound to its accountId, Auth0 test artifacts with zero live sessions, test-manager attestation; receipt `d688b5f9…`); no real employee has been SEALED, and for a real exit without signed external evidence sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED live. Current suite: 307/307 tests (`npm test`, incl. 51 adversarial scenarios + security regressions), 2 Playwright e2e tests over a local harness (real frontend + real core engine, mocked Forge bridge/react — not live Atlassian proof; docs/TESTING.md), evidence verifier with tamper rejection (`npm run verify:evidence`), `npm run check:docs` ok; GitHub Actions runs tests, check:docs, Playwright e2e, evidence verifier, Gitleaks, OSV, Semgrep, CodeQL on every push. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md. Testing: docs/TESTING.md.
+Status: production v5.17.0 deployed 21 Dec 2026 (Forge major 5, installations Up-to-date: production mzul7734.atlassian.net — the brand-new clean site — and one-atlas-h3p9x.atlassian.net, Jira+Confluence each; development v5.2.0 from the same source on freshmandate.atlassian.net, Up-to-date; manifest/scopes/installation link unchanged); repo v4.13.1 — the security fixes + frontend honesty-text sync that followed v5.16.0 are now deployed in production v5.17.0 (21 Dec 2026). **Live SEALED 21/21 proven 21 Dec 2026** for a labelled test leaver only (suspended test account, groups emptied, signed five-surface Auth0 bundle bound to its accountId, Auth0 test artifacts with zero live sessions, test-manager attestation; receipt `d688b5f9…`); no real employee has been SEALED, and for a real exit without signed external evidence sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED live. Current suite: 307/307 tests (`npm test`, incl. 51 adversarial scenarios + security regressions), 2 Playwright e2e tests over a local harness (real frontend + real core engine, mocked Forge bridge/react — not live Atlassian proof; docs/TESTING.md), evidence verifier with tamper rejection (`npm run verify:evidence`), `npm run check:docs` ok; GitHub Actions runs tests, check:docs, Playwright e2e, evidence verifier, Gitleaks, OSV, Semgrep, CodeQL on every push. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md. Testing: docs/TESTING.md.
+
+## Latest evidence (21 Dec 2026)
+
+- **Live SEALED 21/21**: the labelled test leaver record
+  `EXIT-SEALED-TEST` in mzul7734.atlassian.net was resubmitted with the
+  signed, accountId-bound bundle and the live re-check returned
+  **SEALED 21/21**, receipt `d688b5f9…` (full record:
+  docs/EVIDENCE.md).
+- **Five external surfaces READY 5/5** before submit: sessionsDevices,
+  apiTokens, automation, credentialExposure, delegatedAccess — signed
+  Auth0 evidence through the production gate
+  (`npm run idp:auth0-four-surfaces`).
+- **Authenticated MCP**: `tools/list` PROVEN on
+  mzul7734.atlassian.net returning exactly 4 tools
+  (check_last_day_proof, explain_open_access, get_exit_lineage,
+  request_revocation), read-only, no tool invoked.
+- **Security fixes now in production v5.17.0** (21 Dec 2026):
+  shadow-identity exclusion lookalikes (display-name/email
+  punctuation), manager-attestation self-attestation by revoker/admin
+  email, empty receipt chain never verifies, bundle checksum tamper —
+  pinned by `test/security-regressions.test.js`. Installations
+  Up-to-date (major 5): production mzul7734.atlassian.net +
+  one-atlas-h3p9x.atlassian.net; development v5.2.0 same source on
+  freshmandate.atlassian.net. Manifest, scopes, and installation link
+  unchanged.
+- **Tests**: Current suite: 307/307 tests (`npm test`); Playwright
+  e2e 2/2 (`npm run test:e2e`, local harness, not live Atlassian
+  proof); evidence verifier 24/24 with tamper rejection
+  (`npm run verify:evidence`); `npm run check:docs` ok; GitHub
+  Actions audit pipeline green (tests, check:docs, Playwright,
+  evidence verifier, Gitleaks, OSV, Semgrep, CodeQL).
+- **Honest scope**: SEALED covers a suspended, labelled test leaver
+  only — Auth0 test artifacts with zero live sessions before the run,
+  test-manager attestation, and a trust root registered by the
+  operator at submit (connector keys inside the bundle; the
+  submitting admin is bound to the exact bundle digest). It is NOT a
+  real employee and NOT a production tenant; no real employee has
+  been SEALED. For a real exit without signed evidence bound to that
+  person: sessionsDevices — **UNVERIFIED live**; apiTokens —
+  **UNVERIFIED live**; automation — **UNVERIFIED live**;
+  credentialExposure — **UNVERIFIED live**; delegatedAccess —
+  **UNVERIFIED live**. Step 2 SEALED in Judge Demo Mode remains
+  demo-scenario only.
 
 Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
@@ -606,7 +649,8 @@ Current suite: 307/307 tests. Playwright e2e (`npm run test:e2e`,
 labelled not live Atlassian proof. Security regressions pin the
 shadow-exclusion, manager-attestation separation-of-duties,
 empty-chain, and bundle-checksum bypasses fixed after production
-v5.16.0 (deploy pending). Evidence verifier
+v5.16.0 and deployed in production v5.17.0 on 21 Dec 2026
+(development v5.2.0, same source; installations Up-to-date). Evidence verifier
 (`npm run verify:evidence`) rejects tampered receipt chains,
 bundles, signed evidence, and attestations. GitHub Actions runs
 all of the above plus Gitleaks/OSV/Semgrep/CodeQL on every push.

@@ -12,7 +12,8 @@ export function checkConsistency(root = process.cwd()) {
   const problems = [];
   // Repo version and deployed production version are separate claims: the
   // deployed version is declared once in EVIDENCE.md and README/AUDIT must
-  // match it; when the repo is ahead, the deploy-pending gap must be stated.
+  // match it; the current security fixes must be stated as deployed in
+  // that production version (21 Dec 2026), never left as deploy pending.
   const deployed = evidence.match(/Deployed production version: ([0-9.]+)/)?.[1];
   if (!deployed) problems.push('EVIDENCE.md missing "Deployed production version: X.Y.Z"');
   if (deployed && !readme.includes(`production v${deployed} deployed`))
@@ -21,9 +22,12 @@ export function checkConsistency(root = process.cwd()) {
     problems.push(`AUDIT-REPORT production version != deployed ${deployed}`);
   if (!readme.includes(`repo v${pkg.version}`))
     problems.push(`README repo version != package ${pkg.version}`);
-  if (deployed && deployed !== pkg.version &&
-      !(readme.includes('deploy pending') && evidence.includes('deploy pending')))
-    problems.push('repo ahead of production but deploy pending not stated in README+EVIDENCE');
+  if (deployed &&
+      !(readme.includes(`deployed in production v${deployed}`) &&
+        evidence.includes(`deployed in production v${deployed}`)))
+    problems.push(`security fixes not stated as deployed in production v${deployed} in README+EVIDENCE`);
+  if (readme.includes('deploy pending') || evidence.includes('deploy pending'))
+    problems.push('stale deploy-pending claim in README/EVIDENCE current state');
   // Current test claim is the explicit "Current suite: N/N tests"
   // marker; dated historical sections keep at-the-time counts.
   const claims = [...readme.matchAll(/Current suite: (\d+)\/(\d+) tests/g)]

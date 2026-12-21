@@ -311,8 +311,30 @@ not proven (Auth0 non-production test tenant; local-test-idp is
 not production Okta). auth0-free-tenant-kit Enterprise-plan
 boundary and auth0-four-surfaces READY 5/5 as recorded in
 docs/EVIDENCE.md. Current suite: 307/307 tests. Added after
-v5.16.0, deploy pending: security regressions + fixes (shadow
+v5.16.0 and deployed in production v5.17.0 on 21 Dec 2026:
+security regressions + fixes (shadow
 exclusion, attestation separation of duties, empty chain),
 Playwright e2e local harness (`npm run test:e2e`, not live proof),
 evidence verifier (`npm run verify:evidence`, tamper rejection),
 CI e2e + verifier jobs. Docs: docs/TESTING.md.
+
+## Sync 21 Dec 2026 (security fixes deployed, production v5.17.0)
+
+Production v5.17.0 deployed 21 Dec 2026 from repo main (minor
+version, scopes unchanged), superseding v5.16.0; development v5.2.0
+deployed from the same source. `forge install list` after deploy:
+production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net
+and development freshmandate.atlassian.net (Jira+Confluence each),
+version 5, Up-to-date; manifest/scopes/installation link unchanged.
+Now in production: shadow-exclusion lookalike fixes,
+manager-attestation self-attestation rejection, empty-chain
+rejection, bundle-checksum tamper pinning. Current suite: 307/307
+tests; Playwright e2e 2/2 (local harness, not live proof); evidence
+verifier 24/24 (`npm run verify:evidence`); check:docs ok; GitHub
+Actions audit pipeline green. Live SEALED 21/21 scope unchanged:
+labelled test leaver only (`EXIT-SEALED-TEST`, receipt `d688b5f9…`),
+Auth0 test artifacts with zero live sessions, test-manager
+attestation, operator-registered trust root; no real employee has
+been SEALED, not a production tenant. For a real exit
+sessionsDevices, apiTokens, automation, credentialExposure,
+delegatedAccess remain UNVERIFIED live without signed evidence.
