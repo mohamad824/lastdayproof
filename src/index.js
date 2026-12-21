@@ -19,7 +19,7 @@ import { runTestGroupProof, buildTestGroupReceipt, TEST_GROUP_CHAIN_ID } from '.
 import { buildAccessSnapshot, detectResurrection, establishBaseline } from './core/resurrection.js';
 import { validateSealedBundle, validateSeparation, normalizeExitId } from './core/sealed-bundle.js';
 import { verifyManagerAttestation } from './core/manager-attestation.js';
-import { bundleSubjectAccountId, selectBoundUser } from './core/account-binding.js';
+import { bundleSubjectAccountId, selectBoundUser, mergeCanonicalUser, activeState } from './core/account-binding.js';
 
 const nowIso = () => new Date().toISOString();
 // Signed-payload evidence only: secret values are never accepted or stored.
@@ -318,30 +318,39 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
     const users = await res.json().catch(() => []);
     const bound = selectBoundUser(users, addr, expectedAccountId);
     if (bound.error) return bound;
-    // Confirm active/displayName from the canonical user record; the
-    // search row may omit fields for suspended accounts.
-    let user = bound.user;
+    // Confirm identity/active/displayName from the canonical user
+    // record; the search row may omit fields for suspended accounts.
+    // A canonical record for a different accountId, or exposing a
+    // different email than searched, refuses the bind. If the
+    // canonical fetch fails, the search row stands and the active
+    // checks below fail closed on an unproven `active`.
+    let canonicalBody = null;
     try {
       const detail = await api.asUser().requestJira(
-        route`/rest/api/3/user?accountId=${user.accountId}`);
-      if (detail.status < 400) {
-        const body = await detail.json().catch(() => null);
-        if (body?.accountId === user.accountId) user = { ...user, ...body };
-      }
+        route`/rest/api/3/user?accountId=${bound.user.accountId}`);
+      if (detail.status < 400)
+        canonicalBody = await detail.json().catch(() => null);
     } catch { /* search row stands; active check below fails closed */ }
-    return { user, boundBy: bound.boundBy };
+    const merged = mergeCanonicalUser(bound.user, canonicalBody, addr);
+    if (merged.error) return merged;
+    return { user: merged.user, boundBy: bound.boundBy,
+      canonical: merged.canonical };
   };
   const leaver = await resolveUser(email, bundleSubjectAccountId(bundle));
   if (leaver.error) return { ok: false, error: leaver.error };
   const user = leaver.user;
-  if (user.active !== false) return { ok: false,
+  if (activeState(user) === 'active') return { ok: false,
     error: `leaver ${email} (${user.accountId}) still active; suspend first` };
+  if (activeState(user) !== 'inactive') return { ok: false,
+    error: `leaver ${email} (${user.accountId}) inactive status ` +
+      'unverified: neither search nor the canonical user record ' +
+      'confirmed active=false; refusing to seal' };
   let attestor = null;
   if (!signedAttestation) {
     attestor = await resolveUser(attestorEmail);
     if (attestor.error) return { ok: false, accountId: user.accountId, error: `attestor: ${attestor.error}` };
-    if (attestor.user.active === false) return { ok: false, accountId: user.accountId,
-      error: `attestor ${attestorEmail} is inactive; manager attestation needs an active attestor` };
+    if (activeState(attestor.user) !== 'active') return { ok: false, accountId: user.accountId,
+      error: `attestor ${attestorEmail} is ${activeState(attestor.user)}; manager attestation needs a verified active attestor` };
   }
   // Revoker defaults to the signed-in principal (who performed the
   // revocation); an explicit revoker email resolves server-side too.
@@ -349,8 +358,8 @@ resolver.define('submitSealedBundle', async ({ payload, context }) => {
   if (revokedByEmail) {
     const r = await resolveUser(revokedByEmail);
     if (r.error) return { ok: false, accountId: user.accountId, error: `revoker: ${r.error}` };
-    if (r.user.active === false) return { ok: false, accountId: user.accountId,
-      error: `revoker ${revokedByEmail} is inactive` };
+    if (activeState(r.user) !== 'active') return { ok: false, accountId: user.accountId,
+      error: `revoker ${revokedByEmail} is ${activeState(r.user)}; revoker must be a verified active account` };
     revoker = r.user;
   }
   let attestation;

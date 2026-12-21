@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bundleSubjectAccountId, selectBoundUser }
-  from '../src/core/account-binding.js';
+import { bundleSubjectAccountId, selectBoundUser, mergeCanonicalUser,
+  activeState } from '../src/core/account-binding.js';
 
 const ID = '712020:leaver-1';
 const bundle = subject => ({ externalEvidence: Object.fromEntries(
@@ -54,4 +54,58 @@ test('without a bundle subject, hidden emailAddress still fails closed', () => {
     [{ accountId: ID, displayName: 'Leaver', active: false }],
     'leaver@example.com');
   assert.match(r.error, /cannot be bound/);
+});
+
+test('canonical record confirms same accountId and fills active', () => {
+  const r = mergeCanonicalUser(
+    { accountId: ID, displayName: 'Leaver' },
+    { accountId: ID, displayName: 'Leaver', active: false },
+    'leaver@example.com');
+  assert.equal(r.canonical, true);
+  assert.equal(r.user.active, false);
+  assert.equal(activeState(r.user), 'inactive');
+});
+
+test('canonical record for a different accountId refuses the bind', () => {
+  const r = mergeCanonicalUser(
+    { accountId: ID, active: false },
+    { accountId: '712020:other', active: false },
+    'leaver@example.com');
+  assert.match(r.error, /refusing to bind/);
+  assert.equal(r.user, undefined);
+});
+
+test('canonical email conflicting with searched email refuses the bind', () => {
+  const r = mergeCanonicalUser(
+    { accountId: ID, active: false },
+    { accountId: ID, emailAddress: 'Someone@Example.com', active: false },
+    'leaver@example.com');
+  assert.match(r.error, /does not match searched email/);
+});
+
+test('canonical email matching case-insensitively binds', () => {
+  const r = mergeCanonicalUser(
+    { accountId: ID },
+    { accountId: ID, emailAddress: 'Leaver@Example.com', active: false },
+    'leaver@example.com');
+  assert.equal(r.canonical, true);
+  assert.equal(activeState(r.user), 'inactive');
+});
+
+test('missing/error canonical body leaves search row, active unproven', () => {
+  for (const body of [null, {}, { errorMessages: ['nope'] }]) {
+    const r = mergeCanonicalUser({ accountId: ID }, body,
+      'leaver@example.com');
+    assert.equal(r.canonical, false);
+    assert.equal(r.user.accountId, ID);
+    assert.equal(activeState(r.user), 'unknown');
+  }
+});
+
+test('activeState is tri-state and never guesses', () => {
+  assert.equal(activeState({ active: true }), 'active');
+  assert.equal(activeState({ active: false }), 'inactive');
+  assert.equal(activeState({}), 'unknown');
+  assert.equal(activeState({ active: 'false' }), 'unknown');
+  assert.equal(activeState(null), 'unknown');
 });

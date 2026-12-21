@@ -782,3 +782,22 @@ clean, production v5.9.0 deployed 21 Dec 2026. A labelled test-manager
 attestation for EXIT-SEALED-TEST was generated and merged into the
 accountId-bound bundle; live SEALED still requires the tenant submit +
 re-check verdict and is not claimed here.
+
+## Canonical user binding (21 Dec 2026)
+
+After the accountId-binding fix, the canonical user record
+(`GET /rest/api/3/user?accountId=`) is now part of the bind, not a
+best-effort field fill: a canonical record naming a different
+accountId, or exposing a different emailAddress than the one
+searched, refuses the bind (`mergeCanonicalUser` in
+`src/core/account-binding.js`) — user search matches display names,
+so a bundle subject appearing in results is not proof the searched
+email is that account when Atlassian exposes a conflicting email.
+`active` is tri-state (`activeState`): unknown is never inactive for
+the leaver (refuses to seal with an explicit unverified-status
+error, instead of a misleading "still active") and never active for
+attestor/revoker (previously an omitted `active` passed them).
+Tests 283/283, check:docs ok, forge lint clean, production v5.11.0
+deployed 21 Dec 2026. Live SEALED still requires the tenant submit
+(signed manager attestation in the bundle, attestor email blank) +
+re-check verdict; not claimed here.

@@ -46,3 +46,38 @@ export function selectBoundUser(users, email, expectedAccountId = null) {
   return { error: `no Jira user with email ${addr}; ` +
     'accountId cannot be bound' };
 }
+
+// Canonical user binding: after a search row binds, the canonical
+// record (GET /rest/api/3/user?accountId=) must confirm the SAME
+// identity. A canonical record naming a different accountId, or
+// exposing a different emailAddress than the one searched, refuses
+// the bind — search matches display names too, so a bundle subject
+// appearing in results is not proof the searched email is that
+// account when Atlassian itself exposes a conflicting email.
+// A missing/error canonical body leaves the search row standing
+// (canonical:false); callers must then fail closed on any field
+// the search row does not prove (notably `active`).
+export function mergeCanonicalUser(boundUser, canonical, email) {
+  if (!canonical || typeof canonical !== 'object' || !canonical.accountId)
+    return { user: boundUser, canonical: false };
+  if (canonical.accountId !== boundUser.accountId)
+    return { error: `canonical user record accountId ` +
+      `${canonical.accountId} does not match bound accountId ` +
+      `${boundUser.accountId}; refusing to bind` };
+  const addr = String(email || '').trim().toLowerCase();
+  const canonicalEmail =
+    String(canonical.emailAddress || '').trim().toLowerCase();
+  if (canonicalEmail && addr && canonicalEmail !== addr)
+    return { error: `canonical user record email ${canonicalEmail} ` +
+      `does not match searched email ${addr}; refusing to bind` };
+  return { user: { ...boundUser, ...canonical }, canonical: true };
+}
+
+// `active` is tri-state in practice: search rows for invited or
+// suspended accounts may omit it. Unknown is never active (attestor/
+// revoker) and never inactive (leaver) — both fail closed.
+export function activeState(user) {
+  if (user?.active === true) return 'active';
+  if (user?.active === false) return 'inactive';
+  return 'unknown';
+}
