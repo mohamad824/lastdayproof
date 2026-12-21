@@ -133,6 +133,16 @@ export function checkConsistency(root = process.cwd()) {
   if (!/UNVERIFIED/.test(skill) ||
       !/never claim all access revoked unless the verdict is SEALED/.test(skill))
     problems.push('SKILL.md missing UNVERIFIED / never-claim-all-revoked qualifier');
+  // Auth0 honesty (21 Dec 2026): the free/trial kit must stay documented
+  // with its Enterprise-entitlement boundary and no-tenant-yet label in
+  // README+CONNECTORS+EVIDENCE; a Free tenant must never read as proof
+  // that session endpoints are entitled.
+  for (const [name, text] of [['README', readme], ['CONNECTORS', connectors],
+      ['EVIDENCE', evidence]])
+    if (!text.includes('auth0-free-tenant-kit') ||
+        !/Enterprise-plan|Enterprise entitlements|Enterprise-plan only/.test(text) ||
+        !/no\s+Auth0 tenant/i.test(text))
+      problems.push(`${name} missing Auth0 kit / Enterprise boundary / no-tenant-yet label`);
   const stale = ['tenant receipt pending', 'receipt is still NOT claimed', 'not claimed before that click', 'record verbatim after the UI click',
     'as supporting evidence', 'verified live UI states', 'draft for distribution', '40 attack scenarios'];
   const privacy = read('docs/PRIVACY.md');

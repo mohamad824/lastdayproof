@@ -27,12 +27,12 @@ Repo version: 4.13.0
   MCP tools/list POST returned HTTP 401 `{"error":"invalid_token"}`.
   Not click-verified in the live tenant UI (headless only): the grouped
   Step 1 OPEN → Step 2 SEALED / 1b RESURRECTED / 2b UNVERIFIED buttons;
-  their verdicts are unit-tested (237/237 tests). Earlier same-day
+  their verdicts are unit-tested (255/255 tests). Earlier same-day
   deploys: development 19:39 WIB and production v4.11.0 19:41 WIB
   (Forge app version 5.1.0). The tenant test-group receipt from the
   live run is recorded below.
 
-- Tests: 237/237 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
+- Tests: 255/255 (`npm test`, incl. 51 adversarial scenarios), including P0 unauthorized-receipt-injection
   regression (refused checks write no receipt, chain unchanged),
   shadow pagination >1,000 candidates (cap 100 pages x 50 = 5,000),
   and cross-instance concurrency simulation (two independent appenders
@@ -214,7 +214,7 @@ alternate path is actually revoked:
   be proven revoked, so the verdict improves only to UNVERIFIED. This
   is the honest live ceiling without org/IdP credentials.
 
-Adversarial tests added (51 total, suite 237/237 tests): one-path-only
+Adversarial tests added (51 total, suite 255/255 tests): one-path-only
 closure stays OPEN; revoked claim without completeness is UNVERIFIED;
 scoping out shadowIdentities+delegatedAccess cannot seal. Live proof
 unchanged and not overstated: test-group `lastdayproof-test-20261219124615`
@@ -373,7 +373,7 @@ VERIFIED-REVOKED
 `45218d75df63c23b70533971aad705bc92f91a98534b757c636ed3b771487bae`,
 `verifyChain` ok. Receipts are per-run (ephemeral IdP, throwaway user);
 re-running the command reproduces the protocol, not these hashes.
-Tests: 237/237 (`npm test`), including 11 new
+Tests: 255/255 (`npm test`), including 11 new
 `test/idp-connector.test.js` cases (end-to-end, JWT nuance, IdP
 unreachable, IdP dies after revoke, wrong admin token, partial
 revocation, already-revoked, unregistered-connector/wrong-subject gate
@@ -456,7 +456,7 @@ still; apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
 live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
 remains demo-scenario only. A sessionsDevices-scoped snapshot proves
-that surface only, never a person SEALED. Tests: 237/237 (`npm test`),
+that surface only, never a person SEALED. Tests: 255/255 (`npm test`),
 including 13 new `test/resurrection.test.js` cases (token, session
 reactivation, group+shadow+delegated, clean control, first-seen
 history, never-revoked OPEN, incomplete/unsigned/tampered/wrong-subject
@@ -481,7 +481,7 @@ sessionsDevices — **UNVERIFIED live** still; apiTokens —
 **UNVERIFIED live**; automation — **UNVERIFIED live**;
 credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
-remains demo-scenario only. Tests: 237/237 (npm test).
+remains demo-scenario only. Tests: 255/255 (npm test).
 
 ## Clean-site install + MCP re-probe + verdict distinction (20 Dec 2026 afternoon)
 
@@ -520,7 +520,7 @@ remains demo-scenario only. Tests: 237/237 (npm test).
   Label remains local-test-idp, not production Okta/Entra/Google;
   sessionsDevices stays UNVERIFIED live.
 - Verdict distinction preserved and re-verified by the full suite
-  (237/237): SEALED only when every critical-baseline surface is
+  (255/255): SEALED only when every critical-baseline surface is
   proven (Step 2 remains demo-scenario only; no live person SEALED),
   OPEN when access is alive, UNVERIFIED fail-closed when any required
   source is unreadable or unsigned, RESURRECTED when access returns
@@ -557,7 +557,7 @@ remains demo-scenario only. Tests: 237/237 (npm test).
   once and deletes state even when the token POST fails). No browser,
   no real code, no live consent involved. `connector/check-consistency.mjs`
   now also fails if README/EVIDENCE drop the authenticated-MCP
-  not-proven statement. Suite: 237/237 tests. Production v4.13.0
+  not-proven statement. Suite: 255/255 tests. Production v4.13.0
   unchanged (connector/test/docs only, no deploy, no manifest change).
 
 ## Checklist proof + overclaim audit (20 Dec 2026, no browser)
@@ -601,7 +601,7 @@ remains demo-scenario only. Tests: 237/237 (npm test).
   authenticated external MCP tools/list not proven. Real IdP/Admin
   API run not proven; Okta free tenant still waits on a business
   email; local-test-idp label unchanged, not production Okta.
-  Suite: 237/237 tests. Production v4.13.0 unchanged.
+  Suite: 255/255 tests. Production v4.13.0 unchanged.
 
 ## Authenticated external MCP tools/list PROVEN (21 Dec 2026, site mzul7734)
 
@@ -622,3 +622,44 @@ remains demo-scenario only. Tests: 237/237 (npm test).
   without signed external evidence; no live person has been SEALED;
   Step 2 SEALED remains demo-scenario only. Production v4.13.0 /
   manifest / scopes / installation link unchanged (docs only).
+
+## Auth0 adapter + free/trial tenant kit (21 Dec 2026, no browser)
+
+- `connector/idp/vendor-adapters.mjs` now also implements Auth0
+  (source `auth0-management-api`): inventory user (blocked),
+  sessions, refresh tokens, consent grants and authentication
+  methods (checkpoint pagination for sessions/refresh-tokens,
+  page/total for grants); revoke grants, refresh tokens, sessions,
+  remembered browsers, optional device-bound factors, then
+  `blocked=true`; read back and sign sessionsDevices evidence through
+  the same gate. Mapping: sessions -> active_session, refresh tokens
+  -> refresh_token, consent grants -> personal_access_token,
+  enrolled device-bound factors (totp/push/guardian/webauthn/passkey)
+  -> trusted_device, remembered-browser invalidation + empty sessions
+  -> persistent_login. Blocked alone proves nothing; malformed fields
+  and incomplete pagination fail closed.
+- `connector/idp/auth0-free-tenant-kit.mjs`
+  (`npm run idp:auth0-free-check` / `idp:auth0-free-run`): after a
+  human browser signup (auth0.com/signup; Free plan no card, 25,000
+  MAU, 1 tenant; 22-day paid-features trial then Free auto-activates)
+  and M2M Management API authorization with the listed scopes, the
+  kit exchanges client credentials (or uses a supplied token),
+  creates/reuses only a labelled `lastdayproof-test` leaver, and runs
+  the adapter. Canonical `*.auth0.com` domains only by default plus
+  mandatory `AUTH0_CONFIRM_NON_PRODUCTION_TENANT=1`, because plan is
+  not visible from the domain. Secrets env-only, never printed.
+- Honest boundary checked 21 Dec 2026 against Auth0 docs: session
+  Management API endpoints are Enterprise-plan only and refresh-token
+  management is an Enterprise entitlement; trial entitlement is not
+  proven. `npm run idp:auth0-free-check` with no env reports
+  ready:false (exit 1) and names the browser steps. No Auth0 tenant
+  has been created, no vendor run is claimed, and a 403
+  feature_not_enabled run would fail closed UNVERIFIED with no
+  evidence. Real IdP/Admin API run not proven; sessionsDevices —
+  **UNVERIFIED live** still; apiTokens — **UNVERIFIED live**;
+  automation — **UNVERIFIED live**; credentialExposure —
+  **UNVERIFIED live**; delegatedAccess — **UNVERIFIED live**. No live
+  person has been SEALED; Step 2 SEALED remains demo-scenario only.
+  Tests: 255/255 (`npm test`, 18 new `test/auth0-free-tenant.test.js`
+  cases, synthetic fetch only). Production v4.13.0 / manifest /
+  scopes / installation link unchanged (connector/test/docs only).

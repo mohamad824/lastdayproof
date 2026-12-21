@@ -21,7 +21,7 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v4.13.0 deployed 20 Dec 2026 11:29 WIB (Forge app version 5.4.0, major 5, deploy list 2026-12-20T04:29:29Z Success); installed in Jira+Confluence on one-atlas-h3p9x, freshmandate (development), and the brand-new clean site mzul7734.atlassian.net (production, 20 Dec 2026) (installations up-to-date at major 5; manifest/scopes/installation link unchanged in this release); repo v4.13.0 (Access Resurrection Detector below; per-surface live-UNVERIFIED UI/docs + headless UI click test; alternate-path demo sequence below, grouped in the UI as Step 1 OPEN → Step 2 SEALED demo-scenario only with branches 1b RESURRECTED and 2b UNVERIFIED); 237/237 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
+Status: production v4.13.0 deployed 20 Dec 2026 11:29 WIB (Forge app version 5.4.0, major 5, deploy list 2026-12-20T04:29:29Z Success); installed in Jira+Confluence on one-atlas-h3p9x, freshmandate (development), and the brand-new clean site mzul7734.atlassian.net (production, 20 Dec 2026) (installations up-to-date at major 5; manifest/scopes/installation link unchanged in this release); repo v4.13.0 (Access Resurrection Detector below; per-surface live-UNVERIFIED UI/docs + headless UI click test; alternate-path demo sequence below, grouped in the UI as Step 1 OPEN → Step 2 SEALED demo-scenario only with branches 1b RESURRECTED and 2b UNVERIFIED); 255/255 tests passing (incl. 51 adversarial scenarios; GitHub Actions audit CI green: npm ci, tests, Gitleaks, OSV, Semgrep, CodeQL) (`npm test` run in full in the repo); forge lint clean. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md.
 
 Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
@@ -304,7 +304,7 @@ README/audit version + test-claim consistency are enforced in CI by
   steps carry action + HTTP status + timestamp). The UI shows the receipt
   hash + prev hash to document; `verifyChain` on that chain re-verifies
   it. Any read-back disagreement or delete failure is UNVERIFIED
-  (fail-closed, unit-tested). 237/237 tests.
+  (fail-closed, unit-tested). 255/255 tests.
 - **Session/device boundary:** no official Forge/Admin API lists another
   user's sessions, refresh tokens, or trusted devices or proves them
   revoked. Removing group membership (as in the live proof above) does
@@ -334,7 +334,7 @@ invalid_grant) before signing evidence and issuing hash-chained
 OPEN -> VERIFIED-REVOKED receipts (never SEALED; IdP unreachable at any
 verification step = UNVERIFIED, anything still alive = OPEN). Run it:
 `npm run proof:idp-local` (recorded 20 Dec 2026 run, 24 steps, receipts
-in docs/EVIDENCE.md). 237/237 tests.
+in docs/EVIDENCE.md). 255/255 tests.
 
 Honest label: the IdP is `connector/idp/local-idp.mjs`, a local-test-idp
 on 127.0.0.1 with throwaway users — not production Okta/Entra/Google,
@@ -404,14 +404,14 @@ credentials. sessionsDevices — **UNVERIFIED live** still; apiTokens —
 **UNVERIFIED live**; automation — **UNVERIFIED live**;
 credentialExposure — **UNVERIFIED live**; delegatedAccess —
 **UNVERIFIED live**. No live person has been SEALED; Step 2 SEALED
-remains demo-scenario only. 237/237 tests (13 new
+remains demo-scenario only. 255/255 tests (13 new
 `test/resurrection.test.js` cases).
 
 
 ## Vendor IdP adapters + five-surface preflight (20 Dec 2026)
 
 `connector/idp/vendor-adapters.mjs` implements the production Okta /
-Microsoft Entra ID / Google Workspace admin-API adapters (inventory ->
+Microsoft Entra ID / Google Workspace / Auth0 admin-API adapters (inventory ->
 revoke -> read-back -> signed evidence through the same sessionSurface
 gate), fail-closed: REVOKED only from positive per-type proof, a
 disabled/suspended account alone proves nothing, incomplete pagination
@@ -433,12 +433,25 @@ agreement + activation + MFA; no API can create a tenant or SSWS
 token), the kit creates a labelled test leaver, inventories grants +
 enrolled devices, revokes, deactivates, reads back, and emits signed
 evidence through the gate — mock-tested only, no free tenant created
-yet, no vendor run claimed (docs/CONNECTORS.md). sessionsDevices —
+yet, no vendor run claimed (docs/CONNECTORS.md).
+`connector/idp/auth0-free-tenant-kit.mjs` (`npm run
+idp:auth0-free-check` / `idp:auth0-free-run`, 21 Dec 2026) is the
+Auth0 path: Free plan tenant (no card, 25,000 MAU, 1 tenant) plus a
+22-day paid-features trial, after a human browser signup at
+auth0.com/signup and M2M Management API authorization. Honest
+boundary: Auth0 session/refresh-token Management API endpoints are
+Enterprise-plan entitlements; whether the trial entitles them is not
+proven until a run answers, and a 403 feature_not_enabled fails
+closed UNVERIFIED with no evidence and no revoke call. The kit
+requires explicit non-production tenant confirmation (plan is not
+visible from the domain), touches only a labelled test leaver, and
+is mock-tested only (18 tests) — no Auth0 tenant created yet, no
+vendor run claimed. sessionsDevices —
 **UNVERIFIED live** still; apiTokens — **UNVERIFIED live**;
 automation — **UNVERIFIED live**; credentialExposure —
 **UNVERIFIED live**; delegatedAccess — **UNVERIFIED live**. No live
 person has been SEALED; Step 2 SEALED remains demo-scenario only.
-237/237 tests.
+255/255 tests.
 
 ## Checklist proof (20 Dec 2026, `npm run proof:checklist`)
 
@@ -473,4 +486,4 @@ tools/list PROVEN on mzul7734.atlassian.net, exactly 4 tools**
 request_revocation), read-only, no tool invoked. Clean-site installation claim rechecked consistent across
 README/EVIDENCE: brand-new mzul7734.atlassian.net, production
 Up-to-date major 5, not an empty tenant. Real IdP/Admin API run not
-proven (Okta free tenant waits on a business email). 237/237 tests.
+proven (Okta free tenant waits on a business email). 255/255 tests.

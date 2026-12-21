@@ -1,9 +1,9 @@
 // Production vendor IdP adapters: Okta / Microsoft Entra ID / Google
-// Workspace (docs/CONNECTORS.md, "Production IdP run").
+// Workspace / Auth0 (docs/CONNECTORS.md, "Production IdP run").
 //
 // HONESTY LABEL: this adapter is implemented and unit-tested against
 // synthetic vendor-shaped fixtures with an injected fetch. It has NOT
-// been run against a production Okta/Entra/Google tenant with real org
+// been run against a production Okta/Entra/Google/Auth0 tenant with real org
 // admin credentials, and no such run is claimed. Until an operator runs
 // it with their own admin credential and submits the signed evidence,
 // sessionsDevices (and the other four external surfaces) remain
@@ -47,7 +47,11 @@
 //     proof (additionalProofs.trusted_device: {status:'REVOKED',
 //     revokedAt, proof}) from their device inventory. The adapter never
 //     fabricates it, so evidence without that proof is correctly
-//     rejected by the gate as UNVERIFIED.
+//     rejected by the gate as UNVERIFIED. Auth0 can inventory enrolled
+//     device-bound authentication methods (totp/push/guardian/webauthn/
+//     passkey); an empty complete read-back plus remembered-browser
+//     invalidation plus blocked=true is proof no enrolled device factor
+//     remains (not a hardware wipe claim).
 //
 // Vendor mapping notes (endpoint shapes per vendor documentation as
 // recorded in docs/CONNECTORS.md; re-verify before production use):
@@ -78,6 +82,22 @@
 //     the adapter deletes every token), PATCH .../users/{userKey}
 //     {suspended:true}. Auth: `Authorization: Bearer <token>`.
 //     Enumerated tokens -> personal_access_token; presence = ACTIVE.
+//   - Auth0: Management API GET /api/v2/users/{id} (blocked), GET
+//     .../sessions + GET .../refresh-tokens (checkpoint pagination;
+//     Enterprise-plan endpoints per Auth0 docs checked 21 Dec 2026 — a
+//     Free tenant past its trial is expected to answer 403
+//     feature_not_enabled, which fails closed UNVERIFIED here), GET
+//     /api/v2/grants?user_id= (consent grants -> personal_access_token),
+//     GET .../authentication-methods (device-bound factors ->
+//     trusted_device; password/email methods are not devices and are
+//     ignored). Revoke: DELETE each grant, DELETE .../refresh-tokens,
+//     DELETE .../sessions (session deletion alone leaves refresh tokens
+//     alive, so both are required; both are async/eventually
+//     consistent, so a read-back still listing items stays OPEN), POST
+//     .../multifactor/actions/invalidate-remember-browser, optional
+//     per-method DELETE of device-bound factors, PATCH {blocked:true}.
+//     Auth: `Authorization: Bearer <managementApiToken>`. Already-issued
+//     access tokens can remain valid until expiry (Auth0 limitation).
 import { createHash } from 'node:crypto';
 import { SESSION_TYPES, sessionSurface } from '../../src/core/detectors.js';
 import { buildSignedEvidence, completenessFor }
@@ -88,6 +108,7 @@ export const VENDOR_SOURCES = {
   okta: 'okta-admin-api',
   entra: 'microsoft-entra-graph',
   google: 'google-workspace-admin-sdk',
+  auth0: 'auth0-management-api',
 };
 const VENDORS = Object.keys(VENDOR_SOURCES);
 const MAX_PAGES = 50;
@@ -401,8 +422,153 @@ export function transformGoogleInventory({ user, tokens,
       'list) with revoke receipts and post-revoke read-back' });
 }
 
+
+// Auth0 authentication-method types bound to an enrolled device/factor.
+// password/email/email-verification/recovery-code/phone are known
+// non-device methods: they neither prove nor disprove a trusted device,
+// so they are ignored for trusted_device (never silently counted).
+export const AUTH0_DEVICE_METHOD_TYPES = ['totp', 'push', 'guardian',
+  'webauthn-roaming', 'webauthn-platform', 'passkey'];
+const AUTH0_NON_DEVICE_METHOD_TYPES = ['password', 'email',
+  'email-verification', 'recovery-code', 'phone'];
+
+export function transformAuth0Inventory({ user, sessions, refreshTokens,
+  grants, authenticationMethods = null, revokeReceipts = {}, pagination,
+  additionalProofs } = {}) {
+  const problems = [];
+  paginationProblem(pagination, problems);
+  const userOk = isObj(user) && typeof user.user_id === 'string' &&
+    user.user_id && typeof user.blocked === 'boolean';
+  if (!userOk)
+    problems.push('Auth0 user missing/malformed or blocked not boolean');
+  const blocked = userOk && user.blocked === true;
+  const accountState = !userOk ? 'unknown' : blocked ? 'disabled' : 'enabled';
+  for (const [name, list] of [['sessions', sessions],
+      ['refreshTokens', refreshTokens], ['grants', grants]])
+    if (!Array.isArray(list)) problems.push(`Auth0 ${name} list missing/malformed`);
+  if (authenticationMethods !== null && !Array.isArray(authenticationMethods))
+    problems.push('Auth0 authenticationMethods list malformed');
+  const enumerated = [];
+  for (const sess of Array.isArray(sessions) ? sessions : []) {
+    if (!isObj(sess) || typeof sess.id !== 'string' || !sess.id) {
+      enumerated.push(item('active_session', null, 'UNVERIFIED',
+        { proof: 'Auth0 session entry malformed (no id); fail-closed' }));
+    } else {
+      // Presence in the complete sessions list means the Auth0 session
+      // exists; there is no per-session status field to trust instead.
+      enumerated.push(item('active_session', sess.id, 'ACTIVE',
+        { lastSeenAt: parseable(sess.last_interacted_at)
+            ? sess.last_interacted_at
+            : parseable(sess.updated_at) ? sess.updated_at : null,
+          proof: 'Auth0 session present in complete user-sessions list' +
+            (Array.isArray(sess.clients) && sess.clients[0]?.client_id
+              ? ` (client_id=${sess.clients[0].client_id})` : '') }));
+    }
+  }
+  for (const t of Array.isArray(refreshTokens) ? refreshTokens : []) {
+    if (!isObj(t) || typeof t.id !== 'string' || !t.id) {
+      enumerated.push(item('refresh_token', null, 'UNVERIFIED',
+        { proof: 'Auth0 refresh-token entry malformed (no id); fail-closed' }));
+    } else {
+      enumerated.push(item('refresh_token', t.id, 'ACTIVE',
+        { lastSeenAt: parseable(t.last_exchanged_at) ? t.last_exchanged_at
+            : parseable(t.updated_at) ? t.updated_at : null,
+          proof: 'Auth0 refresh token present in complete user ' +
+            `refresh-tokens list (client_id=${t.client_id || 'unknown'}, ` +
+            `rotating=${t.rotating === true})` }));
+    }
+  }
+  for (const g of Array.isArray(grants) ? grants : []) {
+    const clientId = isObj(g) ? (g.clientID || g.client_id) : null;
+    if (!isObj(g) || typeof g.id !== 'string' || !g.id || !clientId) {
+      enumerated.push(item('personal_access_token',
+        isObj(g) && typeof g.id === 'string' ? g.id : null, 'UNVERIFIED',
+        { proof: 'Auth0 grant entry malformed (id/clientID required); ' +
+            'fail-closed' }));
+    } else {
+      enumerated.push(item('personal_access_token', g.id, 'ACTIVE',
+        { proof: `Auth0 consent grant present (clientID=${clientId}, ` +
+            `audience=${g.audience || 'unspecified'})` }));
+    }
+  }
+  for (const m of Array.isArray(authenticationMethods)
+      ? authenticationMethods : []) {
+    if (!isObj(m) || typeof m.id !== 'string' || !m.id ||
+        typeof m.type !== 'string' || !m.type) {
+      enumerated.push(item('trusted_device', null, 'UNVERIFIED',
+        { proof: 'Auth0 authentication-method entry malformed ' +
+            '(id/type required); fail-closed' }));
+    } else if (AUTH0_NON_DEVICE_METHOD_TYPES.includes(m.type)) {
+      continue; // known non-device method: not trusted-device evidence
+    } else if (!AUTH0_DEVICE_METHOD_TYPES.includes(m.type)) {
+      enumerated.push(item('trusted_device', m.id, 'UNVERIFIED',
+        { proof: `Auth0 authentication-method type ${JSON.stringify(m.type)} ` +
+            'unknown; fail-closed' }));
+    } else if (m.confirmed === true) {
+      enumerated.push(item('trusted_device', m.id, 'ACTIVE',
+        { device: m.name || m.credential_device_type || null,
+          lastSeenAt: parseable(m.last_auth_at) ? m.last_auth_at : null,
+          proof: `Auth0 enrolled device-bound authentication method ` +
+            `${m.type} confirmed` }));
+    } else {
+      enumerated.push(item('trusted_device', m.id, 'UNVERIFIED',
+        { proof: `Auth0 authentication method ${m.type} confirmed=` +
+            `${JSON.stringify(m.confirmed ?? null)}; only confirmed=true ` +
+            'is ACTIVE and only an empty read-back is REVOKED' }));
+    }
+  }
+  const sessionsAt = latest(receiptAt(revokeReceipts.deleteSessions),
+    receiptAt(revokeReceipts.revokeAccess));
+  const refreshAt = latest(receiptAt(revokeReceipts.deleteRefreshTokens),
+    receiptAt(revokeReceipts.revokeAccess));
+  const grantsAt = receiptAt(revokeReceipts.grantsDeleted);
+  const rememberAt = receiptAt(revokeReceipts.invalidateRememberBrowser);
+  const methodsAt = receiptAt(revokeReceipts.authenticationMethodsDeleted);
+  const noLive = type => !enumerated.some(i => i.type === type &&
+    i.status !== 'REVOKED');
+  const coverage = {
+    active_session: blocked && sessionsAt && Array.isArray(sessions) &&
+        noLive('active_session')
+      ? { status: 'REVOKED', revokedAt: sessionsAt,
+          proof: 'DELETE /users/{id}/sessions succeeded, complete ' +
+            'sessions read-back empty, user read back blocked=true; ' +
+            'already-issued access tokens may live until expiry' } : null,
+    refresh_token: blocked && refreshAt && Array.isArray(refreshTokens) &&
+        noLive('refresh_token')
+      ? { status: 'REVOKED', revokedAt: refreshAt,
+          proof: 'DELETE /users/{id}/refresh-tokens succeeded, complete ' +
+            'refresh-tokens read-back empty, user blocked=true' } : null,
+    persistent_login: blocked && rememberAt && sessionsAt &&
+        Array.isArray(sessions) && noLive('active_session')
+      ? { status: 'REVOKED', revokedAt: latest(rememberAt, sessionsAt),
+          proof: 'remembered browsers invalidated for all factors, ' +
+            'sessions deleted and read back empty, user blocked=true' }
+      : null,
+    personal_access_token: blocked && grantsAt && Array.isArray(grants) &&
+        noLive('personal_access_token')
+      ? { status: 'REVOKED', revokedAt: grantsAt,
+          proof: 'every inventoried consent grant deleted, complete ' +
+            'grants read-back empty, user blocked=true' } : null,
+    trusted_device: blocked && rememberAt &&
+        Array.isArray(authenticationMethods) && noLive('trusted_device')
+      ? { status: 'REVOKED', revokedAt: latest(rememberAt, methodsAt),
+          proof: 'complete authentication-methods read-back has no ' +
+            'enrolled device-bound factor (totp/push/guardian/webauthn/' +
+            'passkey), remembered browsers invalidated, user ' +
+            'blocked=true; this proves no enrolled device factor ' +
+            'remains, not a hardware wipe' } : null,
+  };
+  const items = assemble('auth0', enumerated, coverage, additionalProofs);
+  return finish('auth0', { userIdForScope: user?.user_id, accountState,
+    items, complete: problems.length === 0, problems,
+    method: 'Auth0 Management API inventory (GET user + complete ' +
+      'sessions/refresh-tokens/grants/authentication-methods lists) ' +
+      'with revoke receipts and post-revoke read-back' });
+}
+
 const TRANSFORMERS = { okta: transformOktaInventory,
-  entra: transformEntraInventory, google: transformGoogleInventory };
+  entra: transformEntraInventory, google: transformGoogleInventory,
+  auth0: transformAuth0Inventory };
 export function transformVendorInventory(vendor, input) {
   if (!TRANSFORMERS[vendor]) throw new Error(`unknown vendor: ${vendor}`);
   return TRANSFORMERS[vendor](input);
@@ -451,11 +617,13 @@ function httpClient({ vendor, baseUrl, authHeader, fetchImpl = fetch,
     }
     if (!okStatuses.includes(res.status)) {
       const detail = body?.errorSummary || body?.error?.message ||
-        body?.error_description ||
+        body?.error_description || body?.message ||
         (typeof body?.error === 'string' ? body.error : null);
+      const code = body?.errorCode || body?.error_code;
       throw new VendorApiError(
         `${vendor} ${method} ${new URL(url).pathname}: HTTP ${res.status}` +
-        (detail ? ` (${String(detail).slice(0, 200)})` : ''), res.status);
+        (detail ? ` (${String(detail).slice(0, 200)}` +
+          `${code ? `, ${String(code).slice(0, 80)}` : ''})` : ''), res.status);
     }
     return { status: res.status, body,
       headers: res.headers || { get: () => null } };
@@ -637,8 +805,126 @@ export function createGoogleClient({ baseUrl = 'https://admin.googleapis.com',
     listTokens, inventory, revoke };
 }
 
+
+export function createAuth0Client({ baseUrl, domain, accessToken, fetchImpl,
+  timeoutMs, includeAuthenticationMethods = true,
+  deleteAuthenticationMethods = false,
+  now = () => new Date().toISOString() } = {}) {
+  const raw = String(baseUrl || domain || '').replace(/\/$/, '');
+  const http = httpClient({ vendor: 'auth0',
+    baseUrl: raw && !/^https?:\/\//.test(raw) ? `https://${raw}` : raw,
+    authHeader: accessToken ? `Bearer ${accessToken}` : null,
+    fetchImpl, timeoutMs });
+  const userPath = userId => `/api/v2/users/${enc(userId)}`;
+  const getUser = async userId => (await http.call(userPath(userId))).body;
+  // Checkpoint pagination (sessions / refresh-tokens): follow `next`
+  // cursor via `from` until absent; collect() refuses repeats/caps.
+  const checkpoint = (path, key) => http.collect(`${path}?take=100`,
+    r => ({ items: Array.isArray(r.body?.[key]) ? r.body[key] : null,
+      next: r.body?.next
+        ? `${path}?take=100&from=${enc(r.body.next)}` : null }));
+  const listSessions = userId =>
+    checkpoint(`${userPath(userId)}/sessions`, 'sessions');
+  const listRefreshTokens = userId =>
+    checkpoint(`${userPath(userId)}/refresh-tokens`, 'tokens');
+  // Grants use page/per_page; include_totals=true is required so
+  // completeness is proven against the vendor total, never assumed from
+  // a short page. A missing/malformed total refuses completeness.
+  const listGrants = userId => {
+    let total = null, seen = 0;
+    return http.collect(
+      `/api/v2/grants?user_id=${enc(userId)}&per_page=100&page=0` +
+        '&include_totals=true',
+      r => {
+        if (!isObj(r.body) || !Array.isArray(r.body.grants) ||
+            !Number.isInteger(r.body.total) || r.body.total < 0)
+          throw new VendorIncompleteError(
+            'auth0 grants page missing grants/total; completeness refused');
+        if (total === null) total = r.body.total;
+        if (r.body.total !== total)
+          throw new VendorIncompleteError(
+            'auth0 grants total changed mid-pagination; completeness refused');
+        seen += r.body.grants.length;
+        if (seen > total)
+          throw new VendorIncompleteError(
+            'auth0 grants returned more than the attested total; ' +
+            'completeness refused');
+        const page = Number.isInteger(r.body.start) && r.body.limit > 0
+          ? Math.floor(r.body.start / r.body.limit) : null;
+        return { items: r.body.grants,
+          next: seen < total
+            ? `/api/v2/grants?user_id=${enc(userId)}&per_page=100` +
+              `&page=${(page ?? 0) + 1}&include_totals=true`
+            : null };
+      });
+  };
+  const listAuthenticationMethods = async userId => {
+    const r = await http.call(`${userPath(userId)}/authentication-methods`);
+    if (!Array.isArray(r.body))
+      throw new VendorApiError(
+        'auth0 authentication-methods list malformed', r.status);
+    return { items: r.body, pagination: { complete: true, pages: 1 } };
+  };
+  const inventory = async userId => {
+    const user = await getUser(userId);
+    const sessions = await listSessions(userId);
+    const refreshTokens = await listRefreshTokens(userId);
+    const grants = await listGrants(userId);
+    const methods = includeAuthenticationMethods
+      ? await listAuthenticationMethods(userId) : null;
+    const pages = [sessions, refreshTokens, grants, methods]
+      .filter(Boolean).reduce((n, l) => n + l.pagination.pages, 0);
+    return { user, sessions: sessions.items,
+      refreshTokens: refreshTokens.items, grants: grants.items,
+      authenticationMethods: methods ? methods.items : null,
+      pagination: { complete: true, pages } };
+  };
+  const revoke = async (userId, before) => {
+    const receipts = {};
+    let deleted = 0;
+    for (const g of before?.grants || []) {
+      if (!g?.id) continue;
+      await http.call(`/api/v2/grants/${enc(g.id)}`,
+        { method: 'DELETE', okStatuses: [204, 200] });
+      deleted++;
+    }
+    receipts.grantsDeleted = { ok: true, at: now(), count: deleted };
+    // Refresh tokens first: deleting sessions alone leaves them alive.
+    await http.call(`${userPath(userId)}/refresh-tokens`,
+      { method: 'DELETE', okStatuses: [202, 204, 200] });
+    receipts.deleteRefreshTokens = { ok: true, at: now() };
+    await http.call(`${userPath(userId)}/sessions`,
+      { method: 'DELETE', okStatuses: [202, 204, 200] });
+    receipts.deleteSessions = { ok: true, at: now() };
+    await http.call(
+      `${userPath(userId)}/multifactor/actions/invalidate-remember-browser`,
+      { method: 'POST', json: {}, okStatuses: [204, 200, 202] });
+    receipts.invalidateRememberBrowser = { ok: true, at: now() };
+    if (includeAuthenticationMethods && deleteAuthenticationMethods) {
+      let removed = 0;
+      for (const m of before?.authenticationMethods || []) {
+        // Only device-bound factors: never delete password/email methods.
+        if (!m?.id || !AUTH0_DEVICE_METHOD_TYPES.includes(m.type)) continue;
+        await http.call(
+          `${userPath(userId)}/authentication-methods/${enc(m.id)}`,
+          { method: 'DELETE', okStatuses: [204, 200] });
+        removed++;
+      }
+      receipts.authenticationMethodsDeleted =
+        { ok: true, at: now(), count: removed };
+    }
+    await http.call(userPath(userId), { method: 'PATCH',
+      json: { blocked: true }, okStatuses: [200] });
+    receipts.block = { ok: true, at: now() };
+    return receipts;
+  };
+  return { vendor: 'auth0', source: VENDOR_SOURCES.auth0, getUser,
+    listSessions, listRefreshTokens, listGrants,
+    listAuthenticationMethods, inventory, revoke };
+}
+
 const CLIENTS = { okta: createOktaClient, entra: createEntraClient,
-  google: createGoogleClient };
+  google: createGoogleClient, auth0: createAuth0Client };
 export function createVendorClient(vendor, opts) {
   if (!CLIENTS[vendor]) throw new Error(`unknown vendor: ${vendor}`);
   return CLIENTS[vendor](opts);
@@ -692,7 +978,7 @@ export async function runVendorRevocation(vendor, { client, userId,
     surface: 'sessionsDevices', steps,
     note: 'Vendor adapter run; production status depends entirely on ' +
       'the operator credential/tenant used. This repo has never run it ' +
-      'against production Okta/Entra/Google.' };
+      'against production Okta/Entra/Google/Auth0.' };
   try {
     const beforeRaw = await c.inventory(userId);
     const before = transformVendorInventory(vendor, beforeRaw);
@@ -745,3 +1031,4 @@ export async function runVendorRevocation(vendor, { client, userId,
 export const runOktaRevocation = opts => runVendorRevocation('okta', opts);
 export const runEntraRevocation = opts => runVendorRevocation('entra', opts);
 export const runGoogleRevocation = opts => runVendorRevocation('google', opts);
+export const runAuth0Revocation = opts => runVendorRevocation('auth0', opts);

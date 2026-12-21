@@ -91,7 +91,7 @@ any real person.
 
 The per-vendor adapter is now implemented as real code:
 `connector/idp/vendor-adapters.mjs` (Okta / Microsoft Entra ID / Google
-Workspace). Per vendor it inventories the leaver through the admin API,
+Workspace / Auth0). Per vendor it inventories the leaver through the admin API,
 revokes (sessions, OAuth grants/tokens, account disable), reads the
 inventory back, transforms the read-back into `SESSION_TYPES` items
 (`active_session`, `refresh_token`, `trusted_device`,
@@ -101,10 +101,11 @@ evidence in exactly the shape the `sessionSurface()` gate accepts —
 signed when the operator supplies the registered connector private
 key, otherwise the unsigned inventory shape `connector/sign-evidence.mjs`
 signs. Sources are labelled by vendor API (`okta-admin-api`,
-`microsoft-entra-graph`, `google-workspace-admin-sdk`).
+`microsoft-entra-graph`, `google-workspace-admin-sdk`,
+`auth0-management-api`).
 
 Honest boundary, unchanged: the adapter has **not yet been run against
-production** Okta/Entra/Google with real org admin credentials. It is
+production** Okta/Entra/Google/Auth0 with real org admin credentials. It is
 unit-tested only against synthetic vendor-shaped fixtures with an
 injected mock fetch (`test/vendor-adapters.test.js`); no production
 tenant or credential was touched. sessionsDevices — **UNVERIFIED live**
@@ -122,18 +123,23 @@ Fail-closed contract (enforced in code, covered by tests):
   malformed/unknown-status fields all stay UNVERIFIED — never REVOKED
   from absence of data.
 - Pagination is followed to exhaustion (Okta Link header, Entra
-  `@odata.nextLink`, Google `nextPageToken`); a repeated cursor, page
+  `@odata.nextLink`, Google `nextPageToken`, Auth0 checkpoint `next`
+  cursor for sessions/refresh-tokens and page/total for grants); a repeated cursor, page
   cap, or foreign-origin next link refuses completeness and no
   sign-ready evidence is produced. An incomplete before-inventory
   aborts before any revoke call.
 - HTTP errors/timeouts/unreachable vendor fail closed: verdict
   UNVERIFIED, no evidence.
-- `trusted_device`: none of the three endpoint sets below proves
+- `trusted_device`: the Entra/Google endpoint sets below cannot prove
   trusted-device / remember-device / PRT death, so the adapter leaves
-  it UNVERIFIED unless the operator supplies an explicit proof
+  it UNVERIFIED for them unless the operator supplies an explicit proof
   (`additionalProofs.trusted_device: {status:'REVOKED', revokedAt,
-  proof}`) from their device inventory. Without it the gate correctly
-  rejects the evidence as UNVERIFIED.
+  proof}`) from their device inventory. Okta enrolled devices and
+  Auth0 enrolled device-bound authentication methods
+  (totp/push/guardian/webauthn/passkey) can be inventoried: an empty
+  complete read-back after the vendor revoke calls proves no enrolled
+  device factor remains (not a hardware wipe). Without one of those
+  legs the gate correctly rejects the evidence as UNVERIFIED.
 - Vendor limitations recorded in the evidence proof strings: Entra
   `revokeSignInSessions` invalidates refresh tokens and session
   cookies, but already-issued access tokens can remain valid until
@@ -141,7 +147,11 @@ Fail-closed contract (enforced in code, covered by tests):
   OAuth tokens (the adapter therefore deletes every inventoried
   token); Okta session death rests on `DELETE
   /users/{id}/sessions?oauthTokens=true` + DEPROVISIONED read-back
-  (no list-user-sessions endpoint is used).
+  (no list-user-sessions endpoint is used); Auth0 session/refresh-token
+  deletion is asynchronous and eventually consistent (a read-back still
+  listing items stays OPEN) and already-issued access tokens can
+  remain valid until expiry; Auth0 session endpoints are
+  Enterprise-plan entitlements (see the Auth0 free-tenant section).
 
 Vendor endpoints the adapter calls (from vendor documentation; NOT
 exercised against production here — re-verify against current vendor
@@ -152,9 +162,11 @@ docs before use):
 | Okta | `GET /api/v1/users/{userId}` (status), app/token grants via `GET /api/v1/users/{userId}/grants` | `DELETE /api/v1/users/{userId}/grants/{grantId}`, `DELETE /api/v1/users/{userId}/sessions?oauthTokens=true` (clear sessions + revoke OAuth tokens), `POST /api/v1/users/{userId}/lifecycle/deactivate` | user status DEPROVISIONED + complete grants list with no live grant |
 | Microsoft Entra ID | Microsoft Graph `GET /users/{id}` (accountEnabled), `GET /users/{id}/oauth2PermissionGrants` | `DELETE /oauth2PermissionGrants/{id}`, Graph `POST /users/{id}/revokeSignInSessions`, `PATCH /users/{id}` accountEnabled=false | accountEnabled=false + complete grants list empty |
 | Google Workspace | Admin SDK `GET /admin/directory/v1/users/{userKey}`, `GET /admin/directory/v1/users/{userKey}/tokens` | `DELETE .../tokens/{clientId}` for every token, `POST /admin/directory/v1/users/{userKey}/signOut`, `PATCH .../users/{userKey}` suspended=true | suspended=true + complete tokens list empty |
+| Auth0 | Management API `GET /api/v2/users/{id}` (blocked), `GET .../sessions`, `GET .../refresh-tokens`, `GET /api/v2/grants?user_id=` (consent grants), `GET .../authentication-methods` (device-bound factors) | `DELETE /api/v2/grants/{id}` each, `DELETE .../refresh-tokens`, `DELETE .../sessions`, `POST .../multifactor/actions/invalidate-remember-browser`, optional per-method `DELETE .../authentication-methods/{id}` (device-bound only), `PATCH /api/v2/users/{id}` blocked=true | blocked=true + complete sessions/refresh-tokens/grants read-backs empty + no enrolled device-bound factor |
 
-Auth headers: Okta `Authorization: SSWS <apiToken>`; Entra and Google
-`Authorization: Bearer <accessToken>` (Graph / Admin SDK). Enumerated
+Auth headers: Okta `Authorization: SSWS <apiToken>`; Entra, Google and
+Auth0 `Authorization: Bearer <accessToken>` (Graph / Admin SDK /
+Management API). Enumerated
 OAuth grants/tokens are inventoried as `personal_access_token`
 (delegated third-party access; presence in the complete list = ACTIVE).
 
@@ -193,6 +205,11 @@ Exact operator steps:
    base URL defaults to `https://graph.microsoft.com/v1.0`). Google:
    `runGoogleRevocation({ accessToken, userId: '<userKey/email>', ... })`
    (Admin SDK base URL defaults to `https://admin.googleapis.com`).
+   Auth0: `runAuth0Revocation({ domain: '<tenant>.us.auth0.com',
+   accessToken, userId: 'auth0|<id>', ... })` (Management API token
+   from an M2M app authorized with the scopes in the Auth0 section
+   below; `deleteAuthenticationMethods: true` additionally deletes
+   enrolled device-bound factors, destructively).
 4. Submit `run.evidence` as `externalEvidence.sessionsDevices` on
    `registerExit` and re-run the live check. Only a verified gate
    result moves sessionsDevices off UNVERIFIED live; the other four
@@ -245,6 +262,72 @@ real employee or a customer production tenant. sessionsDevices —
 **UNVERIFIED live** still; apiTokens — **UNVERIFIED live**; automation —
 **UNVERIFIED live**; credentialExposure — **UNVERIFIED live**;
 delegatedAccess — **UNVERIFIED live**.
+
+### Free tenant path: Auth0 Free plan + 22-day trial (21 Dec 2026)
+
+A second free, real vendor tenant exists without a customer org:
+**Auth0** (Free plan, no credit card to sign up, up to 25,000 MAU,
+1 tenant; a new tenant also gets a 22-day trial of paid features,
+after which the Free plan activates automatically — checked 21 Dec
+2026 against Auth0 pricing/docs).
+
+Honest plan boundary, stated before any run: the Management API
+session endpoints (`GET`/`DELETE /api/v2/users/{id}/sessions`) are
+documented by Auth0 as **Enterprise-plan only**, and refresh-token
+management is likewise an Enterprise entitlement. Whether the 22-day
+new-tenant trial entitles those endpoints is **not proven** — Auth0's
+Session Management API announcement suggests creating a new tenant to
+test the API during a trial, but this repo claims nothing until a run
+answers. On a tenant without the entitlement the inventory call is
+expected to fail `403 feature_not_enabled` ("Subscription missing
+entitlement"); the kit then fails closed UNVERIFIED, produces no
+evidence, and makes no revoke call. Run promptly after signup, inside
+the trial window; do not assume a post-trial Free tenant can prove
+sessionsDevices through this path.
+
+What no agent/API can do: register the tenant or authorize the
+Management API. Signup at https://auth0.com/signup needs a human in a
+browser (email or social sign-in, tenant creation); then a Machine to
+Machine application must be created and authorized for the Auth0
+Management API with scopes `read:users create:users update:users
+read:sessions delete:sessions read:refresh_tokens
+delete:refresh_tokens read:grants delete:grants
+read:authentication_methods delete:authentication_methods`.
+
+After that browser work, `connector/idp/auth0-free-tenant-kit.mjs`
+does the rest by API (`npm run idp:auth0-free-check`, then
+`npm run idp:auth0-free-run` with env `AUTH0_DOMAIN`,
+`AUTH0_CONFIRM_NON_PRODUCTION_TENANT=1`, `AUTH0_M2M_CLIENT_ID` +
+`AUTH0_M2M_CLIENT_SECRET` — or a short-lived
+`AUTH0_MANAGEMENT_API_TOKEN` — `AUTH0_TEST_USER_EMAIL` containing
+`lastdayproof-test`, `AUTH0_TEST_USER_PASSWORD` for first creation,
+`SUBJECT_ACCOUNT_ID`, `CONNECTOR_PRIVATE_KEY_PEM`,
+`CONNECTOR_PUBLIC_KEY`): it accepts only canonical `*.auth0.com`
+tenant domains by default and, because an Auth0 domain does not
+reveal its plan, refuses any write without the explicit
+non-production confirmation; creates/reuses only a labelled
+LastDayProof TestLeaver user; inventories sessions, refresh tokens,
+consent grants and authentication methods; deletes grants, refresh
+tokens and sessions, invalidates remembered browsers, blocks the
+user, reads back, and emits signed sessionsDevices evidence through
+the production gate. Deleting enrolled device-bound factors stays off
+unless `AUTH0_DELETE_TEST_AUTH_METHODS=1` (destructive; password/email
+methods are never deleted). Secrets are env-only and never printed. A
+test user with zero sessions/tokens proves the revoke+read-back path,
+not that a live session died — the before inventory in the output
+shows which.
+
+Honest label until that run actually happens: adapter + kit + mock
+tests only (`test/auth0-free-tenant.test.js`, 18 tests, synthetic
+fetch, including the 403 feature_not_enabled fail-closed case); **no
+Auth0 tenant has been created yet and no vendor run is claimed**. A
+completed run would prove the Auth0 vendor path end-to-end on a
+non-production tenant with a test leaver — stronger than
+local-test-idp, still not evidence about a real employee or a
+customer production tenant. sessionsDevices — **UNVERIFIED live**
+still; apiTokens — **UNVERIFIED live**; automation — **UNVERIFIED
+live**; credentialExposure — **UNVERIFIED live**; delegatedAccess —
+**UNVERIFIED live**.
 
 ## Access Resurrection Detector snapshots (20 Dec 2026)
 
