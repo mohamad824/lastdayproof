@@ -38,9 +38,10 @@ by adversarial review and fixed in the same change:
 
 These fixes followed production v5.16.0, were deployed in
 production v5.17.0 on 21 Dec 2026, carried through v5.18.0, and are
-in current production v5.19.0 (development v5.4.0, deployed
-21 Dec 2026, same source; installations Up-to-date; manifest,
-scopes, and installation link unchanged).
+through v5.19.0 (historical) into current production v5.20.0
+(development v5.4.0; production deployed 22 Dec 2026, installations
+Up-to-date; scopes and installation link unchanged, manifest
+descriptions shortened so forge lint passes).
 
 `npm audit` note (21 Dec 2026): the local registry proxy rejects the
 audit endpoint (`403 policy_denied` on
@@ -150,7 +151,7 @@ connector key (never printed/stored):
 
 Result 21 Dec 2026 (historical): 6/6 pass, no bug found, no
 application code changed, production v5.17.0 unchanged at the time
-(current production v5.19.0). Honest scope: local
+(current production v5.20.0). Honest scope: local
 adversarial testing over the real core engine/detectors with
 labelled demo records and ephemeral keys — not live Atlassian proof.
 Live proof remains the labelled test leaver SEALED 21/21 with Auth0
@@ -186,7 +187,7 @@ development freshmandate.atlassian.net (Jira+Confluence each),
 version 5, Up-to-date. `forge environments list`: production last
 deployed 2026-12-21T07:59:27Z, development 2026-12-21T08:00:35Z
 (production v5.17.0 / development v5.2.0 at the time; superseded by
-current production v5.19.0 / development v5.4.0, see
+current production v5.20.0 / development v5.4.0, see
 docs/EVIDENCE.md final section). No deploy was needed then: the
 adversarial suite found no bug and no application code changed.
 
@@ -206,7 +207,7 @@ Full table with exact evidence: `docs/AUDIT-REPORT.md`
 ("7-item audit checklist (21 Dec 2026)"), audited at commit
 `d511388`, production v5.17.0 at the time. Suite at the time
 (historical): 313/313 tests; the current suite is 321/321 tests
-(top of this file) on current production v5.19.0. The item-4
+(top of this file) on current production v5.20.0. The item-4
 security-scan FAIL below was remediated by the later fix pass
 (CodeQL 0 open, OSV 0 — docs/SECURITY-SCAN.md).
 Summary: (1) unit/regression PASS — `npm test` 313/313, CI

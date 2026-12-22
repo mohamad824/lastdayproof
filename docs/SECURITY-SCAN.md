@@ -1,17 +1,20 @@
 # Security scan
 
-## Current state (21 Dec 2026, production v5.19.0 / development v5.4.0)
+## Current state (22 Dec 2026, production v5.20.0 / development v5.4.0)
 
-Current deployed state: production **v5.19.0** (development
-**v5.4.0**, same source, commit `331c920`) carries the security-scan
-fix pass below. Latest recorded scan state: **CodeQL 0 open alerts**
+Current deployed state: production **v5.20.0** deployed 22 Dec 2026
+(development **v5.4.0**, installations Up-to-date, major 5) carries
+the security-scan fix pass below and the deployed fail-closed
+tagline qualifier (commit `278c6a0`; manifest descriptions shortened
+so forge lint passes). Latest recorded scan state: **CodeQL 0 open alerts**
 (14 fixed, 8 dismissed as false positive with written triage),
 **OSV 0 vulnerabilities** (`No issues found`, 910 packages scanned),
 Gitleaks `no leaks found`, Semgrep 0 findings.
 Current suite: 321/321 tests. GitHub Actions re-runs Gitleaks, OSV-Scanner,
 Semgrep, and CodeQL on every push/PR; the dated sections below are
 the historical ladder (19 Dec local state -> 21 Dec pre-fix CI state
--> fix pass -> deploy v5.18.0 -> shadow-regression deploy v5.19.0),
+-> fix pass -> deploy v5.18.0 -> shadow-regression deploy v5.19.0
+-> tagline-qualifier deploy v5.20.0),
 kept with their at-the-time counts and verdicts.
 
 ## Historical pre-fix state (21 Dec 2026, CI run 50760179642, commit d511388, production v5.17.0)
@@ -53,7 +56,7 @@ with conclusion success — but the scan was **not clean at the time**
   install was done; local scan results are not claimed for 21 Dec.
   CI is the evidence.
 
-## Fix pass (21 Dec 2026, deployed in production v5.18.0, carried into current production v5.19.0)
+## Fix pass (21 Dec 2026, deployed in production v5.18.0, carried through v5.19.0, historical, into current production v5.20.0)
 
 Owner-approved remediation of the 13 CodeQL alerts + 28 OSV
 vulnerabilities above, by code/dependency fixes first (full table in
@@ -106,7 +109,7 @@ docs/AUDIT-REPORT.md, "Security-scan fixes"):
   **Final CodeQL state: 0 open alerts (14 fixed, 8 dismissed as
   false positive with written triage).**
 
-## Deploy (21 Dec 2026 — historical v5.18.0, superseded by v5.19.0)
+## Deploy (21 Dec 2026 — historical v5.18.0, superseded by v5.19.0 and current v5.20.0)
 
 The fix pass above was deployed 21 Dec 2026 from commit `2fb1e9a`:
 production v5.17.0 -> **v5.18.0**, development v5.2.0 -> **v5.3.0**,
@@ -117,11 +120,14 @@ mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development
 freshmandate.atlassian.net. Manifest, scopes, installation link, and
 video unchanged. The post-deploy CI re-scan is the item-4 retest
 reported with the deploy. Superseded the same day by the
-shadow-regression fix deploy: production v5.18.0 -> **v5.19.0**,
-development v5.3.0 -> **v5.4.0** (commit `331c920`, same source,
-scope/manifest/installation link/video unchanged, installations
-Up-to-date), carrying these scan fixes — that is the current state
-at the top of this file.
+shadow-regression fix deploy: production v5.18.0 -> **v5.19.0**
+(historical), development v5.3.0 -> **v5.4.0** (commit `331c920`,
+same source, scope/manifest/installation link/video unchanged,
+installations Up-to-date), carrying these scan fixes; superseded
+22 Dec 2026 by production **v5.20.0** (tagline qualifier deployed,
+manifest descriptions shortened for forge lint, installations
+Up-to-date, major 5) — that is the current state at the top of
+this file.
 
 ## Historical (19 Dec 2026)
 

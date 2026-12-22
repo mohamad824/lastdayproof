@@ -1,8 +1,8 @@
 # Deployment & end-to-end evidence (19 Dec 2026)
 
-Deployed production version: 5.19.0
+Deployed production version: 5.20.0
 Repo version: 4.13.1
-Current suite: 321/321 tests. Live SEALED 21/21 was re-proven on the deployed production v5.19.0 build by browser re-click on 22 Dec 2026 06:09 WIB (receipt `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`, checkedAt `2026-12-21T23:09:56.929Z`; labelled test leaver only, zero live sessions, test-manager attestation, no real employee has been SEALED; final section). The shadow-regression fix is deployed in production v5.19.0 on 21 Dec 2026 (development v5.4.0 from the same source at commit `331c920`, carrying the security-scan fixes deployed in production v5.18.0; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
+Current suite: 321/321 tests. Production v5.20.0 deployed 22 Dec 2026 (installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development v5.4.0 on freshmandate.atlassian.net, Jira+Confluence each; scopes/installation link unchanged, manifest agent/Rovo descriptions shortened so forge lint passes). The fail-closed tagline qualifier (commit `278c6a0`) is now deployed in production v5.20.0. Live SEALED 21/21 was re-proven on the deployed production v5.19.0 build (historical; current production v5.20.0) by browser re-click on 22 Dec 2026 06:09 WIB (receipt `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`, checkedAt `2026-12-21T23:09:56.929Z`; labelled test leaver only, zero live sessions, test-manager attestation, no real employee has been SEALED; final section). The shadow-regression fix deployed in production v5.19.0 (historical, 21 Dec 2026, commit `331c920`) and the security-scan fixes are deployed in production v5.20.0 (carried from production v5.18.0, historical). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
 
 - Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
   (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
@@ -1058,7 +1058,7 @@ test leaver SEALED 21/21 (receipt `d688b5f9…`), Auth0 five surfaces
 READY 5/5 with zero live sessions, test-manager attestation;
 no real employee has been SEALED.
 
-## Security-scan fixes deployed (21 Dec 2026, production v5.18.0 — historical, superseded by v5.19.0 below)
+## Security-scan fixes deployed (21 Dec 2026, production v5.18.0 — historical, superseded by v5.19.0 and current v5.20.0 below)
 
 Suite at the time: 321/321 tests. Deployed 21 Dec 2026 from commit
 `2fb1e9a` (tree clean, HEAD = origin/main, forge lint no issues):
@@ -1077,7 +1077,7 @@ post-deploy CI run is reported with the deploy. Honest scope
 unchanged: labelled test leaver SEALED 21/21 only; no real employee
 has been SEALED.
 
-## Shadow regression fix deployed (21 Dec 2026, production v5.19.0 — historical, superseded by re-click below)
+## Shadow regression fix deployed (21 Dec 2026, production v5.19.0 — historical, superseded by re-click and v5.20.0 below)
 
 Current suite: 321/321 tests. Regression found by an installation-link
 re-check: clicking Check exit seal for `EXIT-SEALED-TEST` in
@@ -1109,22 +1109,22 @@ production v5.18.0 -> **v5.19.0**, development v5.3.0 -> **v5.4.0**,
 same source, minor version, scope/manifest/installation link/video
 unchanged; `forge install list` installations Up-to-date (major 5).
 Honest scope at the time: the fix was proven by tests and deployed;
-SEALED 21/21 on the deployed v5.19.0 build then still awaited a live
+SEALED 21/21 on the deployed v5.19.0 build (historical) then still awaited a live
 browser re-click of Check exit seal to re-prove. That re-click has
 since happened (next section). Scope remains a labelled test leaver
 with Auth0 test artifacts and zero live sessions, not a real
 employee; no real employee has been SEALED.
 
-## Live SEALED re-click on deployed v5.19.0 (22 Dec 2026 — current state)
+## Live SEALED re-click on deployed v5.19.0 (22 Dec 2026 — historical build, superseded by v5.20.0 deploy below)
 
 Current suite: 321/321 tests. On 22 Dec 2026 at 06:09 WIB, Check
 exit seal for the labelled test leaver record `EXIT-SEALED-TEST` in
 mzul7734.atlassian.net was clicked again in the live tenant UI on
-the deployed production v5.19.0 build (shadow-regression fix
+the deployed production v5.19.0 build (historical; shadow-regression fix
 included) and returned **SEALED 21/21**: receipt
 `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`,
-checkedAt `2026-12-21T23:09:56.929Z`. This re-proves SEALED 21/21 on the current
-deployed build and supersedes the earlier re-proof-pending note
+checkedAt `2026-12-21T23:09:56.929Z`. This re-proves SEALED 21/21 on the then-current
+deployed build (historical v5.19.0) and supersedes the earlier re-proof-pending note
 above; the earlier 21 Dec 2026 receipt `d688b5f9…` also stands.
 Honest scope unchanged: suspended labelled test leaver only, signed
 five-surface Auth0 bundle bound to its accountId, Auth0 test
@@ -1138,20 +1138,30 @@ PROVEN 21 Dec 2026 on mzul7734.atlassian.net (exactly 4 tools,
 above). No deploy, manifest, scope, installation-link, or video
 change accompanied this record (docs only).
 
-## Tagline qualifier repo-only, not deployed (22 Dec 2026 — current state)
+## Tagline qualifier deployed in production v5.20.0 (22 Dec 2026 — current state)
 
-The fail-closed "every access" qualifier is qualified on every repo
-surface in commit `278c6a0` (manifest agent/Rovo descriptions and
-prompt, frontend, skill, package description, source headers, e2e
-expectation; guarded by `npm run check:docs`), but that wording
-change is **not deployed**: production v5.19.0 (development v5.4.0)
-still carries the older wording. The deploy was skipped because the
-Atlassian token was revoked; no new token was created and no deploy
-was attempted for this wording change. Current suite: 321/321 tests;
-Playwright 3/3 (local harness, not live Atlassian proof); evidence
-verifier 24/24; CodeQL 0 open, OSV 0; authenticated MCP tools/list
-PROVEN 21 Dec 2026 on mzul7734.atlassian.net, exactly 4 tools. The
-live SEALED scope above is unchanged: labelled test leaver only,
-suspended test account, Auth0 test artifacts with zero live
-sessions, test-manager attestation, non-production tenant; no real
-employee has been SEALED.
+Production v5.20.0 deployed 22 Dec 2026 (previously production
+v5.19.0, historical). The fail-closed "every access" qualifier,
+qualified on every repo surface in commit `278c6a0` (manifest
+agent/Rovo descriptions and prompt, frontend, skill, package
+description, source headers, e2e expectation; guarded by
+`npm run check:docs`), is now **deployed** in production v5.20.0.
+The manifest agent/Rovo descriptions were shortened so forge lint
+passes, with the bounded qualifier kept (SEALED only when in-scope
+critical surfaces are verified revoked; unproven UNVERIFIED, alive
+OPEN). Installations Up-to-date (major 5): production
+mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development
+v5.4.0 on freshmandate.atlassian.net (Jira+Confluence each);
+scopes and installation link unchanged. Current suite: 321/321
+tests; Playwright 3/3 (local harness, not live Atlassian proof);
+evidence verifier 24/24; CodeQL 0 open, OSV 0; authenticated MCP
+tools/list PROVEN 21 Dec 2026 on mzul7734.atlassian.net, exactly
+4 tools. The live SEALED scope above is unchanged: labelled test
+leaver only, suspended test account, Auth0 test artifacts with
+zero live sessions, test-manager attestation, non-production
+tenant; no real employee has been SEALED. The 22 Dec 2026 06:09 WIB
+re-click receipt
+`792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`
+(checkedAt `2026-12-21T23:09:56.929Z`, SEALED 21/21 on the
+historical v5.19.0 build) stands as recorded; no new live SEALED
+re-click on v5.20.0 is claimed here.

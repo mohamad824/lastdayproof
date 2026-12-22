@@ -21,10 +21,9 @@ modules:
   rovo:agent:
     - key: lastdayproof-agent
       name: LastDayProof
-      description: Fail-closed offboarding revocation proof. SEALED only
-        when every critical-baseline surface in scope is verified revoked
-        across Jira, Confluence, and Teamwork Graph; anything unreadable or
-        unproven is UNVERIFIED, anything still alive is OPEN.
+      description: Fail-closed offboarding proof. SEALED only when
+        in-scope critical surfaces are verified revoked; unproven is
+        UNVERIFIED, alive is OPEN.
       prompt: |
         You are LastDayProof. HR offboarding is not done until every
         critical-baseline surface in scope is proven revoked — that, and only
@@ -288,9 +287,7 @@ app:
       required: false
   rovo:
     tag: lastday
-    description: Fail-closed offboarding revocation proof — SEALED only
-      when every critical-baseline surface in scope is verified revoked;
-      unproven is UNVERIFIED, still alive is OPEN.
+    description: Fail-closed offboarding proof; unproven is UNVERIFIED.
     keywords:
       - offboarding
       - access

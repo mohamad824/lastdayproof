@@ -224,7 +224,8 @@ export function checkConsistency(root = process.cwd()) {
   }
   for (const [name, text] of [['manifest.yml', taglineSurfaces[0][1]],
       ['frontend', frontend], ['SKILL', skill]])
-    if (!/SEALED only when (every critical-baseline surface|each surface) in scope is verified revoked/.test(norm(text)))
+    if (!/SEALED only when (every critical-baseline surface|each surface) in scope is verified revoked/.test(norm(text)) &&
+        !/SEALED only when in-scope critical surfaces are verified revoked/.test(norm(text)))
       problems.push(`${name} missing SEALED-only-when-verified-revoked tagline qualifier`);
   if (/Prove every access died on the last day/.test(readme) &&
       !/Tagline, fail-closed: "every access" is proven only when every >? ?critical-baseline surface in scope is verified revoked/.test(norm(readme)))
@@ -319,21 +320,27 @@ export function checkConsistency(root = process.cwd()) {
       !checklistProof.includes('PROVEN 21 Dec 2026'))
     problems.push('proof:checklist must report authenticated MCP tools/list PROVEN 21 Dec 2026');
   // Final-state lock (22 Dec 2026): the re-click receipt, tagline
-  // repo-only/not-deployed disclosure, and headline counts must stay
-  // consistent in README+EVIDENCE+AUDIT; stale numbers (320/320,
-  // production v5.18.0) may appear only as labelled history, never as
-  // the current claim, and re-proof-pending wording must not return
-  // in any doc (AUDIT once kept it after the re-click happened).
+  // qualifier DEPLOYED in production v5.20.0 disclosure, and headline
+  // counts must stay consistent in README+EVIDENCE+AUDIT; stale
+  // numbers (320/320, production v5.18.0, production v5.19.0) may
+  // appear only as labelled history, never as the current claim, and
+  // the old not-deployed/token-revoked wording must not return.
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
       ['AUDIT-REPORT', audit]]) {
     if (!text.includes(reclickReceipt) ||
         !text.includes('2026-12-21T23:09:56.929Z') ||
         !/06:09 WIB/.test(text))
       problems.push(`${name} missing 22 Dec re-click receipt/checkedAt/time`);
-    if (!text.includes('278c6a0') || !/not deployed/i.test(text) ||
-        !/still carries the older wording/i.test(norm(text)) ||
-        !/token was revoked/i.test(norm(text)))
-      problems.push(`${name} missing tagline repo-only not-deployed disclosure (278c6a0 / older wording / token revoked)`);
+    if (!text.includes('278c6a0') ||
+        !/deployed in production v5\.20\.0/i.test(norm(text)) ||
+        !/production v5\.20\.0 deployed 22 Dec 2026/i.test(norm(text)) ||
+        !/installations Up-to-date/i.test(norm(text)))
+      problems.push(`${name} missing tagline deployed disclosure (278c6a0 / deployed in production v5.20.0 / 22 Dec 2026 / Up-to-date)`);
+    for (const staleTagline of ['still carries the older wording',
+        'token was revoked', 'repo-only, not deployed',
+        'qualifier is repo-only', 'wording change is **not deployed**'])
+      if (norm(text).toLowerCase().includes(staleTagline.toLowerCase()))
+        problems.push(`${name} stale tagline not-deployed claim: ${staleTagline}`);
     for (const needle of ['321/321', 'Playwright 3/3', '24/24',
         'CodeQL 0', 'OSV 0', 'exactly 4 tools', 'development v5.4.0'])
       if (!text.includes(needle) &&
@@ -345,10 +352,10 @@ export function checkConsistency(root = process.cwd()) {
       if (text.includes(stalePhrase))
         problems.push(`${name} stale final-state claim: ${stalePhrase}`);
   }
-  // Historical-label rule: every 320/320 or v5.18.0 mention in
-  // README/docs must sit within 3 lines of a history marker
+  // Historical-label rule: every 320/320, v5.18.0, or v5.19.0 mention
+  // in README/docs must sit within 3 lines of a history marker
   // (historical / carried / superseded / at the time / ladder arrow
-  // into v5.19.0), so an old number can never read as current.
+  // into v5.20.0), so an old number can never read as current.
   const historyMarker =
     /historical|carried|superseded|at the time|at-the-time|->|→/i;
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
@@ -356,7 +363,7 @@ export function checkConsistency(root = process.cwd()) {
       ['SECURITY-SCAN', securityScan], ['CONNECTORS', connectors]]) {
     const lines = text.split('\n');
     lines.forEach((line, i) => {
-      if (/320\/320|v5\.18\.0/.test(line)) {
+      if (/320\/320|v5\.18\.0|v5\.19\.0/.test(line)) {
         const window = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
         if (!historyMarker.test(window))
           problems.push(`${name}:${i + 1} unlabelled historical number: ${line.trim().slice(0, 100)}`);

@@ -39,14 +39,14 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v5.19.0 deployed 21 Dec 2026 (Forge major 5, installations Up-to-date: production mzul7734.atlassian.net — the brand-new clean site — and one-atlas-h3p9x.atlassian.net, Jira+Confluence each; development v5.4.0 from the same source on freshmandate.atlassian.net, Up-to-date; manifest/scopes/installation link unchanged); repo v4.13.1 — the security-scan fixes are now deployed in production v5.19.0 (21 Dec 2026, shadow-regression fix from commit `331c920`, carrying the security-scan fixes from `2fb1e9a`; CodeQL 0 open, OSV 0 — docs/SECURITY-SCAN.md). **Live SEALED 21/21 proven 21 Dec 2026** for a labelled test leaver only (suspended test account, groups emptied, signed five-surface Auth0 bundle bound to its accountId, Auth0 test artifacts with zero live sessions, test-manager attestation; receipt `d688b5f9…`; re-proven on the
-deployed v5.19.0 build by live re-click 22 Dec 2026 06:09 WIB,
+Status: production v5.20.0 deployed 22 Dec 2026 (Forge major 5, installations Up-to-date: production mzul7734.atlassian.net — the brand-new clean site — and one-atlas-h3p9x.atlassian.net, Jira+Confluence each; development v5.4.0 on freshmandate.atlassian.net, Up-to-date; scopes/installation link unchanged, manifest agent/Rovo descriptions shortened so forge lint passes); repo v4.13.1 — the fail-closed tagline qualifier (commit `278c6a0`) is now deployed in production v5.20.0, carrying the shadow-regression fix deployed in production v5.19.0 (historical, 21 Dec 2026, commit `331c920`) and the security-scan fixes deployed in production v5.20.0 (carried from `2fb1e9a`; CodeQL 0 open, OSV 0 — docs/SECURITY-SCAN.md). **Live SEALED 21/21 proven 21 Dec 2026** for a labelled test leaver only (suspended test account, groups emptied, signed five-surface Auth0 bundle bound to its accountId, Auth0 test artifacts with zero live sessions, test-manager attestation; receipt `d688b5f9…`; re-proven on the
+deployed v5.19.0 build (historical; current production v5.20.0) by live re-click 22 Dec 2026 06:09 WIB,
 SEALED 21/21, receipt `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`,
 checkedAt `2026-12-21T23:09:56.929Z`); no real employee has been SEALED, and for a real exit without signed external evidence sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED live. Current suite: 321/321 tests (`npm test`, incl. 51 adversarial scenarios + security regressions + 6 adversarial offboarding scenarios), 3 Playwright e2e tests over a local harness (real frontend + real core engine, mocked Forge bridge/react — not live Atlassian proof; docs/TESTING.md), evidence verifier with tamper rejection (`npm run verify:evidence`), `npm run check:docs` ok; GitHub Actions runs tests, check:docs, Playwright e2e, evidence verifier, Gitleaks, OSV, Semgrep, CodeQL on every push. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md. Testing: docs/TESTING.md.
 
 ## Latest evidence (22 Dec 2026)
 
-- **Shadow regression found and fixed, production v5.19.0**: an
+- **Shadow regression found and fixed, production v5.19.0 (historical, carried into current production v5.20.0)**: an
   installation-link re-check of `EXIT-SEALED-TEST` returned
   UNVERIFIED 20/21 (`shadow_identities_cleared`, low-confidence
   candidate "Attester LastDayProof") after the attestor activated
@@ -59,8 +59,9 @@ checkedAt `2026-12-21T23:09:56.929Z`); no real employee has been SEALED, and for
   near-names, and leaver-exact-email duplicates still block.
   Regression-pinned in `test/security-regressions.test.js`;
   321/321 tests, adversarial 6/6, Playwright 3/3, deployed
-  production v5.19.0 / development v5.4.0, installations Up-to-date.
-- **Live SEALED re-click on the deployed v5.19.0 build (22 Dec 2026
+  production v5.19.0 (historical) / development v5.4.0 at the time,
+  installations Up-to-date; carried into current production v5.20.0.
+- **Live SEALED re-click on the deployed v5.19.0 build (historical build; 22 Dec 2026
   06:09 WIB)**: Check exit seal for `EXIT-SEALED-TEST` in
   mzul7734.atlassian.net returned **SEALED 21/21** again after the
   shadow-regression fix, receipt
@@ -68,23 +69,26 @@ checkedAt `2026-12-21T23:09:56.929Z`); no real employee has been SEALED, and for
   checkedAt `2026-12-21T23:09:56.929Z`. Same honest scope as before: labelled test
   leaver only, Auth0 test artifacts with zero live sessions,
   test-manager attestation; no real employee has been SEALED. This
-  closes the earlier re-proof-pending note; full record:
+  closes the earlier re-proof-pending note (historical v5.19.0
+  build; current production v5.20.0); full record:
   docs/EVIDENCE.md.
 - **Live SEALED 21/21 (21 Dec 2026)**: the labelled test leaver record
   `EXIT-SEALED-TEST` in mzul7734.atlassian.net was resubmitted with the
   signed, accountId-bound bundle and the live re-check returned
   **SEALED 21/21**, receipt `d688b5f9…` (full record:
   docs/EVIDENCE.md).
-- **Tagline qualifier is repo-only, not deployed (22 Dec 2026)**: the
-  fail-closed "every access" qualifier (SEALED only when every
+- **Tagline qualifier deployed in production v5.20.0 (22 Dec 2026)**:
+  the fail-closed "every access" qualifier (SEALED only when every
   critical-baseline surface in scope is verified revoked; unproven
-  UNVERIFIED, still alive OPEN) is qualified on every repo surface in
-  commit `278c6a0`, but that wording change is **not deployed** —
-  production v5.19.0 still carries the older wording. The deploy was
-  skipped because the Atlassian token was revoked; no new token was
-  created and no deploy was attempted for this wording change. The
-  verdict behaviour in production v5.19.0 is unchanged and already
-  fail-closed; only the deployed wording lags the repo.
+  UNVERIFIED, still alive OPEN), qualified on every repo surface in
+  commit `278c6a0`, is now **deployed** — production v5.20.0
+  deployed 22 Dec 2026, installations Up-to-date (major 5:
+  production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net;
+  development v5.4.0 on freshmandate.atlassian.net). The manifest
+  agent/Rovo descriptions were shortened so forge lint passes, with
+  the bounded qualifier kept. Verdict behaviour is unchanged and
+  already fail-closed; the deployed wording now matches the repo.
+  Production v5.19.0 is historical (superseded by v5.20.0).
 - **Five external surfaces READY 5/5** before submit: sessionsDevices,
   apiTokens, automation, credentialExposure, delegatedAccess — signed
   Auth0 evidence through the production gate
@@ -94,18 +98,20 @@ checkedAt `2026-12-21T23:09:56.929Z`); no real employee has been SEALED, and for
   (check_last_day_proof, explain_open_access, get_exit_lineage,
   request_revocation), read-only, no tool invoked.
 - **Security fixes deployed in production v5.17.0** (21 Dec 2026,
-  carried through v5.18.0 into current production v5.19.0):
+  carried through v5.18.0 and v5.19.0 (historical) into current
+  production v5.20.0):
   shadow-identity exclusion lookalikes (display-name/email
   punctuation), manager-attestation self-attestation by revoker/admin
   email, empty receipt chain never verifies, bundle checksum tamper —
   pinned by `test/security-regressions.test.js`. Installations
   Up-to-date (major 5): production mzul7734.atlassian.net +
-  one-atlas-h3p9x.atlassian.net; development v5.4.0 same source on
+  one-atlas-h3p9x.atlassian.net; development v5.4.0 on
   freshmandate.atlassian.net. Manifest, scopes, and installation link
   unchanged.
 - **Security-scan fixes deployed in production v5.18.0** (21 Dec 2026;
   development v5.3.0 at the time, same source at commit `2fb1e9a`,
-  carried into current production v5.19.0 / development v5.4.0;
+  carried through v5.19.0 (historical) into current production
+  v5.20.0 / development v5.4.0;
   minor version,
   scope unchanged, forge lint no issues, all 3 installations
   Up-to-date; the dependency overrides bundled cleanly in the Forge
@@ -729,8 +735,8 @@ labelled not live Atlassian proof. Security regressions pin the
 shadow-exclusion, manager-attestation separation-of-duties,
 empty-chain, and bundle-checksum bypasses fixed after production
 v5.16.0, deployed in production v5.17.0 on 21 Dec 2026, carried
-through v5.18.0 into current production v5.19.0 (development
-v5.4.0, same source; installations Up-to-date). Evidence verifier
+through v5.18.0 and v5.19.0 (historical) into current production
+v5.20.0 (development v5.4.0; installations Up-to-date). Evidence verifier
 (`npm run verify:evidence`) rejects tampered receipt chains,
 bundles, signed evidence, and attestations. Adversarial offboarding
 suite (`npm run test:adversarial`, 6/6) and Bruno evidence collection

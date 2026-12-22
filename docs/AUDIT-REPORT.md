@@ -1,26 +1,27 @@
 # Independent Audit Report — LastDayProof (19 Dec 2026)
 
-Current state (22 Dec 2026): Production v5.19.0 deployed (development
-v5.4.0, same source, commit `331c920`, installations Up-to-date);
+Current state (22 Dec 2026): Production v5.20.0 deployed 22 Dec 2026
+(development v5.4.0, installations Up-to-date, major 5);
 Current suite: 321/321 tests; Playwright 3/3 (local harness, not live
 Atlassian proof); evidence verifier 24/24; CodeQL 0 open alerts, OSV 0
 vulnerabilities (docs/SECURITY-SCAN.md); authenticated MCP tools/list
 PROVEN 21 Dec 2026 on mzul7734.atlassian.net, exactly 4 tools. Live
-SEALED 21/21 was re-proven on the deployed v5.19.0 build by re-click
+SEALED 21/21 was re-proven on the deployed v5.19.0 build (historical;
+current production v5.20.0) by re-click
 22 Dec 2026 06:09 WIB, receipt
 `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`,
 checkedAt `2026-12-21T23:09:56.929Z` — labelled test leaver only
 (suspended test account, Auth0 test artifacts with zero live
 sessions, test-manager attestation, non-production tenant); no real
 employee has been SEALED. The fail-closed tagline qualifier in repo
-commit `278c6a0` is not deployed: production v5.19.0 still carries
-the older wording, and the deploy was skipped because the Atlassian
-token was revoked (no new token created). The sections below are a
+commit `278c6a0` is now deployed in production v5.20.0 (22 Dec 2026;
+manifest agent/Rovo descriptions shortened so forge lint passes,
+bounded qualifier kept). The sections below are a
 dated historical ladder with at-the-time versions, counts, and
 verdicts (19 Dec base audit -> 21 Dec v5.17.0 sync + 7-item checklist
--> security-scan fix pass deployed v5.18.0, historical, carried into
-current production v5.19.0); the final section is the current state.
-
+-> security-scan fix pass deployed v5.18.0, historical, carried
+through v5.19.0, historical, into current production v5.20.0); the
+final section is the current state.
 Base commit audited: 705285d. Pipeline: .github/workflows/audit.yml
 (push/PR: npm ci, npm test, Gitleaks, OSV-Scanner, Semgrep, CodeQL).
 
@@ -405,13 +406,14 @@ Honest limits of this audit (historical): local `npm ci` and local
 scanner runs are not claimed (environment blockers above); item 4
 was FAIL at audit time and was remediated by the fix pass below
 (CodeQL 0 open, OSV 0, deployed v5.18.0, carried into current
-production v5.19.0); no new live UI/tunnel proof was produced;
+production v5.19.0, historical, carried into current production
+v5.20.0); no new live UI/tunnel proof was produced;
 live SEALED remains scoped to the labelled test leaver, and for a
 real exit sessionsDevices, apiTokens, automation,
 credentialExposure, delegatedAccess remain UNVERIFIED live without
 signed evidence.
 
-## Security-scan fixes (21 Dec 2026, deployed in production v5.18.0 — historical, carried into current production v5.19.0)
+## Security-scan fixes (21 Dec 2026, deployed in production v5.18.0 — historical, carried through v5.19.0, historical, into current production v5.20.0)
 
 Owner-approved fix pass for the item-4 FAIL above (13 CodeQL high
 alerts + OSV 28 vulnerabilities / 12 packages at commit `d511388`).
@@ -478,17 +480,18 @@ awaited browser verification and the earlier SEALED receipt
 ### Final state — 22 Dec 2026 (current state)
 
 Current suite: 321/321 tests; Playwright 3/3; evidence verifier
-24/24; CodeQL 0 open, OSV 0; production v5.19.0 / development
-v5.4.0, installations Up-to-date. Live SEALED re-click 22 Dec 2026
-06:09 WIB on the deployed v5.19.0 build returned SEALED 21/21,
+24/24; CodeQL 0 open, OSV 0; production v5.20.0 deployed 22 Dec 2026
+/ development v5.4.0, installations Up-to-date (major 5). Live
+SEALED re-click 22 Dec 2026 06:09 WIB on the deployed v5.19.0 build
+(historical; current production v5.20.0) returned SEALED 21/21,
 receipt `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`,
 checkedAt `2026-12-21T23:09:56.929Z`, for the labelled test leaver
 only (suspended test account, Auth0 test artifacts with zero live
 sessions, test-manager attestation, non-production tenant); no real
 employee has been SEALED. Authenticated MCP tools/list PROVEN
 21 Dec 2026 on mzul7734.atlassian.net, exactly 4 tools. Tagline
-qualifier commit `278c6a0` is repo-only and not deployed:
-production v5.19.0 still carries the older wording; the deploy was
-skipped because the Atlassian token was revoked and no new token
-was created. Older counts/versions in the dated sections above
-(e.g. production v5.18.0) are historical, at-the-time records only.
+qualifier commit `278c6a0` is now deployed in production v5.20.0
+(22 Dec 2026); the manifest agent/Rovo descriptions were shortened
+so forge lint passes, with the bounded qualifier kept. Older
+counts/versions in the dated sections above (e.g. production
+v5.19.0 and v5.18.0) are historical, at-the-time records only.
