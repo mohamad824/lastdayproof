@@ -82,6 +82,11 @@ User-seat browser tests over a **local harness** (`e2e/`):
   `docs/EVIDENCE.md`.
 - First run downloads Chromium: `npx playwright install chromium`
   (CI installs with `--with-deps`).
+- The harness server is never reused (`reuseExistingServer: false`
+  in `playwright.config.mjs`) and each run binds its own
+  ephemeral-range port (override with `E2E_PORT`), so a stale server
+  left on a fixed port can never silently serve old code and
+  parallel runs cannot collide.
 
 ## Evidence verifier — `npm run verify:evidence`
 

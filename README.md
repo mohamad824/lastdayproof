@@ -1,5 +1,22 @@
 # LastDayProof — Prove every access died on the last day
 
+> Tagline, fail-closed: "every access" is proven only when every
+> critical-baseline surface in scope is verified revoked — that, and
+> only that, is **SEALED**. Anything unreadable or unproven is
+> **UNVERIFIED**, never SEALED; access still alive is **OPEN**, named
+> surface by surface. No surface is claimed dead on a checklist tick.
+
+## Judge quickstart — verify in ~5 minutes
+
+```bash
+npm ci
+npm test                    # 321/321
+npm run test:adversarial    # 6/6 adversarial offboarding scenarios
+npm run test:bruno          # 25/25 Bruno evidence checks (Node runner)
+npm run test:e2e            # Playwright 3/3, local harness (first run: npx playwright install chromium)
+npm run verify:evidence     # 24/24, incl. tamper rejection
+```
+
 Codegeist 2026, Apps for Business Teams. Bonus: Rovo, Atlassian MCP, Teamwork Graph.
 
 HR offboarding checklists say "done". LastDayProof checks it fail-closed: a deterministic
@@ -10,7 +27,8 @@ sessions/devices, credential exposure, and delegated access — plus identity
 binding, manager attestation, evidence freshness, and supplied check time.
 
 Verdicts: **SEALED** (every critical-baseline surface in scope proven revoked;
-only then — never claimed for a live person yet, see Honest limits), **OPEN** (access still alive,
+only then — live-proven so far only for a labelled test leaver, never a
+real employee, see Honest limits), **OPEN** (access still alive,
 exact surfaces named), **UNVERIFIED** (fail-closed: an unreadable source can
 never justify SEALED), **RESURRECTED** (access returned after SEALED; old
 receipt void). Every check issues a hash-chained receipt with a
@@ -21,9 +39,12 @@ Teamwork Graph team/goal linkage is a decision source, not decoration:
 readable-empty is verified, missing fields are unavailable, and the two
 are distinguished.
 
-Status: production v5.19.0 deployed 21 Dec 2026 (Forge major 5, installations Up-to-date: production mzul7734.atlassian.net — the brand-new clean site — and one-atlas-h3p9x.atlassian.net, Jira+Confluence each; development v5.4.0 from the same source on freshmandate.atlassian.net, Up-to-date; manifest/scopes/installation link unchanged); repo v4.13.1 — the security-scan fixes are now deployed in production v5.19.0 (21 Dec 2026, shadow-regression fix from commit `331c920`, carrying the security-scan fixes from `2fb1e9a`; CodeQL 0 open, OSV 0 — docs/SECURITY-SCAN.md). **Live SEALED 21/21 proven 21 Dec 2026** for a labelled test leaver only (suspended test account, groups emptied, signed five-surface Auth0 bundle bound to its accountId, Auth0 test artifacts with zero live sessions, test-manager attestation; receipt `d688b5f9…`); no real employee has been SEALED, and for a real exit without signed external evidence sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED live. Current suite: 321/321 tests (`npm test`, incl. 51 adversarial scenarios + security regressions + 6 adversarial offboarding scenarios), 3 Playwright e2e tests over a local harness (real frontend + real core engine, mocked Forge bridge/react — not live Atlassian proof; docs/TESTING.md), evidence verifier with tamper rejection (`npm run verify:evidence`), `npm run check:docs` ok; GitHub Actions runs tests, check:docs, Playwright e2e, evidence verifier, Gitleaks, OSV, Semgrep, CodeQL on every push. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md. Testing: docs/TESTING.md.
+Status: production v5.19.0 deployed 21 Dec 2026 (Forge major 5, installations Up-to-date: production mzul7734.atlassian.net — the brand-new clean site — and one-atlas-h3p9x.atlassian.net, Jira+Confluence each; development v5.4.0 from the same source on freshmandate.atlassian.net, Up-to-date; manifest/scopes/installation link unchanged); repo v4.13.1 — the security-scan fixes are now deployed in production v5.19.0 (21 Dec 2026, shadow-regression fix from commit `331c920`, carrying the security-scan fixes from `2fb1e9a`; CodeQL 0 open, OSV 0 — docs/SECURITY-SCAN.md). **Live SEALED 21/21 proven 21 Dec 2026** for a labelled test leaver only (suspended test account, groups emptied, signed five-surface Auth0 bundle bound to its accountId, Auth0 test artifacts with zero live sessions, test-manager attestation; receipt `d688b5f9…`; re-proven on the
+deployed v5.19.0 build by live re-click 22 Dec 2026 06:09 WIB,
+SEALED 21/21, receipt `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`,
+checkedAt `2026-12-21T23:09:56.929Z`); no real employee has been SEALED, and for a real exit without signed external evidence sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED live. Current suite: 321/321 tests (`npm test`, incl. 51 adversarial scenarios + security regressions + 6 adversarial offboarding scenarios), 3 Playwright e2e tests over a local harness (real frontend + real core engine, mocked Forge bridge/react — not live Atlassian proof; docs/TESTING.md), evidence verifier with tamper rejection (`npm run verify:evidence`), `npm run check:docs` ok; GitHub Actions runs tests, check:docs, Playwright e2e, evidence verifier, Gitleaks, OSV, Semgrep, CodeQL on every push. No personal identity is hardcoded: live/demo checks resolve the signed-in account server-side from the trusted Forge principal + Jira /myself. Shadow-identity candidate search paginates exhaustively (tested >1,000 candidates); incomplete pagination is unavailable, never verified. Refused checks (unauthorized/unregistered) never write receipts or touch another record's chain. Evidence: docs/EVIDENCE.md. Testing: docs/TESTING.md.
 
-## Latest evidence (21 Dec 2026)
+## Latest evidence (22 Dec 2026)
 
 - **Shadow regression found and fixed, production v5.19.0**: an
   installation-link re-check of `EXIT-SEALED-TEST` returned
@@ -39,9 +60,17 @@ Status: production v5.19.0 deployed 21 Dec 2026 (Forge major 5, installations Up
   Regression-pinned in `test/security-regressions.test.js`;
   321/321 tests, adversarial 6/6, Playwright 3/3, deployed
   production v5.19.0 / development v5.4.0, installations Up-to-date.
-  A live browser re-click is still needed to re-prove SEALED 21/21
-  on the deployed build; the earlier receipt `d688b5f9…` stands.
-- **Live SEALED 21/21**: the labelled test leaver record
+- **Live SEALED re-click on the deployed v5.19.0 build (22 Dec 2026
+  06:09 WIB)**: Check exit seal for `EXIT-SEALED-TEST` in
+  mzul7734.atlassian.net returned **SEALED 21/21** again after the
+  shadow-regression fix, receipt
+  `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`,
+  checkedAt `2026-12-21T23:09:56.929Z`. Same honest scope as before: labelled test
+  leaver only, Auth0 test artifacts with zero live sessions,
+  test-manager attestation; no real employee has been SEALED. This
+  closes the earlier re-proof-pending note; full record:
+  docs/EVIDENCE.md.
+- **Live SEALED 21/21 (21 Dec 2026)**: the labelled test leaver record
   `EXIT-SEALED-TEST` in mzul7734.atlassian.net was resubmitted with the
   signed, accountId-bound bundle and the live re-check returned
   **SEALED 21/21**, receipt `d688b5f9…` (full record:
@@ -324,8 +353,8 @@ Forge app version 5.2.0), grouped at the top of Judge Demo Mode as
 the main story, branches 1b RESURRECTED and 2b UNVERIFIED beside it, each
 labelled with its expected verdict. Headless verification: forge deploy
 list Success, installations up-to-date, unauthenticated MCP tools/list
-HTTP 401 invalid_token. The new button layout has not been click-verified
-in the live tenant UI (headless only); verdicts are unit-tested.
+HTTP 401 invalid_token. The new button layout had not been click-verified
+in the live tenant UI at that time (headless only); verdicts are unit-tested.
 
 ## Five external surfaces — live status per surface (19 Dec 2026)
 
@@ -424,7 +453,7 @@ on 127.0.0.1 with throwaway users — not production Okta/Entra/Google,
 and real IdP/Admin API run not proven without org/IdP credentials.
 sessionsDevices — **UNVERIFIED live** still (likewise apiTokens,
 automation, credentialExposure, delegatedAccess — each **UNVERIFIED
-live**); no live person has been SEALED and Step 2 SEALED remains
+live**); no real employee has been SEALED and Step 2 SEALED remains
 demo-scenario only. The production run (vendor adapter + org admin
 credential, operator steps) is in docs/CONNECTORS.md.
 
@@ -508,7 +537,7 @@ surface, exactly what is missing before submission (exit 0 only at
 5/5 READY). Headless UI click coverage now presses every rendered
 button (runCheck, runLiveCheck, signed-connector demo, test-group
 proof, verifyChain, resurrection) against real engine/resolver logic;
-live-tenant clicking remains not click-verified.
+live-tenant clicking was not click-verified at that time (20 Dec 2026; superseded by the live SEALED re-click 22 Dec 2026, top of this README).
 `connector/idp/okta-free-tenant-kit.mjs` (`npm run idp:okta-free-check`
 / `idp:okta-free-run`) is the free-tenant path: after a human registers
 an Okta Integrator Free Plan org in a browser (business email +
@@ -555,7 +584,7 @@ live**, apiTokens — **UNVERIFIED live**, automation — **UNVERIFIED
 live**, credentialExposure — **UNVERIFIED live**, delegatedAccess —
 **UNVERIFIED live**); (4) no overclaim — an unproven critical surface
 caps the verdict at UNVERIFIED, Step 2 SEALED remains demo-scenario
-only, no live person has been SEALED, and `check:docs` now bans
+only, no real employee has been SEALED, and `check:docs` now bans
 unqualified all-access-revoked phrasing in README/docs/skill;
 (5) MCP OAuth boundary probed without browser or credential
 20 Dec 2026: protected-resource metadata HTTP 200 with matching
@@ -587,7 +616,7 @@ end-to-end on a real external IdP — not that a live session died, not
 a real employee, and not a customer production tenant. Already-issued
 access tokens may live until expiry. The other four surfaces
 (apiTokens, automation, credentialExposure, delegatedAccess) remain
-UNVERIFIED live, no live person has been SEALED, and Step 2 SEALED
+UNVERIFIED live, no real employee has been SEALED, and Step 2 SEALED
 remains demo-scenario only.
 
 ## Auth0 four surfaces — signed evidence READY 5/5 (21 Dec 2026)
@@ -623,7 +652,7 @@ credentialExposure — **UNVERIFIED live**; delegatedAccess —
 evidence bound to that person's accountId is submitted and re-checked
 in the tenant. SEALED still additionally needs an inactive Atlassian
 account (jira/confluence/groups/shadowIdentities verified for the same
-person); no live person has been SEALED and Step 2 SEALED remains
+person); no real employee has been SEALED and Step 2 SEALED remains
 demo-scenario only. Tests: 262/262.
 
 ## Live SEALED attempt — UNVERIFIED 20/21, hardening deployed (21 Dec 2026)

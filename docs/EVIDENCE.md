@@ -2,7 +2,7 @@
 
 Deployed production version: 5.19.0
 Repo version: 4.13.1
-Current suite: 321/321 tests. The shadow-regression fix is deployed in production v5.19.0 on 21 Dec 2026 (development v5.4.0 from the same source at commit `331c920`, carrying the security-scan fixes deployed in production v5.18.0; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
+Current suite: 321/321 tests. Live SEALED 21/21 was re-proven on the deployed production v5.19.0 build by browser re-click on 22 Dec 2026 06:09 WIB (receipt `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`, checkedAt `2026-12-21T23:09:56.929Z`; labelled test leaver only, zero live sessions, test-manager attestation, no real employee has been SEALED; final section). The shadow-regression fix is deployed in production v5.19.0 on 21 Dec 2026 (development v5.4.0 from the same source at commit `331c920`, carrying the security-scan fixes deployed in production v5.18.0; installations Up-to-date, major 5: production mzul7734.atlassian.net + one-atlas-h3p9x.atlassian.net, development freshmandate.atlassian.net, Jira+Confluence each; manifest/scopes/installation link unchanged). Dated sections below keep at-the-time versions/counts/verdicts; the final section is the current state.
 
 - Deploy 19 Dec 2026 (WIB): production v4.12.2 at 21:54
   (forge deploy list 2026-12-19T14:54:10Z, production, major 5,
@@ -1077,7 +1077,7 @@ post-deploy CI run is reported with the deploy. Honest scope
 unchanged: labelled test leaver SEALED 21/21 only; no real employee
 has been SEALED.
 
-## Shadow regression fix deployed (21 Dec 2026, production v5.19.0 — current state)
+## Shadow regression fix deployed (21 Dec 2026, production v5.19.0 — historical, superseded by re-click below)
 
 Current suite: 321/321 tests. Regression found by an installation-link
 re-check: clicking Check exit seal for `EXIT-SEALED-TEST` in
@@ -1108,7 +1108,32 @@ lint no issues. Deployed 21 Dec 2026 from commit `331c920`:
 production v5.18.0 -> **v5.19.0**, development v5.3.0 -> **v5.4.0**,
 same source, minor version, scope/manifest/installation link/video
 unchanged; `forge install list` installations Up-to-date (major 5).
-Honest scope: the fix is proven by tests and deployed; SEALED 21/21
-on the deployed v5.19.0 build still needs a live browser re-click of
-Check exit seal to re-prove, and remains a labelled test leaver with
-Auth0 test artifacts and zero live sessions, not a real employee.
+Honest scope at the time: the fix was proven by tests and deployed;
+SEALED 21/21 on the deployed v5.19.0 build then still awaited a live
+browser re-click of Check exit seal to re-prove. That re-click has
+since happened (next section). Scope remains a labelled test leaver
+with Auth0 test artifacts and zero live sessions, not a real
+employee; no real employee has been SEALED.
+
+## Live SEALED re-click on deployed v5.19.0 (22 Dec 2026 — current state)
+
+Current suite: 321/321 tests. On 22 Dec 2026 at 06:09 WIB, Check
+exit seal for the labelled test leaver record `EXIT-SEALED-TEST` in
+mzul7734.atlassian.net was clicked again in the live tenant UI on
+the deployed production v5.19.0 build (shadow-regression fix
+included) and returned **SEALED 21/21**: receipt
+`792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`,
+checkedAt `2026-12-21T23:09:56.929Z`. This re-proves SEALED 21/21 on the current
+deployed build and supersedes the earlier re-proof-pending note
+above; the earlier 21 Dec 2026 receipt `d688b5f9…` also stands.
+Honest scope unchanged: suspended labelled test leaver only, signed
+five-surface Auth0 bundle bound to its accountId, Auth0 test
+artifacts with zero live sessions, test-manager attestation; no
+real employee has been SEALED, and for a real exit without signed
+external evidence sessionsDevices — **UNVERIFIED live**; apiTokens —
+**UNVERIFIED live**; automation — **UNVERIFIED live**;
+credentialExposure — **UNVERIFIED live**; delegatedAccess —
+**UNVERIFIED live**. Authenticated external MCP tools/list remains
+PROVEN 21 Dec 2026 on mzul7734.atlassian.net (exactly 4 tools,
+above). No deploy, manifest, scope, installation-link, or video
+change accompanied this record (docs only).

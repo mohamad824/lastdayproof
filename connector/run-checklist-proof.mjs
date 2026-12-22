@@ -4,8 +4,10 @@
 // Detector, group revocation, explicit session/token UNVERIFIED, the
 // no-overclaim verdict ceiling, and the MCP OAuth boundary (probe only,
 // no browser, no credential). Local/mock where labelled: this never
-// upgrades a live surface, never claims a live person SEALED, and never
-// claims authenticated MCP tools/list (browser consent still pending).
+// upgrades a live surface and never claims a live person SEALED. The
+// MCP item below is an unauthenticated boundary probe only; the
+// authenticated tools/list proof itself (21 Dec 2026, exactly 4 tools
+// on mzul7734.atlassian.net) is recorded in docs/EVIDENCE.md.
 // Usage: node connector/run-checklist-proof.mjs [--no-network]
 import { correlateShadowIdentities, sessionSurface, inventorySurface }
   from '../src/core/detectors.js';
@@ -145,8 +147,14 @@ export function unverifiedChecks() {
 
 // 5. MCP OAuth boundary, no browser, no credential: protected-resource
 // metadata must answer and unauthenticated tools/list must be refused.
-// Authenticated tools/list stays NOT proven until browser consent +
-// exchange return the four tools (flow prepared by the parent).
+// Authenticated tools/list is PROVEN separately (21 Dec 2026,
+// mzul7734.atlassian.net, exactly 4 tools; docs/EVIDENCE.md) — this
+// probe sends no credential and does not re-run that proof.
+const AUTHENTICATED_MCP_TOOLS_LIST =
+  'PROVEN 21 Dec 2026 on mzul7734.atlassian.net (exactly 4 tools: ' +
+  'check_last_day_proof, explain_open_access, get_exit_lineage, ' +
+  'request_revocation; recorded in docs/EVIDENCE.md; this probe is ' +
+  'unauthenticated boundary only, no credential sent)';
 export async function mcpProbe(fetchFn = fetch) {
   const prmUrl = 'https://mcp.atlassian.com/.well-known/' +
     'oauth-protected-resource/forge/f4f9b85e-e38a-4f7b-ab65-26359c5602da';
@@ -161,7 +169,7 @@ export async function mcpProbe(fetchFn = fetch) {
     prmResourceMatches: prmBody.resource === MCP_RESOURCE,
     unauthToolsListStatus: unauth.status,
     unauthError: unauthBody.error || null,
-    authenticatedToolsList: 'NOT proven (browser consent pending)',
+    authenticatedToolsList: AUTHENTICATED_MCP_TOOLS_LIST,
     pass: prm.status === 200 && prmBody.resource === MCP_RESOURCE &&
       unauth.status === 401,
   };
@@ -173,7 +181,7 @@ export async function runChecklistProof({ network = true } = {}) {
   const unverified = unverifiedChecks();
   const mcp = network ? await mcpProbe()
     : { skipped: true, pass: null,
-        authenticatedToolsList: 'NOT proven (browser consent pending)' };
+        authenticatedToolsList: AUTHENTICATED_MCP_TOOLS_LIST };
   const localPass = shadow.pass && group.pass && unverified.pass;
   return { checkedAt: new Date().toISOString(), shadow, group,
     unverified, mcp,

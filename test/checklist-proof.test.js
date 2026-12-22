@@ -49,7 +49,7 @@ test('checklist 4 ceiling: unproven critical surface caps at UNVERIFIED, SEALED 
   assert.match(u.sealedDemoLabel, /no real employee has been SEALED/);
 });
 
-test('checklist 5 MCP probe: PRM 200 resource match, unauth tools/list 401, authenticated NOT proven', async () => {
+test('checklist 5 MCP probe: PRM 200 resource match, unauth tools/list 401, authenticated PROVEN 21 Dec (4 tools)', async () => {
   const calls = [];
   const fakeFetch = async url => {
     calls.push(url);
@@ -63,7 +63,8 @@ test('checklist 5 MCP probe: PRM 200 resource match, unauth tools/list 401, auth
   assert.equal(m.pass, true);
   assert.equal(m.prmStatus, 200);
   assert.equal(m.unauthToolsListStatus, 401);
-  assert.match(m.authenticatedToolsList, /NOT proven/);
+  assert.match(m.authenticatedToolsList, /PROVEN 21 Dec 2026 on mzul7734\.atlassian\.net \(exactly 4 tools/);
+  assert.doesNotMatch(m.authenticatedToolsList, /NOT proven/);
   assert.equal(calls.length, 2);
 });
 
@@ -73,7 +74,8 @@ test('checklist runner: full local proof passes without network', async () => {
   assert.equal(r.shadow.pass, true);
   assert.equal(r.group.pass, true);
   assert.equal(r.unverified.pass, true);
-  assert.match(r.mcp.authenticatedToolsList, /NOT proven/);
+  assert.match(r.mcp.authenticatedToolsList, /PROVEN 21 Dec 2026/);
+  assert.doesNotMatch(r.mcp.authenticatedToolsList, /NOT proven/);
 });
 
 test('checklist docs guard: check:docs enforces clean-site + no-overclaim wording', () => {
