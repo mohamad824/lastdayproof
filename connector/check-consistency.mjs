@@ -318,6 +318,51 @@ export function checkConsistency(root = process.cwd()) {
   if (checklistProof.includes('NOT proven (browser consent pending)') ||
       !checklistProof.includes('PROVEN 21 Dec 2026'))
     problems.push('proof:checklist must report authenticated MCP tools/list PROVEN 21 Dec 2026');
+  // Final-state lock (22 Dec 2026): the re-click receipt, tagline
+  // repo-only/not-deployed disclosure, and headline counts must stay
+  // consistent in README+EVIDENCE+AUDIT; stale numbers (320/320,
+  // production v5.18.0) may appear only as labelled history, never as
+  // the current claim, and re-proof-pending wording must not return
+  // in any doc (AUDIT once kept it after the re-click happened).
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
+      ['AUDIT-REPORT', audit]]) {
+    if (!text.includes(reclickReceipt) ||
+        !text.includes('2026-12-21T23:09:56.929Z') ||
+        !/06:09 WIB/.test(text))
+      problems.push(`${name} missing 22 Dec re-click receipt/checkedAt/time`);
+    if (!text.includes('278c6a0') || !/not deployed/i.test(text) ||
+        !/still carries the older wording/i.test(norm(text)) ||
+        !/token was revoked/i.test(norm(text)))
+      problems.push(`${name} missing tagline repo-only not-deployed disclosure (278c6a0 / older wording / token revoked)`);
+    for (const needle of ['321/321', 'Playwright 3/3', '24/24',
+        'CodeQL 0', 'OSV 0', 'exactly 4 tools', 'development v5.4.0'])
+      if (!text.includes(needle) &&
+          !(needle === 'development v5.4.0' && /development \*\*v5\.4\.0\*\*/.test(text)))
+        problems.push(`${name} missing final-state claim: ${needle}`);
+    for (const stalePhrase of ['still pending browser',
+        're-click still pending', 're-proof-pending note stands',
+        'SEALED live tetap BELUM', '320/320 tests. Current'])
+      if (text.includes(stalePhrase))
+        problems.push(`${name} stale final-state claim: ${stalePhrase}`);
+  }
+  // Historical-label rule: every 320/320 or v5.18.0 mention in
+  // README/docs must sit within 3 lines of a history marker
+  // (historical / carried / superseded / at the time / ladder arrow
+  // into v5.19.0), so an old number can never read as current.
+  const historyMarker =
+    /historical|carried|superseded|at the time|at-the-time|->|→/i;
+  for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
+      ['AUDIT-REPORT', audit], ['TESTING', testingDoc],
+      ['SECURITY-SCAN', securityScan], ['CONNECTORS', connectors]]) {
+    const lines = text.split('\n');
+    lines.forEach((line, i) => {
+      if (/320\/320|v5\.18\.0/.test(line)) {
+        const window = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
+        if (!historyMarker.test(window))
+          problems.push(`${name}:${i + 1} unlabelled historical number: ${line.trim().slice(0, 100)}`);
+      }
+    });
+  }
   const shots = readdirSync(join(root, 'docs/screenshots')).filter(f => f.endsWith('.png')).sort();
   const hashes = shots.map(f => createHash('sha256').update(readFileSync(join(root, 'docs/screenshots', f))).digest('hex'));
   if (shots.length < 3 || new Set(hashes).size !== shots.length) problems.push('screenshots missing or duplicate');

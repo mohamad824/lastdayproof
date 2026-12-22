@@ -1137,3 +1137,21 @@ credentialExposure — **UNVERIFIED live**; delegatedAccess —
 PROVEN 21 Dec 2026 on mzul7734.atlassian.net (exactly 4 tools,
 above). No deploy, manifest, scope, installation-link, or video
 change accompanied this record (docs only).
+
+## Tagline qualifier repo-only, not deployed (22 Dec 2026 — current state)
+
+The fail-closed "every access" qualifier is qualified on every repo
+surface in commit `278c6a0` (manifest agent/Rovo descriptions and
+prompt, frontend, skill, package description, source headers, e2e
+expectation; guarded by `npm run check:docs`), but that wording
+change is **not deployed**: production v5.19.0 (development v5.4.0)
+still carries the older wording. The deploy was skipped because the
+Atlassian token was revoked; no new token was created and no deploy
+was attempted for this wording change. Current suite: 321/321 tests;
+Playwright 3/3 (local harness, not live Atlassian proof); evidence
+verifier 24/24; CodeQL 0 open, OSV 0; authenticated MCP tools/list
+PROVEN 21 Dec 2026 on mzul7734.atlassian.net, exactly 4 tools. The
+live SEALED scope above is unchanged: labelled test leaver only,
+suspended test account, Auth0 test artifacts with zero live
+sessions, test-manager attestation, non-production tenant; no real
+employee has been SEALED.

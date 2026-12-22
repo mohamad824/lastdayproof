@@ -75,6 +75,16 @@ checkedAt `2026-12-21T23:09:56.929Z`); no real employee has been SEALED, and for
   signed, accountId-bound bundle and the live re-check returned
   **SEALED 21/21**, receipt `d688b5f9…` (full record:
   docs/EVIDENCE.md).
+- **Tagline qualifier is repo-only, not deployed (22 Dec 2026)**: the
+  fail-closed "every access" qualifier (SEALED only when every
+  critical-baseline surface in scope is verified revoked; unproven
+  UNVERIFIED, still alive OPEN) is qualified on every repo surface in
+  commit `278c6a0`, but that wording change is **not deployed** —
+  production v5.19.0 still carries the older wording. The deploy was
+  skipped because the Atlassian token was revoked; no new token was
+  created and no deploy was attempted for this wording change. The
+  verdict behaviour in production v5.19.0 is unchanged and already
+  fail-closed; only the deployed wording lags the repo.
 - **Five external surfaces READY 5/5** before submit: sessionsDevices,
   apiTokens, automation, credentialExposure, delegatedAccess — signed
   Auth0 evidence through the production gate

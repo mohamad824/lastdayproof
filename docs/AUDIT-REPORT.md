@@ -1,13 +1,25 @@
 # Independent Audit Report — LastDayProof (19 Dec 2026)
 
-Current state (21 Dec 2026): Production v5.19.0 deployed (development
+Current state (22 Dec 2026): Production v5.19.0 deployed (development
 v5.4.0, same source, commit `331c920`, installations Up-to-date);
-Current suite: 321/321 tests; CodeQL 0 open alerts, OSV 0
-vulnerabilities (docs/SECURITY-SCAN.md). The sections below are a
+Current suite: 321/321 tests; Playwright 3/3 (local harness, not live
+Atlassian proof); evidence verifier 24/24; CodeQL 0 open alerts, OSV 0
+vulnerabilities (docs/SECURITY-SCAN.md); authenticated MCP tools/list
+PROVEN 21 Dec 2026 on mzul7734.atlassian.net, exactly 4 tools. Live
+SEALED 21/21 was re-proven on the deployed v5.19.0 build by re-click
+22 Dec 2026 06:09 WIB, receipt
+`792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`,
+checkedAt `2026-12-21T23:09:56.929Z` — labelled test leaver only
+(suspended test account, Auth0 test artifacts with zero live
+sessions, test-manager attestation, non-production tenant); no real
+employee has been SEALED. The fail-closed tagline qualifier in repo
+commit `278c6a0` is not deployed: production v5.19.0 still carries
+the older wording, and the deploy was skipped because the Atlassian
+token was revoked (no new token created). The sections below are a
 dated historical ladder with at-the-time versions, counts, and
 verdicts (19 Dec base audit -> 21 Dec v5.17.0 sync + 7-item checklist
--> security-scan fix pass deployed v5.18.0); the final section
-("Shadow regression fix") is the current state.
+-> security-scan fix pass deployed v5.18.0, historical, carried into
+current production v5.19.0); the final section is the current state.
 
 Base commit audited: 705285d. Pipeline: .github/workflows/audit.yml
 (push/PR: npm ci, npm test, Gitleaks, OSV-Scanner, Semgrep, CodeQL).
@@ -404,7 +416,7 @@ signed evidence.
 Owner-approved fix pass for the item-4 FAIL above (13 CodeQL high
 alerts + OSV 28 vulnerabilities / 12 packages at commit `d511388`).
 Fixes first, dismissal only for proven false positives with written
-triage; nothing hidden. Deployed 21 Dec 2026 as production v5.18.0 /
+triage; nothing hidden. Deployed 21 Dec 2026 as production v5.18.0 (historical) /
 development v5.3.0 (deploy record below); manifest, scopes,
 installation link, and video unchanged.
 Suite after the fix pass: 321/321 tests (7 new in
@@ -448,7 +460,7 @@ freshmandate.atlassian.net (Jira+Confluence each). Manifest, scopes,
 installation link, and video unchanged. Item-4 retest on the
 post-deploy CI run is reported with the deploy.
 
-### Shadow regression fix — 21 Dec 2026 (current state)
+### Shadow regression fix — 21 Dec 2026 (historical, superseded by the 22 Dec 2026 re-click below)
 
 Installation-link re-check regressed `EXIT-SEALED-TEST` to
 UNVERIFIED 20/21 (`shadow_identities_cleared`, candidate
@@ -459,5 +471,24 @@ hidden only; lookalikes still block), regression-pinned.
 Current suite: 321/321 tests. Deployed from commit `331c920`:
 **Production v5.19.0**, development **v5.4.0**, same source, minor,
 scope/manifest/installation link/video unchanged, installations
-Up-to-date. Live SEALED re-click on v5.19.0 still pending browser
-verification; earlier SEALED receipt `d688b5f9…` stands.
+Up-to-date. At the time, the live SEALED re-click on v5.19.0 still
+awaited browser verification and the earlier SEALED receipt
+`d688b5f9…` stood; that re-click has since happened (next section).
+
+### Final state — 22 Dec 2026 (current state)
+
+Current suite: 321/321 tests; Playwright 3/3; evidence verifier
+24/24; CodeQL 0 open, OSV 0; production v5.19.0 / development
+v5.4.0, installations Up-to-date. Live SEALED re-click 22 Dec 2026
+06:09 WIB on the deployed v5.19.0 build returned SEALED 21/21,
+receipt `792fc213718501a90d0f839080708682649968c3930fdf9421bc5e1ed3986daf`,
+checkedAt `2026-12-21T23:09:56.929Z`, for the labelled test leaver
+only (suspended test account, Auth0 test artifacts with zero live
+sessions, test-manager attestation, non-production tenant); no real
+employee has been SEALED. Authenticated MCP tools/list PROVEN
+21 Dec 2026 on mzul7734.atlassian.net, exactly 4 tools. Tagline
+qualifier commit `278c6a0` is repo-only and not deployed:
+production v5.19.0 still carries the older wording; the deploy was
+skipped because the Atlassian token was revoked and no new token
+was created. Older counts/versions in the dated sections above
+(e.g. production v5.18.0) are historical, at-the-time records only.
