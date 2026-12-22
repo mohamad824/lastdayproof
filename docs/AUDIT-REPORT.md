@@ -1,9 +1,18 @@
 # Independent Audit Report — LastDayProof (19 Dec 2026)
 
+Current state (21 Dec 2026): Production v5.19.0 deployed (development
+v5.4.0, same source, commit `331c920`, installations Up-to-date);
+Current suite: 321/321 tests; CodeQL 0 open alerts, OSV 0
+vulnerabilities (docs/SECURITY-SCAN.md). The sections below are a
+dated historical ladder with at-the-time versions, counts, and
+verdicts (19 Dec base audit -> 21 Dec v5.17.0 sync + 7-item checklist
+-> security-scan fix pass deployed v5.18.0); the final section
+("Shadow regression fix") is the current state.
+
 Base commit audited: 705285d. Pipeline: .github/workflows/audit.yml
 (push/PR: npm ci, npm test, Gitleaks, OSV-Scanner, Semgrep, CodeQL).
 
-## Static Security Audit
+## Static Security Audit (historical, 19 Dec 2026 — superseded, see current state above)
 - Gitleaks 8.24.3 (local, full history): no leaks found.
 - Semgrep: 0 findings (83 rules, prior run 19 Dec; CI re-runs p/javascript + p/security-audit).
 - OSV-Scanner 2.2.4: 19 known vulns in 10 transitive packages (1 critical, 9 high),
@@ -310,7 +319,8 @@ Demo video: https://youtu.be/rO4c173HZu4. Real IdP production run
 not proven (Auth0 non-production test tenant; local-test-idp is
 not production Okta). auth0-free-tenant-kit Enterprise-plan
 boundary and auth0-four-surfaces READY 5/5 as recorded in
-docs/EVIDENCE.md. Current suite: 321/321 tests. Added after
+docs/EVIDENCE.md. Suite recorded after the later hardening pass:
+321/321 tests. Added after
 v5.16.0 and deployed in production v5.17.0 on 21 Dec 2026:
 security regressions + fixes (shadow
 exclusion, attestation separation of duties, empty chain),
@@ -318,7 +328,7 @@ Playwright e2e local harness (`npm run test:e2e`, not live proof),
 evidence verifier (`npm run verify:evidence`, tamper rejection),
 CI e2e + verifier jobs. Docs: docs/TESTING.md.
 
-## Sync 21 Dec 2026 (security fixes deployed, production v5.17.0)
+## Sync 21 Dec 2026 (security fixes deployed, production v5.17.0 — historical)
 
 Production v5.17.0 deployed 21 Dec 2026 from repo main (minor
 version, scopes unchanged), superseding v5.16.0; development v5.2.0
@@ -328,8 +338,9 @@ and development freshmandate.atlassian.net (Jira+Confluence each),
 version 5, Up-to-date; manifest/scopes/installation link unchanged.
 Now in production: shadow-exclusion lookalike fixes,
 manager-attestation self-attestation rejection, empty-chain
-rejection, bundle-checksum tamper pinning. Current suite: 313/313
-tests; Playwright e2e 3/3 (local harness, not live proof); evidence
+rejection, bundle-checksum tamper pinning. Suite at the time
+(historical): 313/313 tests; Playwright e2e 3/3 (local harness,
+not live proof); evidence
 verifier 24/24 (`npm run verify:evidence`); check:docs ok; GitHub
 Actions audit pipeline green. Live SEALED 21/21 scope unchanged:
 labelled test leaver only (`EXIT-SEALED-TEST`, receipt `d688b5f9…`),
@@ -339,9 +350,9 @@ been SEALED, not a production tenant. For a real exit
 sessionsDevices, apiTokens, automation, credentialExposure,
 delegatedAccess remain UNVERIFIED live without signed evidence.
 
-## Adversarial offboarding audit (21 Dec 2026)
+## Adversarial offboarding audit (21 Dec 2026 — historical)
 
-Current suite: 321/321 tests. Adversarial offboarding suite
+Suite at the time: 321/321 tests. Adversarial offboarding suite
 (`npm run test:adversarial`) 6/6: revoked-access return, shadow
 identity, app-account exclusion, per-surface token/session/
 delegated/group checks, resurrection, and incomplete-evidence
@@ -355,10 +366,12 @@ CLI read-only: lint no issues, installations version 5 Up-to-date
 Scope unchanged: labelled test leaver only, Auth0 zero live
 sessions, no real employee has been SEALED.
 
-## 7-item audit checklist (21 Dec 2026)
+## 7-item audit checklist (21 Dec 2026 — historical)
 
-Audited at commit `d511388`, production v5.17.0, repo v4.13.1.
-Current suite: 321/321 tests. No deploy, no manifest/scope/
+Audited at commit `d511388`, production v5.17.0 at the time, repo
+v4.13.1. Suite at audit time (historical): 313/313 tests (current
+suite is 321/321 tests, see banner/final section). No deploy,
+no manifest/scope/
 installation-link/video change, no application code changed in this
 audit; documentation only. CI evidence below is GitHub Actions run
 [50760179642](https://github.com/mohamad824/lastdayproof/actions/runs/50760179642)
@@ -376,16 +389,17 @@ conclusion success; jobs `audit` and
 | 6 | Playwright e2e (`npm run test:e2e`) | PASS | 3 passed (13.1 s), 1 worker: alternate-path OPEN → SEALED (demo) → chain VERIFIED with branch 2b UNVERIFIED; unreadable source fails closed UNVERIFIED, token-open OPEN; shadow/session/delegated OPEN, resurrection RESURRECTED, expired UNVERIFIED. Local harness, labelled as such (real frontend + real core engine, mocked Forge bridge/react) — not live Atlassian proof. CI e2e job on run 50760179642 also success. |
 | 7 | Evidence tampering (`npm run verify:evidence`) | PASS | `{"ok": true, "passed": 24, "total": 24}`. Genuine receipt chain OPEN→SEALED verifies; tamper rejected: verdict flip, hash replacement, prevHash rewiring, reorder, empty chain, truncation vs recorded head, edited rules; bundle key-swap changes checksum (key-order invariant otherwise); signed sessionsDevices evidence verifies through the production gate and payload/signature/completeness/subject-replay tamper is rejected; signed manager attestation verifies and payload-edit/revoker-self-attestation is rejected; recorded live artifacts stay present with honest scope. CI evidence-verifier step also success. |
 
-Honest limits of this audit: local `npm ci` and local scanner runs
-are not claimed (environment blockers above); item 4 is FAIL until
-the 13 CodeQL alerts are triaged on GitHub and the OSV dependency
-set is updated upstream; no new live UI/tunnel proof was produced;
+Honest limits of this audit (historical): local `npm ci` and local
+scanner runs are not claimed (environment blockers above); item 4
+was FAIL at audit time and was remediated by the fix pass below
+(CodeQL 0 open, OSV 0, deployed v5.18.0, carried into current
+production v5.19.0); no new live UI/tunnel proof was produced;
 live SEALED remains scoped to the labelled test leaver, and for a
 real exit sessionsDevices, apiTokens, automation,
 credentialExposure, delegatedAccess remain UNVERIFIED live without
 signed evidence.
 
-## Security-scan fixes (21 Dec 2026, deployed in production v5.18.0)
+## Security-scan fixes (21 Dec 2026, deployed in production v5.18.0 — historical, carried into current production v5.19.0)
 
 Owner-approved fix pass for the item-4 FAIL above (13 CodeQL high
 alerts + OSV 28 vulnerabilities / 12 packages at commit `d511388`).
@@ -393,8 +407,8 @@ Fixes first, dismissal only for proven false positives with written
 triage; nothing hidden. Deployed 21 Dec 2026 as production v5.18.0 /
 development v5.3.0 (deploy record below); manifest, scopes,
 installation link, and video unchanged.
-Current suite: 321/321 tests (7 new in
-`test/security-scan-fixes.test.js`).
+Suite after the fix pass: 321/321 tests (7 new in
+`test/security-scan-fixes.test.js`; still the current count).
 
 | Category | Before | Fix in this change |
 |---|---|---|
@@ -434,7 +448,7 @@ freshmandate.atlassian.net (Jira+Confluence each). Manifest, scopes,
 installation link, and video unchanged. Item-4 retest on the
 post-deploy CI run is reported with the deploy.
 
-### Shadow regression fix — 21 Dec 2026
+### Shadow regression fix — 21 Dec 2026 (current state)
 
 Installation-link re-check regressed `EXIT-SEALED-TEST` to
 UNVERIFIED 20/21 (`shadow_identities_cleared`, candidate

@@ -55,17 +55,19 @@ Status: production v5.19.0 deployed 21 Dec 2026 (Forge major 5, installations Up
   (check_last_day_proof, explain_open_access, get_exit_lineage,
   request_revocation), read-only, no tool invoked.
 - **Security fixes deployed in production v5.17.0** (21 Dec 2026,
-  carried into current production v5.18.0):
+  carried through v5.18.0 into current production v5.19.0):
   shadow-identity exclusion lookalikes (display-name/email
   punctuation), manager-attestation self-attestation by revoker/admin
   email, empty receipt chain never verifies, bundle checksum tamper —
   pinned by `test/security-regressions.test.js`. Installations
   Up-to-date (major 5): production mzul7734.atlassian.net +
-  one-atlas-h3p9x.atlassian.net; development v5.3.0 same source on
+  one-atlas-h3p9x.atlassian.net; development v5.4.0 same source on
   freshmandate.atlassian.net. Manifest, scopes, and installation link
   unchanged.
 - **Security-scan fixes deployed in production v5.18.0** (21 Dec 2026;
-  development v5.3.0, same source at commit `2fb1e9a`, minor version,
+  development v5.3.0 at the time, same source at commit `2fb1e9a`,
+  carried into current production v5.19.0 / development v5.4.0;
+  minor version,
   scope unchanged, forge lint no issues, all 3 installations
   Up-to-date; the dependency overrides bundled cleanly in the Forge
   deploy):
@@ -687,9 +689,9 @@ Current suite: 321/321 tests. Playwright e2e (`npm run test:e2e`,
 labelled not live Atlassian proof. Security regressions pin the
 shadow-exclusion, manager-attestation separation-of-duties,
 empty-chain, and bundle-checksum bypasses fixed after production
-v5.16.0, deployed in production v5.17.0 on 21 Dec 2026 and carried
-into current production v5.18.0 (development v5.3.0, same source;
-installations Up-to-date). Evidence verifier
+v5.16.0, deployed in production v5.17.0 on 21 Dec 2026, carried
+through v5.18.0 into current production v5.19.0 (development
+v5.4.0, same source; installations Up-to-date). Evidence verifier
 (`npm run verify:evidence`) rejects tampered receipt chains,
 bundles, signed evidence, and attestations. Adversarial offboarding
 suite (`npm run test:adversarial`, 6/6) and Bruno evidence collection

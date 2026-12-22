@@ -37,10 +37,10 @@ by adversarial review and fixed in the same change:
 - The e2e `node:crypto` SHA-256 shim matches `node:crypto` vectors.
 
 These fixes followed production v5.16.0, were deployed in
-production v5.17.0 on 21 Dec 2026, and are carried in current
-production v5.18.0 (development v5.3.0, deployed 21 Dec 2026, same
-source; installations Up-to-date; manifest, scopes, and installation
-link unchanged).
+production v5.17.0 on 21 Dec 2026, carried through v5.18.0, and are
+in current production v5.19.0 (development v5.4.0, deployed
+21 Dec 2026, same source; installations Up-to-date; manifest,
+scopes, and installation link unchanged).
 
 `npm audit` note (21 Dec 2026): the local registry proxy rejects the
 audit endpoint (`403 policy_denied` on
@@ -143,8 +143,9 @@ connector key (never printed/stored):
    fail closed UNVERIFIED/OPEN; empty/tampered/reordered receipt
    chains never verify.
 
-Result 21 Dec 2026: 6/6 pass, no bug found, no application code
-changed, production v5.17.0 unchanged. Honest scope: local
+Result 21 Dec 2026 (historical): 6/6 pass, no bug found, no
+application code changed, production v5.17.0 unchanged at the time
+(current production v5.19.0). Honest scope: local
 adversarial testing over the real core engine/detectors with
 labelled demo records and ephemeral keys — not live Atlassian proof.
 Live proof remains the labelled test leaver SEALED 21/21 with Auth0
@@ -172,15 +173,17 @@ secret-like values — 25/25 checks, and the CI path. Honest note
 did not finish downloading within 90 s and was stopped; lockfile
 unchanged); the Node runner executed the identical checks.
 
-## Forge CLI verification (read-only, 21 Dec 2026)
+## Forge CLI verification (read-only, 21 Dec 2026 — historical)
 
 `forge lint`: no issues. `forge install list`: production
 one-atlas-h3p9x.atlassian.net + mzul7734.atlassian.net and
 development freshmandate.atlassian.net (Jira+Confluence each),
 version 5, Up-to-date. `forge environments list`: production last
 deployed 2026-12-21T07:59:27Z, development 2026-12-21T08:00:35Z
-(production v5.17.0 / development v5.2.0). No deploy was needed:
-the adversarial suite found no bug and no application code changed.
+(production v5.17.0 / development v5.2.0 at the time; superseded by
+current production v5.19.0 / development v5.4.0, see
+docs/EVIDENCE.md final section). No deploy was needed then: the
+adversarial suite found no bug and no application code changed.
 
 ## Docs consistency — `npm run check:docs`
 
@@ -192,11 +195,15 @@ silently regress to stale or overclaimed states. Dated historical
 sections keep their at-the-time counts and verdicts; the
 `Current suite:` marker is the single current claim.
 
-## 7-item audit checklist (21 Dec 2026)
+## 7-item audit checklist (21 Dec 2026 — historical)
 
 Full table with exact evidence: `docs/AUDIT-REPORT.md`
 ("7-item audit checklist (21 Dec 2026)"), audited at commit
-`d511388`, production v5.17.0. Current suite: 313/313 tests.
+`d511388`, production v5.17.0 at the time. Suite at the time
+(historical): 313/313 tests; the current suite is 321/321 tests
+(top of this file) on current production v5.19.0. The item-4
+security-scan FAIL below was remediated by the later fix pass
+(CodeQL 0 open, OSV 0 — docs/SECURITY-SCAN.md).
 Summary: (1) unit/regression PASS — `npm test` 313/313, CI
 `npm ci` success on run 50760179642, local `npm ci` BLOCKED by the
 root-owned npm cache/EPERM + timeout in an isolated copy (lockfile

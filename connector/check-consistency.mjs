@@ -218,11 +218,26 @@ export function checkConsistency(root = process.cwd()) {
   const adversarial = read('test/adversarial.test.js');
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit], ['CONNECTORS', connectors], ['PRIVACY', privacy], ['adversarial.test.js', adversarial]])
     for (const s of stale) if (text.includes(s)) problems.push(`${name} stale claim: ${s}`);
-  const allClaims = [readme, audit, evidence]
+  // Every "Current suite:" marker in any doc (incl. TESTING/SECURITY-SCAN)
+  // must agree; dated historical counts use "Suite at the time" wording,
+  // never the current marker (a 313/313 historical marker once slipped
+  // past this guard via a line break + TESTING not being scanned).
+  const testingDoc = read('docs/TESTING.md');
+  const securityScan = read('docs/SECURITY-SCAN.md');
+  const allClaims = [readme, audit, evidence, testingDoc, securityScan]
     .flatMap(t => [...t.matchAll(/Current suite: (\d+)\/(\d+) tests/g)]
       .map(m => m[1]));
   if (allClaims.length < 3 || new Set(allClaims).size !== 1)
     problems.push(`current-suite claims inconsistent across docs: ${allClaims.join(',')}`);
+  // Any "current production vX.Y.Z" claim anywhere must equal the deployed
+  // version declared in EVIDENCE.md; historical deploys keep dated wording.
+  if (deployed)
+    for (const [name, text] of [['README', readme], ['EVIDENCE', evidence],
+        ['AUDIT-REPORT', audit], ['TESTING', testingDoc],
+        ['SECURITY-SCAN', securityScan]])
+      for (const m of text.matchAll(/current production v([0-9]+\.[0-9]+\.[0-9]+)/gi))
+        if (m[1] !== deployed)
+          problems.push(`${name} stale current production v${m[1]} != deployed ${deployed}`);
   // Testing entry points + CI jobs must stay documented/wired.
   const testing = read('docs/TESTING.md');
   for (const needle of ['test:e2e', 'verify:evidence', 'not live Atlassian',

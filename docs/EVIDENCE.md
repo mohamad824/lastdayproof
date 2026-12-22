@@ -996,9 +996,9 @@ UI for the grouped demo buttons. Alternate-path scenarios:
 alternate-path-open, alternate-path-resurrected,
 alternate-path-revoked, alternate-path-revoked-unverified.
 
-## Testing hardening (21 Dec 2026, deployed in production v5.17.0)
+## Testing hardening (21 Dec 2026, deployed in production v5.17.0 — historical)
 
-Current suite: 321/321 tests (301 + 6 security regressions + 6 adversarial offboarding scenarios + 7 security-scan fixes:
+Suite recorded in this section: 321/321 tests (301 + 6 security regressions + 6 adversarial offboarding scenarios + 7 security-scan fixes:
 shadow known-identity display-name/email-lookalike exclusion,
 manager-attestation revoker/admin self-attestation by email,
 empty receipt chain, bundle checksum tamper, e2e SHA-256 shim
@@ -1021,10 +1021,10 @@ verifier on every push/PR. `npm audit` locally: registry proxy
 403 policy_denied, no result claimed; OSV-Scanner runs in CI.
 Guide: docs/TESTING.md.
 
-## Adversarial offboarding + Bruno + Playwright (21 Dec 2026)
+## Adversarial offboarding + Bruno + Playwright (21 Dec 2026 — historical)
 
 Six named scenarios (`npm run test:adversarial`, 6/6; full suite
-Current suite: 321/321 tests): (1) revoked user cannot regain
+at the time 321/321 tests): (1) revoked user cannot regain
 access — every reopening path OPEN, lying verified+active never
 passes; (2) shadow identity detected — active duplicate OPEN,
 low-confidence UNVERIFIED needs-identity-review, inactive duplicate
@@ -1058,9 +1058,9 @@ test leaver SEALED 21/21 (receipt `d688b5f9…`), Auth0 five surfaces
 READY 5/5 with zero live sessions, test-manager attestation;
 no real employee has been SEALED.
 
-## Security-scan fixes deployed (21 Dec 2026, production v5.18.0)
+## Security-scan fixes deployed (21 Dec 2026, production v5.18.0 — historical, superseded by v5.19.0 below)
 
-Current suite: 321/321 tests. Deployed 21 Dec 2026 from commit
+Suite at the time: 321/321 tests. Deployed 21 Dec 2026 from commit
 `2fb1e9a` (tree clean, HEAD = origin/main, forge lint no issues):
 `forge deploy -e production` v5.17.0 -> **v5.18.0**, then
 `forge deploy -e development` v5.2.0 -> **v5.3.0**, same source,
@@ -1077,7 +1077,7 @@ post-deploy CI run is reported with the deploy. Honest scope
 unchanged: labelled test leaver SEALED 21/21 only; no real employee
 has been SEALED.
 
-## Shadow regression fix deployed (21 Dec 2026, production v5.19.0)
+## Shadow regression fix deployed (21 Dec 2026, production v5.19.0 — current state)
 
 Current suite: 321/321 tests. Regression found by an installation-link
 re-check: clicking Check exit seal for `EXIT-SEALED-TEST` in
