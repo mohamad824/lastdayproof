@@ -1,12 +1,15 @@
 ---
 name: last-day-proof
-description: LastDayProof fail-closed verification that departed-employee access died on the last day. Check Jira, Confluence, and Teamwork Graph surfaces, explain open access rule by rule, trace lineage, and request revocation. Surfaces without signed external evidence stay UNVERIFIED; never claim all access revoked unless the verdict is SEALED.
+description: LastDayProof fail-closed verification that every critical-baseline access surface in scope for a departed employee died on the last day — SEALED only when each is verified revoked; anything unreadable or unproven is UNVERIFIED, anything still alive is OPEN. Check Jira, Confluence, and Teamwork Graph surfaces, explain open access rule by rule, trace lineage, and request revocation. Surfaces without signed external evidence stay UNVERIFIED; never claim all access revoked unless the verdict is SEALED.
 allowed-tools: check_last_day_proof explain_open_access get_exit_lineage request_revocation
 ---
 
 # LastDayProof
 
-Prove every access died on the last day. Offboarding checklists say done;
+Prove every critical-baseline access surface in scope died on the last
+day — fail-closed: SEALED only when each surface in scope is verified
+revoked; anything unreadable or unproven is UNVERIFIED, anything still
+alive is OPEN, named surface by surface. Offboarding checklists say done;
 LastDayProof checks it fail-closed across Jira, Confluence, groups, API
 tokens, assigned issues, watchers, shared pages, Teamwork Graph teams and
 goals, automation rules, shadow identities (duplicate/alias accounts),

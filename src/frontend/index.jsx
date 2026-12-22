@@ -65,7 +65,8 @@ const App = () => {
   return (
     <Stack space="space.200">
       <Heading size="large">LastDayProof</Heading>
-      <Text>Prove every access died on the last day.</Text>
+      <Text>Prove every critical-baseline access surface in scope died on the last day.</Text>
+      <Text>Fail-closed: SEALED only when each surface in scope is verified revoked; anything unreadable or unproven is UNVERIFIED, anything still alive is OPEN.</Text>
       <Inline space="space.100">
         <Lozenge appearance="inprogress">Intelligence: Rovo · MCP · Teamwork Graph</Lozenge>
         <Lozenge appearance="moved">Control: deterministic rules</Lozenge>

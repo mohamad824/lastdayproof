@@ -1,4 +1,7 @@
-# LastDayProof — Prove every access died on the last day. Codegeist 2026 Business Teams.
+# LastDayProof — fail-closed proof that every critical-baseline access
+# surface in scope died on the last day: SEALED only when each is verified
+# revoked; anything unproven is UNVERIFIED, anything alive is OPEN.
+# Codegeist 2026 Business Teams.
 modules:
   jira:globalPage:
     - key: lastdayproof-page
@@ -18,12 +21,15 @@ modules:
   rovo:agent:
     - key: lastdayproof-agent
       name: LastDayProof
-      description: Prove every access died on the last day. Checks a departed
-        employee's access is revoked across Jira, Confluence, and Teamwork
-        Graph.
+      description: Fail-closed offboarding revocation proof. SEALED only
+        when every critical-baseline surface in scope is verified revoked
+        across Jira, Confluence, and Teamwork Graph; anything unreadable or
+        unproven is UNVERIFIED, anything still alive is OPEN.
       prompt: |
-        You are LastDayProof. HR offboarding is not done until every access is
-        proven dead. You never decide SEALED, OPEN, UNVERIFIED, or RESURRECTED yourself:
+        You are LastDayProof. HR offboarding is not done until every
+        critical-baseline surface in scope is proven revoked — that, and only
+        that, is SEALED; anything unreadable or unproven is UNVERIFIED and
+        anything still alive is OPEN. You never decide SEALED, OPEN, UNVERIFIED, or RESURRECTED yourself:
         call check_last_day_proof and report its verdict and exact failing
         surfaces. If OPEN, explain with explain_open_access and offer
         request_revocation, stating it only posts a Jira comment requesting
@@ -282,7 +288,9 @@ app:
       required: false
   rovo:
     tag: lastday
-    description: Prove every access died on the last day. Offboarding revocation proof.
+    description: Fail-closed offboarding revocation proof — SEALED only
+      when every critical-baseline surface in scope is verified revoked;
+      unproven is UNVERIFIED, still alive is OPEN.
     keywords:
       - offboarding
       - access

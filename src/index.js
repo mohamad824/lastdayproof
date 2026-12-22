@@ -1,4 +1,6 @@
-// LastDayProof — Prove every access died on the last day.
+// LastDayProof — fail-closed proof that every critical-baseline access
+// surface in scope died on the last day: SEALED only when each is verified
+// revoked; anything unproven is UNVERIFIED, anything alive is OPEN.
 // exitId/issueKey determine the record inspected. Live checks inspect real
 // access via official Atlassian APIs; demo scenarios are labelled and separate.
 import ResolverModule from '@forge/resolver';

@@ -193,6 +193,42 @@ export function checkConsistency(root = process.cwd()) {
   if (!/UNVERIFIED/.test(skill) ||
       !/never claim all access revoked unless the verdict is SEALED/.test(skill))
     problems.push('SKILL.md missing UNVERIFIED / never-claim-all-revoked qualifier');
+  // Tagline scope (22 Dec 2026): the unqualified "every access" tagline
+  // must never return to any user-facing surface (manifest agent/rovo
+  // descriptions + prompt, frontend, skill, package description, source
+  // headers, e2e expectation). Every surface carries the bounded
+  // fail-closed wording instead: SEALED only when every critical-baseline
+  // surface in scope is verified revoked; unproven is UNVERIFIED, alive
+  // is OPEN. README keeps the short title only with its fail-closed
+  // qualifier blockquote immediately under it. Whitespace is normalized
+  // so a line-wrapped recurrence cannot slip past.
+  const norm = s => String(s).replace(/\s+/g, ' ');
+  const taglineSurfaces = [
+    ['manifest.yml', read('manifest.yml')],
+    ['frontend', frontend],
+    ['SKILL', skill],
+    ['package.json description', pkg.description || ''],
+    ['src/index.js', read('src/index.js')],
+    ['src/core/engine.js', read('src/core/engine.js')],
+    ['e2e spec', read('e2e/lastdayproof.spec.mjs')],
+  ];
+  for (const [name, text] of taglineSurfaces) {
+    const flat = norm(text);
+    if (/prove every access died/i.test(flat) ||
+        /every access is proven dead/i.test(flat) ||
+        /departed-employee access died/i.test(flat))
+      problems.push(`${name} unqualified every-access tagline`);
+    if (!/critical-baseline/.test(flat) || !/in scope/.test(flat) ||
+        !/UNVERIFIED/.test(flat) || !/\bOPEN\b/.test(flat))
+      problems.push(`${name} missing bounded fail-closed tagline qualifier (critical-baseline / in scope / UNVERIFIED / OPEN)`);
+  }
+  for (const [name, text] of [['manifest.yml', taglineSurfaces[0][1]],
+      ['frontend', frontend], ['SKILL', skill]])
+    if (!/SEALED only when (every critical-baseline surface|each surface) in scope is verified revoked/.test(norm(text)))
+      problems.push(`${name} missing SEALED-only-when-verified-revoked tagline qualifier`);
+  if (/Prove every access died on the last day/.test(readme) &&
+      !/Tagline, fail-closed: "every access" is proven only when every >? ?critical-baseline surface in scope is verified revoked/.test(norm(readme)))
+    problems.push('README short tagline title without its fail-closed qualifier blockquote');
   // Auth0 honesty (21 Dec 2026): kit + Enterprise boundary documented in
   // README+CONNECTORS+EVIDENCE; the live VERIFIED-REVOKED run must keep
   // its zero-live-sessions scope so it never reads as a live session died.

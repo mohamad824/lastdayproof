@@ -7,7 +7,7 @@
     "@forge/resolver": "^2.0.2",
     "react": "18.3.1"
   },
-  "description": "LastDayProof \u2014 Prove every access died on the last day. (Codegeist 2026)",
+  "description": "LastDayProof \u2014 fail-closed proof that every critical-baseline access surface in scope died on the last day; unproven is UNVERIFIED, still alive is OPEN. (Codegeist 2026)",
   "engines": {
     "node": ">=20"
   },

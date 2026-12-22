@@ -1,4 +1,6 @@
-// LastDayProof deterministic core. Prove every access died on the last day.
+// LastDayProof deterministic core. Fail-closed proof that every
+// critical-baseline access surface in scope died on the last day: SEALED
+// only when each is verified revoked; unproven is UNVERIFIED, alive OPEN.
 // Zero dependencies. The model explains; these rules decide.
 import { createHash } from 'node:crypto';
 

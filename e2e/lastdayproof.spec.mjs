@@ -13,7 +13,10 @@ test('alternate-path story: OPEN -> SEALED (demo) -> chain VERIFIED, branch 2b U
     .toContainText('NOT live Atlassian proof');
   await expect(page.getByRole('heading', { name: 'LastDayProof', exact: true }))
     .toBeVisible();
-  await expect(page.getByText('Prove every access died on the last day.'))
+  await expect(page.getByText(
+    'Prove every critical-baseline access surface in scope died on the last day.'))
+    .toBeVisible();
+  await expect(page.getByText(/Fail-closed: SEALED only when each surface in scope is verified revoked; anything unreadable or unproven is UNVERIFIED, anything still alive is OPEN\./))
     .toBeVisible();
 
   // Step 1: main account revoked, alternate path alive -> OPEN 19/21.
