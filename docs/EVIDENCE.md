@@ -1165,3 +1165,16 @@ re-click receipt
 (checkedAt `2026-12-21T23:09:56.929Z`, SEALED 21/21 on the
 historical v5.19.0 build) stands as recorded; no new live SEALED
 re-click on v5.20.0 is claimed here.
+
+## Final demo video (22 Dec 2026 — current state)
+
+Demo video (public, 3:15): https://youtu.be/2-czriFG4Gk — the final video,
+published 22 Dec 2026, superseding the earlier video link in the
+dated entries above (kept as labelled history, including the
+"published demo video remains … until the owner uploads v3" note).
+It shows OPEN 19/21 (shadow/delegated), UNVERIFIED 20/21 without
+sessionsDevices evidence, the labelled SEALED 21/21 demo plus the
+recorded live test-leaver receipt `792fc213…` (scope above), Auth0
+READY 5/5 (non-production), RESURRECTED, the receipt chain, and
+321/321 tests / verifier 24/24. No new live SEALED re-click on
+v5.20.0 is claimed; production remains v5.20.0.

@@ -138,7 +138,7 @@ export function checkConsistency(root = process.cwd()) {
       !/not.*click-verified in the\s+live tenant/i.test(evidence))
     problems.push('EVIDENCE missing headless-click-test scope / live-click-not-verified statement');
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit]])
-    if (!hasExactUrl(text, 'https://youtu.be/rO4c173HZu4')) problems.push(`${name} missing demo video link`);
+    if (!hasExactUrl(text, 'https://youtu.be/2-czriFG4Gk')) problems.push(`${name} missing demo video link`);
   // Real IdP/Admin run must stay explicitly unproven until credentials exist.
   for (const [name, text] of [['README', readme], ['EVIDENCE', evidence], ['AUDIT-REPORT', audit]])
     if (!/real IdP[^\n]*(not proven|unproven|no real-IdP|not claimed|no real IdP)/i.test(text) &&

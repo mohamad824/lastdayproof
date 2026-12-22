@@ -65,16 +65,16 @@ test('hasExactHost: exact host counts, lookalikes never do', () => {
 });
 
 test('hasExactUrl: exact video URL counts, lookalike host/path never do', () => {
-  const video = 'https://youtu.be/rO4c173HZu4';
+  const video = 'https://youtu.be/2-czriFG4Gk';
   assert.equal(hasExactUrl(`Demo: ${video}.`, video), true);
   assert.equal(hasExactUrl(`(${video})`, video), true);
   for (const lookalike of [
-    'https://youtu.be.evil.example/rO4c173HZu4',
-    'https://evil-youtu.be/rO4c173HZu4',
-    'https://youtu.be@evil.example/rO4c173HZu4',
-    'https://evil.example/youtu.be/rO4c173HZu4',
+    'https://youtu.be.evil.example/2-czriFG4Gk',
+    'https://evil-youtu.be/2-czriFG4Gk',
+    'https://youtu.be@evil.example/2-czriFG4Gk',
+    'https://evil.example/youtu.be/2-czriFG4Gk',
     'https://youtu.be/OTHERVIDEO1',
-    'http://youtu.be/rO4c173HZu4',
+    'http://youtu.be/2-czriFG4Gk',
   ]) assert.equal(hasExactUrl(lookalike, video), false, lookalike);
 });
 

@@ -151,7 +151,7 @@ checkedAt `2026-12-21T23:09:56.929Z`); no real employee has been SEALED, and for
   **UNVERIFIED live**. Step 2 SEALED in Judge Demo Mode remains
   demo-scenario only.
 
-Demo video: https://youtu.be/rO4c173HZu4 · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
+Demo video (public, 3:15): https://youtu.be/2-czriFG4Gk · Live test-group proof (19 Dec 2026, group `lastdayproof-test-20261219124615`): membership OPEN before removal (read back via both group APIs) → verified absent after removal + group deleted, verdict VERIFIED-REVOKED, receipt `ea1ad642af6b29e179fe2113775589fc6ecc861d86e59c57259a00cc73b01cac` (groups surface only, not a person SEALED; sessionsDevices, apiTokens, automation, credentialExposure, delegatedAccess remain UNVERIFIED without signed external evidence; docs/EVIDENCE.md).
 
 Honest limits: authenticated external MCP tools/list **PROVEN
 21 Dec 2026** on site mzul7734.atlassian.net — exactly 4 tools

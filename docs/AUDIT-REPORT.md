@@ -21,7 +21,9 @@ dated historical ladder with at-the-time versions, counts, and
 verdicts (19 Dec base audit -> 21 Dec v5.17.0 sync + 7-item checklist
 -> security-scan fix pass deployed v5.18.0, historical, carried
 through v5.19.0, historical, into current production v5.20.0); the
-final section is the current state.
+final section is the current state. Demo video (public, 3:15,
+final, published 22 Dec 2026): https://youtu.be/2-czriFG4Gk (supersedes the earlier
+video link in the dated sync sections below).
 Base commit audited: 705285d. Pipeline: .github/workflows/audit.yml
 (push/PR: npm ci, npm test, Gitleaks, OSV-Scanner, Semgrep, CodeQL).
 
@@ -495,3 +497,11 @@ qualifier commit `278c6a0` is now deployed in production v5.20.0
 so forge lint passes, with the bounded qualifier kept. Older
 counts/versions in the dated sections above (e.g. production
 v5.19.0 and v5.18.0) are historical, at-the-time records only.
+
+### Final demo video — 22 Dec 2026 (current state)
+
+Demo video (public, 3:15): https://youtu.be/2-czriFG4Gk — the final video,
+published 22 Dec 2026, superseding the earlier video link kept in the
+dated sync sections above as labelled history. No deploy, manifest,
+scope, or installation-link change accompanied this video sync;
+production remains v5.20.0, suite 321/321.
